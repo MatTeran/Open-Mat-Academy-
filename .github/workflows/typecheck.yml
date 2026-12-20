@@ -43,3 +43,5 @@ jobs:
           psql "$DB" -v ON_ERROR_STOP=1 -c "select public.generate_join_code();"
           psql "$DB" -v ON_ERROR_STOP=1 -c "select count(*) as academies_without_code from public.academies where join_code is null;"
           psql "$DB" -v ON_ERROR_STOP=1 -c "select proname from pg_proc where proname in ('search_academies','join_academy','preview_academy_join','my_academy_memberships','review_academy_member','regenerate_academy_join_code') order by 1;"
+      - name: Security and signup checks (RLS, owner protection, join flow)
+        run: psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_checks.sql
