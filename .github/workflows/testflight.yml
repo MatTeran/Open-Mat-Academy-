@@ -5,6 +5,13 @@ name: TestFlight (Member app)
 on:
   push:
     branches: [main]
+    # Coach-only, web-only, docs and CI changes don't need a Member build.
+    paths-ignore:
+      - 'apps/coach/**'
+      - 'apps/coach-web/**'
+      - 'docs/**'
+      - '**/*.md'
+      - '.github/**'
   workflow_dispatch:
 
 concurrency:
