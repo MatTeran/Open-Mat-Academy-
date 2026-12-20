@@ -7,13 +7,11 @@ import { requirePlatformSession } from '@/lib/auth/session';
 import { isDemoMode } from '@/lib/auth/permissions';
 import { getTenantDirectory } from '@/lib/data/tenantDirectory';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { slugify } from '@/lib/utils/slug';
 
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
+/** Short random suffix so two gyms with the same name never share an id. */
+function uniqueSuffix(): string {
+  return crypto.randomUUID().replace(/-/g, '').slice(0, 8);
 }
 
 export async function provisionAcademyAction(formData: FormData) {
@@ -25,12 +23,13 @@ export async function provisionAcademyAction(formData: FormData) {
   const createOrg = String(formData.get('createOrg') ?? 'true') === 'true';
   const organizationName = String(formData.get('organizationName') ?? '').trim();
   const organizationSlug =
-    String(formData.get('organizationSlug') ?? '').trim() ||
-    slugify(organizationName);
+    slugify(String(formData.get('organizationSlug') ?? '').trim() || organizationName, 'org');
   const existingOrgId = String(formData.get('organizationId') ?? '').trim();
   const academyName = String(formData.get('academyName') ?? '').trim();
-  const academySlug =
-    String(formData.get('academySlug') ?? '').trim() || slugify(academyName);
+  const academySlug = slugify(
+    String(formData.get('academySlug') ?? '').trim() || academyName,
+    'academy',
+  );
   const locationName = String(formData.get('locationName') ?? '').trim();
   const address = String(formData.get('addressLine1') ?? '').trim();
   const city = String(formData.get('city') ?? '').trim();
@@ -52,9 +51,10 @@ export async function provisionAcademyAction(formData: FormData) {
     throw new Error('Select an existing organization.');
   }
 
-  const orgId = createOrg ? `org-${organizationSlug}` : existingOrgId;
-  const academyId = `academy-${academySlug}`;
-  const locationId = `location-${academySlug}-main`;
+  const suffix = uniqueSuffix();
+  const orgId = createOrg ? `org-${organizationSlug}-${suffix}` : existingOrgId;
+  const academyId = `academy-${academySlug}-${suffix}`;
+  const locationId = `location-${academySlug}-${suffix}`;
 
   if (isDemoMode()) {
     const directory = await getTenantDirectory();
