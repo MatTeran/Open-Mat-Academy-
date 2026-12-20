@@ -1,0 +1,59 @@
+name: QA E2E (qa branches only)
+on:
+  push:
+    branches: ['qa/**']
+  workflow_dispatch:
+jobs:
+  web-next:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm i --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - name: Build both Next apps in demo mode
+        env:
+          NEXT_PUBLIC_COACH_WEB_DEMO: '1'
+          NEXT_PUBLIC_PLATFORM_WEB_DEMO: '1'
+        run: |
+          npm run build --workspace=@openmat/coach-web
+          npm run build --workspace=@openmat/platform-web
+      - name: Crawl
+        env:
+          NEXT_PUBLIC_COACH_WEB_DEMO: '1'
+          NEXT_PUBLIC_PLATFORM_WEB_DEMO: '1'
+        run: |
+          (cd apps/coach-web && npx next start -p 3000 > /tmp/coach.log 2>&1 &)
+          (cd apps/platform-web && npx next start -p 3001 > /tmp/platform.log 2>&1 &)
+          npx wait-on -t 60000 http://localhost:3000/login http://localhost:3001/login || sleep 20
+          node qa/crawl-next.mjs http://localhost:3001 out/platform "Enter as platform ops" "/overview,/academies,/onboarding,/onboarding/new,/orgs,/plans,/users,/platform-admins,/search,/features,/notifications,/integrations,/locations,/audit,/coaches,/support,/media,/subscriptions,/content,/settings,/system-health,/data/integrations,/data/academy-health,/data/executive,/data/engagement,/data/onboarding-funnel,/academies/does-not-exist,/orgs/does-not-exist,/integrations/does-not-exist" > out/platform.txt 2>&1 || true
+          node qa/crawl-next.mjs http://localhost:3000 out/coach "demo|Enter|Sign in" "/,/command-center,/schedule,/schedule/new,/check-in,/announcements,/announcements/new,/development,/members,/settings,/settings/locations,/settings/media,/settings/profile,/settings/branding,/settings/integrations,/settings/integrations/webhooks,/settings/schedule,/settings/invitations,/settings/features,/settings/staff,/settings/billing,/settings/members,/settings/security,/schedule/does-not-exist,/members/does-not-exist" > out/coach.txt 2>&1 || true
+          cp /tmp/coach.log /tmp/platform.log out/ || true
+          tail -60 out/platform.txt; tail -60 out/coach.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: next-crawl, path: out }
+  member-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Add web deps (CI only)
+        run: npx expo install react-native-web react-dom @expo/metro-runtime 2>&1 | tail -20
+      - name: Export web
+        run: npx expo export --platform web --output-dir dist-web 2>&1 | tail -80
+      - run: npm i --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - name: Drive member app
+        run: |
+          npx --yes serve -s dist-web -l 8090 > /tmp/serve.log 2>&1 &
+          sleep 5
+          node qa/member-web.mjs http://localhost:8090 out/member-wed "2026-12-16T10:00:00-08:00" || true
+          node qa/member-web.mjs http://localhost:8090 out/member-sun "2026-12-20T19:30:00-08:00" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: member-web, path: out }
