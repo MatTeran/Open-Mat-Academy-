@@ -632,7 +632,7 @@ const commandCenter: CommandCenterData = {
       priority: 'high',
       actionId: 'manageClass',
       actionLabel: 'Manage Class',
-      entityId: 'class-today-adv',
+      // Classes are generated per day, so link to the schedule instead of a fixed id.
       icon: 'people',
       tint: '#F59E0B',
     },

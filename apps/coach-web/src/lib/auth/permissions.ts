@@ -53,12 +53,23 @@ const DEMO_MEMBERSHIP: AcademyMembership = {
   createdAt: new Date(0).toISOString(),
 };
 
+/**
+ * Demo mode (memory fixtures + one-click sign-in) only when explicitly enabled
+ * with NEXT_PUBLIC_COACH_WEB_DEMO=1, or in local development without Supabase keys.
+ * A production deploy that forgets its Supabase keys fails closed instead of
+ * silently letting anyone in.
+ */
 export function isDemoMode(): boolean {
-  return (
-    process.env.NEXT_PUBLIC_COACH_WEB_DEMO === '1' ||
+  if (process.env.NEXT_PUBLIC_COACH_WEB_DEMO === '1') {
+    return true;
+  }
+  if (process.env.NEXT_PUBLIC_COACH_WEB_DEMO === '0') {
+    return false;
+  }
+  const keysMissing =
     !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-  );
+    !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  return keysMissing && process.env.NODE_ENV !== 'production';
 }
 
 export function getDemoSession(): CoachSession {

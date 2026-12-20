@@ -252,3 +252,17 @@ describe('shared-academy coach visibility', () => {
     expect(sharesCoachableAcademyWith(coach, memberOther)).toBe(false);
   });
 });
+
+describe('session context fails closed', () => {
+  it('a user with no memberships gets no academy and no coach access', () => {
+    const context = resolveAcademySessionContext({ memberships: [] });
+    expect(context.memberships).toEqual([]);
+    expect(context.academyId).toBe('');
+    expect(canCoachAtAcademy(context.memberships, OPEN_MAT_ACADEMY_ID)).toBe(false);
+  });
+
+  it('demo fallback only applies when explicitly allowed', () => {
+    const context = resolveAcademySessionContext({ memberships: [], allowDemoFallback: true });
+    expect(context.academyId).toBe(OPEN_MAT_ACADEMY_ID);
+  });
+});

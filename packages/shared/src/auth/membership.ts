@@ -107,9 +107,19 @@ export function resolveAcademySessionContext(options: {
   preferredAcademyId?: string | null;
   /** JWT/demo role used only when memberships are empty (demo fallback). */
   fallbackUser?: AuthUser | null;
+  /**
+   * Demo mode only. Without it, a user with no memberships gets NO academy
+   * access (fail closed) instead of a coach role at Open Mat Academy.
+   */
+  allowDemoFallback?: boolean;
 }): AcademySessionContext {
-  const { memberships, academyNames = {}, preferredAcademyId, fallbackUser } =
-    options;
+  const {
+    memberships,
+    academyNames = {},
+    preferredAcademyId,
+    fallbackUser,
+    allowDemoFallback = false,
+  } = options;
 
   const preferred =
     (preferredAcademyId &&
@@ -132,6 +142,18 @@ export function resolveAcademySessionContext(options: {
           : null,
       membershipRole: preferred.role,
       memberships,
+    };
+  }
+
+  if (!allowDemoFallback) {
+    // Fail closed: no memberships means no academy permissions.
+    return {
+      organizationId: OPEN_MAT_ORG_ID,
+      academyId: '',
+      academyName: '',
+      locationId: null,
+      membershipRole: 'member',
+      memberships: [],
     };
   }
 

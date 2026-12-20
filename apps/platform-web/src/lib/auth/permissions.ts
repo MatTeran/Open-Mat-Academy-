@@ -30,7 +30,8 @@ export const DEMO_PLATFORM_ADMINS: PlatformAdmin[] = [
 ];
 
 /**
- * Demo when explicitly forced, or when no Supabase public keys are present.
+ * Demo when explicitly forced (NEXT_PUBLIC_PLATFORM_WEB_DEMO=1), or in local
+ * development when no Supabase public keys are present.
  * Set NEXT_PUBLIC_PLATFORM_WEB_DEMO=0 to require live auth when keys exist.
  */
 export function isDemoMode(): boolean {
@@ -40,7 +41,8 @@ export function isDemoMode(): boolean {
   if (process.env.NEXT_PUBLIC_PLATFORM_WEB_DEMO === '0') {
     return false;
   }
-  return !isSupabasePublicConfigured();
+  // Production without Supabase keys fails closed (no one-click demo sign-in).
+  return !isSupabasePublicConfigured() && process.env.NODE_ENV !== 'production';
 }
 
 export function getDemoPlatformSession(): PlatformSession {

@@ -9,14 +9,28 @@ import { requireCoachSession } from '@/lib/auth/session';
 import { permissions } from '@/lib/auth/permissions';
 import { getCoachWebData } from '@/lib/data';
 import { recordAudit } from '@/lib/audit';
+import { canCoachAtAcademy } from '@openmat/shared/auth/membership';
 
-export async function checkInAction(formData: FormData) {
+/**
+ * Coach-tier access to THIS class: the class must exist and belong to an
+ * academy where the signed-in user holds a coach-tier membership.
+ */
+async function requireClassAccess(classId: string) {
   const session = await requireCoachSession();
   if (!permissions.canManageClasses(session.user)) {
-    throw new Error('Not authorized for check-in.');
+    throw new Error('Not authorized.');
   }
+  const data = getCoachWebData();
+  const cls = classId ? await data.classes.getById(classId) : null;
+  if (!cls || !canCoachAtAcademy(session.memberships, cls.academyId ?? session.academyId)) {
+    throw new Error('Class not found.');
+  }
+  return { session, data, cls };
+}
 
+export async function checkInAction(formData: FormData) {
   const classId = String(formData.get('classId') ?? '');
+  const { data } = await requireClassAccess(classId);
   const memberId = String(formData.get('memberId') ?? '') || null;
   const memberName = String(formData.get('memberName') ?? '');
   const status = String(formData.get('status') ?? 'present') as Extract<
@@ -25,7 +39,6 @@ export async function checkInAction(formData: FormData) {
   >;
   const isFirstVisit = formData.get('isFirstVisit') === 'on';
 
-  const data = getCoachWebData();
   const existing = await data.attendance.listByClass(classId);
   const duplicate = existing.find(
     (item) =>
@@ -51,29 +64,26 @@ export async function checkInAction(formData: FormData) {
 }
 
 export async function updateAttendanceStatusAction(formData: FormData) {
-  const session = await requireCoachSession();
-  if (!permissions.canManageClasses(session.user)) {
-    throw new Error('Not authorized.');
-  }
   const id = String(formData.get('id') ?? '');
   const status = String(formData.get('status')) as AttendanceStatus;
   const classId = String(formData.get('classId') ?? '');
-  const data = getCoachWebData();
+  const { data } = await requireClassAccess(classId);
+  // The attendance record must belong to this class.
+  const records = await data.attendance.listByClass(classId);
+  if (!records.some((record) => record.id === id)) {
+    throw new Error('Attendance record not found.');
+  }
   await data.attendance.updateStatus(id, status);
   revalidatePath(`/schedule/${classId}`);
   revalidatePath('/check-in');
 }
 
 export async function cancelClassAction(formData: FormData) {
-  const session = await requireCoachSession();
-  if (!permissions.canManageClasses(session.user)) {
-    throw new Error('Not authorized.');
-  }
   const classId = String(formData.get('classId') ?? '');
-  const data = getCoachWebData();
+  const { session, data, cls } = await requireClassAccess(classId);
   await data.classes.cancel(classId);
   await recordAudit({
-    academyId: session.academyId,
+    academyId: cls.academyId ?? session.academyId,
     actorId: session.user.id,
     actorName: session.user.fullName ?? 'Coach',
     action: 'class_cancellation',
