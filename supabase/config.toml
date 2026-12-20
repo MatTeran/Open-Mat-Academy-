@@ -1,0 +1,2 @@
+# Local development / CI only. Hosted project settings live in the Supabase dashboard.
+project_id = "my-gi"

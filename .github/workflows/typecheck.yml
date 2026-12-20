@@ -35,11 +35,6 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
-      - name: Create local Supabase config if missing
-        run: |
-          test -f supabase/config.toml || supabase init --force
-          # The repo name ends in '-', which is not a valid container hostname.
-          sed -i 's/^project_id = .*/project_id = "my-gi"/' supabase/config.toml
       - name: Start local database and apply all migrations
         run: supabase db start --debug 2>&1 | tee db-start.log | grep -iE "error|applying|migration|notice|fatal|hint|detail|line" | grep -vE "Pulling|Download|Pull complete|Digest" ; exit ${PIPESTATUS[0]}
       - name: Smoke-test member self-signup functions
