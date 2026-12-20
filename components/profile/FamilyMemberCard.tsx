@@ -14,10 +14,15 @@ import { BeltBadge } from './BeltBadge';
 
 interface FamilyMemberCardProps {
   member: FamilyMember;
+  onEdit: () => void;
   onUnlink: () => void;
 }
 
-export function FamilyMemberCard({ member, onUnlink }: FamilyMemberCardProps) {
+export function FamilyMemberCard({
+  member,
+  onEdit,
+  onUnlink,
+}: FamilyMemberCardProps) {
   return (
     <Card>
       <View style={styles.header}>
@@ -36,7 +41,14 @@ export function FamilyMemberCard({ member, onUnlink }: FamilyMemberCardProps) {
         {formatBeltRank(member.belt)} · {formatStripeCount(member.stripes)}
       </Text>
       <Spacer size="md" />
-      <Button label="Unlink" variant="ghost" onPress={onUnlink} />
+      <View style={styles.actions}>
+        <View style={styles.action}>
+          <Button label="Edit" variant="outlineGold" onPress={onEdit} />
+        </View>
+        <View style={styles.action}>
+          <Button label="Unlink" variant="ghost" onPress={onUnlink} />
+        </View>
+      </View>
     </Card>
   );
 }
@@ -47,6 +59,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     gap: spacing.md,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  action: {
+    flex: 1,
   },
   copy: {
     flex: 1,

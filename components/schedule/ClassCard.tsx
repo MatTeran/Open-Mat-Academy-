@@ -18,6 +18,10 @@ interface ClassCardProps {
   item: ScheduleClass;
   reserved?: boolean;
   reserving?: boolean;
+  /** Who holds a spot, e.g. "You · Mia". Shown when reserved. */
+  reservedFor?: string;
+  /** Button label while reserved (default "Cancel"). */
+  reservedActionLabel?: string;
   onReserve: () => void;
   onCancel?: () => void;
 }
@@ -41,6 +45,8 @@ export function ClassCard({
   item,
   reserved = false,
   reserving = false,
+  reservedFor,
+  reservedActionLabel = 'Cancel',
   onReserve,
   onCancel,
 }: ClassCardProps) {
@@ -84,6 +90,18 @@ export function ClassCard({
             <Text variant="caption" style={{ color: colors.secondaryText }}>
               {item.instructor} · {duration} min
             </Text>
+            {reserved && reservedFor ? (
+              <Text
+                variant="caption"
+                style={{
+                  color: colors.goldAccent,
+                  fontFamily: fontFamilies.semibold,
+                  marginTop: 6,
+                }}
+              >
+                Reserved for {reservedFor}
+              </Text>
+            ) : null}
             {item.note ? (
               <Text
                 variant="caption"
@@ -151,7 +169,13 @@ export function ClassCard({
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={reserved ? 'Cancel reservation' : 'Reserve'}
+            accessibilityLabel={
+              reserved
+                ? reservedActionLabel === 'Cancel'
+                  ? 'Cancel reservation'
+                  : `${reservedActionLabel} reservation`
+                : 'Reserve'
+            }
             accessibilityState={{ busy: reserving, disabled: reserving }}
             disabled={reserving}
             onPress={handlePress}
@@ -173,7 +197,7 @@ export function ClassCard({
                 { color: reserved ? colors.goldAccent : colors.cardBackground },
               ]}
             >
-              {reserving ? '…' : reserved ? 'Cancel' : 'Reserve'}
+              {reserving ? '…' : reserved ? reservedActionLabel : 'Reserve'}
             </Text>
           </Pressable>
         </View>

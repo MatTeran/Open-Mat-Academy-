@@ -25,6 +25,7 @@ import type {
 import type { BeltRank } from '../../types/user';
 
 const AVATAR_STORAGE_KEY = '@open-mat/profile-avatar-uri';
+const FAMILY_STORAGE_KEY = '@open-mat/profile-family-members';
 
 interface ProfileContextValue {
   hub: AthleteHub;
@@ -41,12 +42,56 @@ interface ProfileContextValue {
   setAvatarUri: (uri: string | null) => Promise<void>;
   unlinkFamilyMember: (memberId: string) => void;
   addFamilyMember: (member: Omit<FamilyMember, 'id'>) => void;
+  updateFamilyMember: (
+    memberId: string,
+    patch: Partial<Omit<FamilyMember, 'id'>>,
+  ) => void;
 }
 
 const ProfileContext = createContext<ProfileContextValue | null>(null);
 
 export function ProfileProvider({ children }: PropsWithChildren) {
   const [hub, setHub] = useState<AthleteHub>(DEFAULT_ATHLETE_HUB);
+  const [familyRestored, setFamilyRestored] = useState(false);
+
+  // Restore linked family saved on this device.
+  useEffect(() => {
+    let mounted = true;
+    async function restoreFamily() {
+      try {
+        const stored = await AsyncStorage.getItem(FAMILY_STORAGE_KEY);
+        if (mounted && stored) {
+          const parsed = JSON.parse(stored) as FamilyMember[];
+          if (Array.isArray(parsed)) {
+            setHub((current) => ({ ...current, familyMembers: parsed }));
+          }
+        }
+      } catch {
+        // Fall back to the default family list.
+      } finally {
+        if (mounted) {
+          setFamilyRestored(true);
+        }
+      }
+    }
+    void restoreFamily();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Save linked family whenever it changes (after the first restore).
+  useEffect(() => {
+    if (!familyRestored) {
+      return;
+    }
+    AsyncStorage.setItem(
+      FAMILY_STORAGE_KEY,
+      JSON.stringify(hub.familyMembers),
+    ).catch(() => {
+      // Keep in-memory changes even if persistence fails.
+    });
+  }, [familyRestored, hub.familyMembers]);
 
   useEffect(() => {
     let mounted = true;
@@ -139,6 +184,18 @@ export function ProfileProvider({ children }: PropsWithChildren) {
     }));
   }, []);
 
+  const updateFamilyMember = useCallback(
+    (memberId: string, patch: Partial<Omit<FamilyMember, 'id'>>) => {
+      setHub((current) => ({
+        ...current,
+        familyMembers: current.familyMembers.map((member) =>
+          member.id === memberId ? { ...member, ...patch } : member,
+        ),
+      }));
+    },
+    [],
+  );
+
   const value = useMemo<ProfileContextValue>(() => {
     const { membership, beltProgress, paymentMethod, attendanceSummary } = hub;
     return {
@@ -161,6 +218,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       setAvatarUri,
       unlinkFamilyMember,
       addFamilyMember,
+      updateFamilyMember,
     };
   }, [
     hub,
@@ -171,6 +229,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
     setAvatarUri,
     unlinkFamilyMember,
     addFamilyMember,
+    updateFamilyMember,
   ]);
 
   return (

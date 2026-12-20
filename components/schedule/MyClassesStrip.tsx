@@ -10,12 +10,16 @@ import { Text } from '../ui/Text';
 export interface MyClassItem {
   item: ScheduleClass;
   startsAt: Date;
+  /** Who holds a spot, e.g. "You · Mia". */
+  attendeeLabel?: string;
 }
 
 interface MyClassesStripProps {
   classes: MyClassItem[];
   onPressClass: (entry: MyClassItem) => void;
   onCancel: (classId: string) => void;
+  /** Label for the per-card action (default "Cancel"). */
+  actionLabel?: string;
   onSeeAll: () => void;
 }
 
@@ -45,6 +49,7 @@ export function MyClassesStrip({
   classes,
   onPressClass,
   onCancel,
+  actionLabel = 'Cancel',
   onSeeAll,
 }: MyClassesStripProps) {
   const { colors } = useAppTheme();
@@ -120,12 +125,12 @@ export function MyClassesStrip({
                     fontSize: 10,
                   }}
                 >
-                  Reserved
+                  {entry.attendeeLabel ?? 'Reserved'}
                 </Text>
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Cancel ${entry.item.title}`}
+                accessibilityLabel={`${actionLabel} ${entry.item.title}`}
                 onPress={(event) => {
                   event.stopPropagation?.();
                   onCancel(entry.item.id);
@@ -139,7 +144,7 @@ export function MyClassesStrip({
                     fontFamily: fontFamilies.semibold,
                   }}
                 >
-                  Cancel
+                  {actionLabel}
                 </Text>
               </Pressable>
             </View>

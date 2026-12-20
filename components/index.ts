@@ -62,6 +62,8 @@ export {
 } from './profile/AppearanceSelector';
 export { BeltBadge } from './profile/BeltBadge';
 export { FamilyMemberCard } from './profile/FamilyMemberCard';
+export { FamilyMemberSheet } from './profile/FamilyMemberSheet';
+export type { FamilyMemberDraft } from './profile/FamilyMemberSheet';
 export { ProfileActionButton } from './profile/ProfileActionButton';
 export { ProfileAttendanceSnapshot } from './profile/ProfileAttendanceSnapshot';
 export { ProfileAvatar } from './profile/ProfileAvatar';
@@ -80,6 +82,8 @@ export { NotificationEmptyState } from './notifications/NotificationEmptyState';
 export { NotificationHost } from './notifications/NotificationHost';
 export { NotificationPermissionCard } from './notifications/NotificationPermissionCard';
 export { NotificationPreferenceRow } from './notifications/NotificationPreferenceRow';
+export { AttendeePickerSheet } from './schedule/AttendeePickerSheet';
+export type { AttendeeOption } from './schedule/AttendeePickerSheet';
 export { ClassCard } from './schedule/ClassCard';
 export { MyClassesStrip } from './schedule/MyClassesStrip';
 export type { MyClassItem } from './schedule/MyClassesStrip';

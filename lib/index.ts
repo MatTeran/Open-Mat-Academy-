@@ -23,6 +23,7 @@ export type { AppearancePreference } from './providers/ThemeProvider';
 export { WorkoutProvider, useWorkouts } from './providers/WorkoutProvider';
 export {
   ReservationProvider,
+  SELF_ATTENDEE_ID,
   useReservations,
 } from './providers/ReservationProvider';
 export { useThemedStyles } from './theme/useThemedStyles';

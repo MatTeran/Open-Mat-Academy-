@@ -8,4 +8,8 @@ export { useNotifications } from '../lib/providers/NotificationProvider';
 export type { DevTestKind } from '../lib/providers/NotificationProvider';
 export { useProfile } from '../lib/providers/ProfileProvider';
 export { useWorkouts } from '../lib/providers/WorkoutProvider';
-export { useReservations } from '../lib/providers/ReservationProvider';
+export {
+  SELF_ATTENDEE_ID,
+  useReservations,
+} from '../lib/providers/ReservationProvider';
+export type { UpcomingReservation } from '../lib/providers/ReservationProvider';

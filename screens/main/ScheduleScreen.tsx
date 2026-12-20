@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import {
+  AttendeePickerSheet,
   Banner,
   ClassCard,
   FadeIn,
@@ -22,7 +23,12 @@ import {
   SCHEDULE_FILTERS,
   SCHEDULE_GI_FILTERS,
 } from '../../lib/data/schedule';
-import { useAppTheme, useReservations } from '../../hooks';
+import {
+  SELF_ATTENDEE_ID,
+  useAppTheme,
+  useProfile,
+  useReservations,
+} from '../../hooks';
 import { fontFamilies, spacing } from '../../lib/theme';
 import type {
   ScheduleClass,
@@ -78,12 +84,46 @@ function filterSummary(
 export function ScheduleScreen() {
   const { colors } = useAppTheme();
   const {
-    isReserved,
+    hasAnyReservation,
+    getAttendees,
     reservingId,
     reserveClass,
+    setClassAttendees,
     cancelReservation,
     upcomingReserved,
   } = useReservations();
+  const { hub } = useProfile();
+  const family = hub.familyMembers;
+  const hasFamily = family.length > 0;
+
+  const people = useMemo(
+    () => [
+      { id: SELF_ATTENDEE_ID, name: 'You' },
+      ...family.map((member) => ({
+        id: member.id,
+        name: member.fullName,
+        detail: [member.relationship, member.membershipPlan]
+          .filter(Boolean)
+          .join(' · '),
+      })),
+    ],
+    [family],
+  );
+
+  const attendeeLabel = (attendeeIds: string[]): string => {
+    const names = attendeeIds
+      .map((id) => {
+        if (id === SELF_ATTENDEE_ID) {
+          return 'You';
+        }
+        const member = family.find((entry) => entry.id === id);
+        return member ? member.fullName.split(' ')[0] : null;
+      })
+      .filter((name): name is string => Boolean(name));
+    return names.join(' · ');
+  };
+
+  const [pickerClass, setPickerClass] = useState<ScheduleClass | null>(null);
 
   const [viewMode, setViewMode] = useState<ScheduleViewMode>('day');
   const [selectedDay, setSelectedDay] = useState<Weekday>(
@@ -133,7 +173,11 @@ export function ScheduleScreen() {
   );
 
   const handleReserve = async (item: ScheduleClass) => {
-    if (isReserved(item.id)) {
+    if (hasAnyReservation(item.id)) {
+      return;
+    }
+    if (hasFamily) {
+      setPickerClass(item);
       return;
     }
     setBanner(null);
@@ -156,6 +200,45 @@ export function ScheduleScreen() {
       },
     ]);
   };
+
+  /** With family linked, edit who's going; otherwise cancel your own spot. */
+  const handleManage = (classId: string) => {
+    const item = getScheduleClassById(classId);
+    if (!item) {
+      return;
+    }
+    if (hasFamily) {
+      setPickerClass(item);
+      return;
+    }
+    confirmCancel(item.id, item.title);
+  };
+
+  const handlePickerConfirm = async (attendeeIds: string[]) => {
+    const item = pickerClass;
+    if (!item) {
+      return;
+    }
+    const before = getAttendees(item.id);
+    setPickerClass(null);
+    setBanner(null);
+    await setClassAttendees(
+      item,
+      classStartsAt(item, weekDates),
+      attendeeIds,
+    );
+    if (attendeeIds.length === 0) {
+      setBanner(`Canceled · ${item.title}`);
+      void Haptics.selectionAsync();
+    } else {
+      setBanner(
+        `${before.length === 0 ? 'Reserved' : 'Updated'} · ${item.title} · ${attendeeLabel(attendeeIds)}`,
+      );
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+  };
+
+  const manageLabel = hasFamily ? 'Edit' : 'Cancel';
 
   const openClassInDayView = (item: ScheduleClass) => {
     setSelectedDay(item.day);
@@ -201,16 +284,19 @@ export function ScheduleScreen() {
         <>
           <Spacer size="lg" />
           <MyClassesStrip
-            classes={upcomingReserved}
+            classes={upcomingReserved.map((entry) => ({
+              ...entry,
+              attendeeLabel: hasFamily
+                ? attendeeLabel(entry.attendeeIds)
+                : undefined,
+            }))}
+            actionLabel={manageLabel}
             onPressClass={(entry) => {
               setSelectedDay(entry.item.day);
               setViewMode('day');
               setListFocus('all');
             }}
-            onCancel={(classId) => {
-              const item = getScheduleClassById(classId);
-              confirmCancel(classId, item?.title ?? 'class');
-            }}
+            onCancel={handleManage}
             onSeeAll={() => {
               setListFocus('mine');
               setViewMode('day');
@@ -353,13 +439,17 @@ export function ScheduleScreen() {
           </View>
         ) : (
           <View style={styles.list}>
-            {upcomingReserved.map(({ item }) => (
+            {upcomingReserved.map(({ item, attendeeIds }) => (
               <ClassCard
                 key={item.id}
                 item={item}
                 reserved
+                reservedFor={
+                  hasFamily ? attendeeLabel(attendeeIds) : undefined
+                }
+                reservedActionLabel={manageLabel}
                 onReserve={() => undefined}
-                onCancel={() => confirmCancel(item.id, item.title)}
+                onCancel={() => handleManage(item.id)}
               />
             ))}
             <Text
@@ -387,12 +477,16 @@ export function ScheduleScreen() {
               <ClassCard
                 key={item.id}
                 item={item}
-                reserved={isReserved(item.id)}
+                reserved={hasAnyReservation(item.id)}
                 reserving={reservingId === item.id}
+                reservedFor={
+                  hasFamily ? attendeeLabel(getAttendees(item.id)) : undefined
+                }
+                reservedActionLabel={manageLabel}
                 onReserve={() => {
                   void handleReserve(item);
                 }}
-                onCancel={() => confirmCancel(item.id, item.title)}
+                onCancel={() => handleManage(item.id)}
               />
             ))}
           </View>
@@ -418,6 +512,25 @@ export function ScheduleScreen() {
       )}
 
       <View style={styles.bottomSpace} />
+
+      <AttendeePickerSheet
+        visible={pickerClass !== null}
+        classTitle={pickerClass?.title ?? ''}
+        classWhen={
+          pickerClass
+            ? classStartsAt(pickerClass, weekDates).toLocaleDateString(
+                undefined,
+                { weekday: 'long', hour: 'numeric', minute: '2-digit' },
+              )
+            : undefined
+        }
+        people={people}
+        initialSelected={pickerClass ? getAttendees(pickerClass.id) : []}
+        onConfirm={(ids) => {
+          void handlePickerConfirm(ids);
+        }}
+        onClose={() => setPickerClass(null)}
+      />
 
       <ScheduleFilterSheet
         visible={filtersOpen}

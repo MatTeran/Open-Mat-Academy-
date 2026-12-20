@@ -1,21 +1,78 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import {
   Button,
   FamilyMemberCard,
+  FamilyMemberSheet,
   Screen,
   Spacer,
   Text,
 } from '../../components';
+import type { FamilyMemberDraft } from '../../components';
 import { useProfile } from '../../lib/providers/ProfileProvider';
+import { useReservations } from '../../lib/providers/ReservationProvider';
 import { spacing } from '../../lib/theme';
 import type { ProfileStackParamList } from '../../types/navigation';
+import type { FamilyMember } from '../../types/profile';
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'LinkedFamily'>;
 
 export function LinkedFamilyScreen({ navigation }: Props) {
-  const { hub, unlinkFamilyMember, addFamilyMember } = useProfile();
+  const { hub, unlinkFamilyMember, addFamilyMember, updateFamilyMember } =
+    useProfile();
+  const { upcomingReserved, cancelReservation } = useReservations();
+
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [editing, setEditing] = useState<FamilyMember | null>(null);
+
+  const openAdd = () => {
+    setEditing(null);
+    setSheetOpen(true);
+  };
+
+  const openEdit = (member: FamilyMember) => {
+    setEditing(member);
+    setSheetOpen(true);
+  };
+
+  const closeSheet = () => {
+    setSheetOpen(false);
+    setEditing(null);
+  };
+
+  const handleSave = (draft: FamilyMemberDraft) => {
+    if (editing) {
+      updateFamilyMember(editing.id, draft);
+    } else {
+      addFamilyMember(draft);
+    }
+    closeSheet();
+  };
+
+  const confirmUnlink = (member: FamilyMember) => {
+    Alert.alert(
+      `Unlink ${member.fullName}?`,
+      'They will be removed from your account, along with any classes you reserved for them.',
+      [
+        { text: 'Keep', style: 'cancel' },
+        {
+          text: 'Unlink',
+          style: 'destructive',
+          onPress: () => {
+            upcomingReserved
+              .filter((entry) => entry.attendeeIds.includes(member.id))
+              .forEach((entry) => {
+                void cancelReservation(entry.item.id, member.id);
+              });
+            unlinkFamilyMember(member.id);
+            closeSheet();
+          },
+        },
+      ],
+    );
+  };
 
   return (
     <Screen scroll contentStyle={styles.content}>
@@ -24,7 +81,8 @@ export function LinkedFamilyScreen({ navigation }: Props) {
       <Text variant="hero">Linked Family</Text>
       <Spacer size="sm" />
       <Text variant="bodyMuted">
-        Manage family members under your membership.
+        Manage family members under your membership. You can reserve classes
+        for them from the Schedule tab.
       </Text>
 
       <Spacer size="xl" />
@@ -37,30 +95,28 @@ export function LinkedFamilyScreen({ navigation }: Props) {
             <FamilyMemberCard
               key={member.id}
               member={member}
-              onUnlink={() => unlinkFamilyMember(member.id)}
+              onEdit={() => openEdit(member)}
+              onUnlink={() => confirmUnlink(member)}
             />
           ))}
         </View>
       )}
 
       <Spacer size="xl" />
-      <Button
-        label="Link family member"
-        onPress={() =>
-          addFamilyMember({
-            fullName: 'New Athlete',
-            relationship: 'Family',
-            belt: 'white',
-            stripes: 0,
-            membershipPlan: 'Kids Program',
-          })
-        }
-      />
+      <Button label="Add family member" onPress={openAdd} />
       <Spacer size="md" />
       <Text variant="caption">
         Invite links and guardian approvals will land with the membership
         backend.
       </Text>
+
+      <FamilyMemberSheet
+        visible={sheetOpen}
+        member={editing}
+        onSave={handleSave}
+        onRemove={editing ? () => confirmUnlink(editing) : undefined}
+        onClose={closeSheet}
+      />
     </Screen>
   );
 }
