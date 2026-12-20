@@ -13,7 +13,7 @@ page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) note('c
 page.on('pageerror', (e) => note('pageerror', String(e).slice(0, 800)));
 page.on('dialog', async (d) => { note('dialog', d.message()); await d.accept(); });
 let step = 0;
-const shot = async (name) => { step++; await page.screenshot({ path: `${out}/${String(step).padStart(2, '0')}_${name}.png`, fullPage: true }); const txt = await page.locator('body').innerText().catch(() => ''); fs.writeFileSync(`${out}/${String(step).padStart(2, '0')}_${name}.txt`, txt); };
+const shot = async (name) => { step++; await page.screenshot({ path: `${out}/${String(step).padStart(2, '0')}_${name}.png`, fullPage: true }); const txt = await page.locator('body').innerText().catch(() => ''); fs.writeFileSync(`${out}/${String(step).padStart(2, '0')}_${name}.txt`, txt); console.log(`\n=== [${step}] ${name}\n` + txt.replace(/\s+/g, ' ').slice(0, 1400)); };
 const tryClick = async (re, opts = {}) => {
   const loc = page.getByText(re, { exact: false });
   const n = await loc.count();
@@ -48,9 +48,22 @@ await run('schedule', async () => {
   await tryClick(/My classes/i, { wait: 1000 });
   await shot('my_classes');
   await tryClick(/All classes/i, { wait: 800 });
+  // Try a day earlier in the week (Monday) - past class
+  await tryClick(/^Mon$/i, { wait: 1200 });
+  await shot('monday');
+  const r2 = page.getByRole('button', { name: /^Reserve$/ });
+  if (await r2.count()) { await r2.first().click(); await page.waitForTimeout(1200); await tryClick(/Reserve \d spot/i, { wait: 1500 }); }
+  await shot('monday_after_reserve');
+  await tryClick(/My classes/i, { wait: 1000 });
+  await shot('my_classes_after_monday');
+  await tryClick(/All classes/i, { wait: 800 });
   // Week view
   await tryClick(/^Week$/i, { wait: 1200 });
   await shot('week_view');
+});
+await run('reload-persist', async () => {
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(3000);
+  await shot('after_reload');
 });
 await run('profile-family', async () => {
   await tryClick(/^Profile$/, { wait: 2000, last: true });
