@@ -10,6 +10,7 @@ export { useProfile } from '../lib/providers/ProfileProvider';
 export { useMembership } from '../lib/providers/MembershipProvider';
 export { useWorkouts } from '../lib/providers/WorkoutProvider';
 export {
+  occurrenceKey,
   SELF_ATTENDEE_ID,
   useReservations,
 } from '../lib/providers/ReservationProvider';

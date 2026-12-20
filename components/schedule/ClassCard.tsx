@@ -18,6 +18,10 @@ interface ClassCardProps {
   item: ScheduleClass;
   reserved?: boolean;
   reserving?: boolean;
+  /** The class has already started or finished: can't be reserved. */
+  ended?: boolean;
+  /** Shown above the time, e.g. "Mon, Dec 21" (My classes list). */
+  dateLabel?: string;
   /** Who holds a spot, e.g. "You · Mia". Shown when reserved. */
   reservedFor?: string;
   /** Button label while reserved (default "Cancel"). */
@@ -45,6 +49,8 @@ export function ClassCard({
   item,
   reserved = false,
   reserving = false,
+  ended = false,
+  dateLabel,
   reservedFor,
   reservedActionLabel = 'Cancel',
   onReserve,
@@ -55,7 +61,13 @@ export function ClassCard({
   const programText = needsDarkLabel(programColor) ? '#0D0D0D' : '#FFFFFF';
   const duration = getClassDurationMinutes(item.startTime, item.endTime);
 
+  const full = !reserved && item.spotsLeft === 0;
+  const blocked = !reserved && (ended || full);
+
   const handlePress = () => {
+    if (blocked) {
+      return;
+    }
     if (reserved) {
       onCancel?.();
       return;
@@ -82,6 +94,7 @@ export function ClassCard({
               variant="caption"
               style={{ color: colors.goldAccent, letterSpacing: 0.4 }}
             >
+              {dateLabel ? `${dateLabel} · ` : ''}
               {formatTimeRange(item.startTime, item.endTime)}
             </Text>
             <Text style={[styles.title, { color: colors.text }]}>
@@ -111,7 +124,7 @@ export function ClassCard({
               </Text>
             ) : null}
           </View>
-          {typeof item.spotsLeft === 'number' && !reserved ? (
+          {typeof item.spotsLeft === 'number' && !reserved && !ended ? (
             <View
               style={[styles.spots, { backgroundColor: colors.goldMuted }]}
             >
@@ -119,7 +132,7 @@ export function ClassCard({
                 variant="caption"
                 style={{ color: colors.goldAccent, fontFamily: fontFamilies.semibold }}
               >
-                {item.spotsLeft} left
+                {item.spotsLeft === 0 ? 'Full' : `${item.spotsLeft} left`}
               </Text>
             </View>
           ) : null}
@@ -176,8 +189,8 @@ export function ClassCard({
                   : `${reservedActionLabel} reservation`
                 : 'Reserve'
             }
-            accessibilityState={{ busy: reserving, disabled: reserving }}
-            disabled={reserving}
+            accessibilityState={{ busy: reserving, disabled: reserving || blocked }}
+            disabled={reserving || blocked}
             onPress={handlePress}
             style={({ pressed }) => [
               styles.cta,
@@ -188,16 +201,33 @@ export function ClassCard({
                     borderWidth: 1,
                   }
                 : { backgroundColor: colors.goldAccent, borderWidth: 0 },
+              blocked
+                ? { backgroundColor: 'transparent', borderColor: colors.border, borderWidth: 1 }
+                : null,
               { opacity: pressed || reserving ? 0.75 : 1 },
             ]}
           >
             <Text
               style={[
                 styles.ctaLabel,
-                { color: reserved ? colors.goldAccent : colors.cardBackground },
+                {
+                  color: blocked
+                    ? colors.secondaryText
+                    : reserved
+                      ? colors.goldAccent
+                      : colors.cardBackground,
+                },
               ]}
             >
-              {reserving ? '…' : reserved ? reservedActionLabel : 'Reserve'}
+              {reserving
+                ? '…'
+                : reserved
+                  ? reservedActionLabel
+                  : ended
+                    ? 'Ended'
+                    : full
+                      ? 'Full'
+                      : 'Reserve'}
             </Text>
           </Pressable>
         </View>

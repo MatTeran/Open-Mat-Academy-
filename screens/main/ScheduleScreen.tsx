@@ -24,6 +24,7 @@ import {
   SCHEDULE_GI_FILTERS,
 } from '../../lib/data/schedule';
 import {
+  occurrenceKey,
   SELF_ATTENDEE_ID,
   useAppTheme,
   useProfile,
@@ -40,7 +41,7 @@ import type {
 import {
   getClassesForDay,
   getClassesForWeek,
-  getScheduleClassById,
+  getNextWeekAnchor,
   getThisWeekAnchor,
   getWeekDates,
   getWeekdayFromDate,
@@ -86,7 +87,7 @@ export function ScheduleScreen() {
   const {
     hasAnyReservation,
     getAttendees,
-    reservingId,
+    reservingKey,
     reserveClass,
     setClassAttendees,
     cancelReservation,
@@ -123,7 +124,8 @@ export function ScheduleScreen() {
     return names.join(' · ');
   };
 
-  const [pickerClass, setPickerClass] = useState<ScheduleClass | null>(null);
+  const [picker, setPicker] = useState<{ item: ScheduleClass; startsAt: Date } | null>(null);
+  const [weekOffset, setWeekOffset] = useState<0 | 1>(0);
 
   const [viewMode, setViewMode] = useState<ScheduleViewMode>('day');
   const [selectedDay, setSelectedDay] = useState<Weekday>(
@@ -135,7 +137,10 @@ export function ScheduleScreen() {
   const [listFocus, setListFocus] = useState<ListFocus>('all');
   const [banner, setBanner] = useState<string | null>(null);
 
-  const weekAnchor = useMemo(() => getThisWeekAnchor(), []);
+  const weekAnchor = useMemo(
+    () => (weekOffset === 0 ? getThisWeekAnchor() : getNextWeekAnchor()),
+    [weekOffset],
+  );
   const weekDates = useMemo(() => getWeekDates(weekAnchor), [weekAnchor]);
   const weekRangeLabel = useMemo(() => {
     const start = weekDates.mon;
@@ -172,29 +177,46 @@ export function ScheduleScreen() {
     },
   );
 
+  const isPast = (startsAt: Date) => startsAt.getTime() <= Date.now();
+
+  /** Spots left for this occurrence after counting this account's reservations. */
+  const spotsLeftFor = (item: ScheduleClass, startsAt: Date): number | undefined =>
+    typeof item.spotsLeft === 'number'
+      ? Math.max(0, item.spotsLeft - getAttendees(item.id, startsAt).length)
+      : undefined;
+
   const handleReserve = async (item: ScheduleClass) => {
-    if (hasAnyReservation(item.id)) {
+    const startsAt = classStartsAt(item, weekDates);
+    if (hasAnyReservation(item.id, startsAt)) {
+      return;
+    }
+    if (isPast(startsAt)) {
+      setBanner(null);
       return;
     }
     if (hasFamily) {
-      setPickerClass(item);
+      setPicker({ item, startsAt });
       return;
     }
     setBanner(null);
-    await reserveClass(item, classStartsAt(item, weekDates));
-    setBanner(`Reserved · ${item.title}`);
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    try {
+      await reserveClass(item, startsAt);
+      setBanner(`Reserved · ${item.title}`);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      setBanner(error instanceof Error ? error.message : 'Could not reserve that class.');
+    }
   };
 
-  const confirmCancel = (classId: string, title: string) => {
-    Alert.alert('Cancel reservation?', `Remove your spot in ${title}?`, [
+  const confirmCancel = (item: ScheduleClass, startsAt: Date) => {
+    Alert.alert('Cancel reservation?', `Remove your spot in ${item.title}?`, [
       { text: 'Keep', style: 'cancel' },
       {
         text: 'Cancel spot',
         style: 'destructive',
         onPress: () => {
-          void cancelReservation(classId);
-          setBanner(`Canceled · ${title}`);
+          void cancelReservation(item.id, startsAt);
+          setBanner(`Canceled · ${item.title}`);
           void Haptics.selectionAsync();
         },
       },
@@ -202,31 +224,28 @@ export function ScheduleScreen() {
   };
 
   /** With family linked, edit who's going; otherwise cancel your own spot. */
-  const handleManage = (classId: string) => {
-    const item = getScheduleClassById(classId);
-    if (!item) {
-      return;
-    }
+  const handleManage = (item: ScheduleClass, startsAt: Date) => {
     if (hasFamily) {
-      setPickerClass(item);
+      setPicker({ item, startsAt });
       return;
     }
-    confirmCancel(item.id, item.title);
+    confirmCancel(item, startsAt);
   };
 
   const handlePickerConfirm = async (attendeeIds: string[]) => {
-    const item = pickerClass;
-    if (!item) {
+    if (!picker) {
       return;
     }
-    const before = getAttendees(item.id);
-    setPickerClass(null);
+    const { item, startsAt } = picker;
+    const before = getAttendees(item.id, startsAt);
+    setPicker(null);
     setBanner(null);
-    await setClassAttendees(
-      item,
-      classStartsAt(item, weekDates),
-      attendeeIds,
-    );
+    try {
+      await setClassAttendees(item, startsAt, attendeeIds);
+    } catch (error) {
+      setBanner(error instanceof Error ? error.message : 'Could not update that reservation.');
+      return;
+    }
     if (attendeeIds.length === 0) {
       setBanner(`Canceled · ${item.title}`);
       void Haptics.selectionAsync();
@@ -256,15 +275,53 @@ export function ScheduleScreen() {
         <Text variant="hero" style={styles.hero}>
           Schedule
         </Text>
-        <Text variant="bodyMuted">This week · Tracy academy floor</Text>
+        <Text variant="bodyMuted">
+          {weekOffset === 0 ? 'This week' : 'Next week'} · Tracy academy floor
+        </Text>
       </FadeIn>
 
       <Spacer size="md" />
       <ScheduleViewToggle value={viewMode} onChange={setViewMode} />
       <Spacer size="xs" />
-      <Text variant="caption" style={{ color: colors.secondaryText }}>
-        {weekRangeLabel}
-      </Text>
+      <View style={styles.weekRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Show this week"
+          disabled={weekOffset === 0}
+          hitSlop={10}
+          onPress={() => {
+            setWeekOffset(0);
+            setSelectedDay(getWeekdayFromDate(new Date()));
+            void Haptics.selectionAsync();
+          }}
+        >
+          <Ionicons
+            name="chevron-back"
+            size={18}
+            color={weekOffset === 0 ? colors.border : colors.goldAccent}
+          />
+        </Pressable>
+        <Text variant="caption" style={{ color: colors.secondaryText }}>
+          {weekOffset === 0 ? 'This week' : 'Next week'} · {weekRangeLabel}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Show next week"
+          disabled={weekOffset === 1}
+          hitSlop={10}
+          onPress={() => {
+            setWeekOffset(1);
+            setSelectedDay('mon');
+            void Haptics.selectionAsync();
+          }}
+        >
+          <Ionicons
+            name="chevron-forward"
+            size={18}
+            color={weekOffset === 1 ? colors.border : colors.goldAccent}
+          />
+        </Pressable>
+      </View>
 
       {viewMode === 'day' ? (
         <>
@@ -292,11 +349,14 @@ export function ScheduleScreen() {
             }))}
             actionLabel={manageLabel}
             onPressClass={(entry) => {
+              setWeekOffset(
+                entry.startsAt.getTime() >= getNextWeekAnchor().setHours(0, 0, 0, 0) ? 1 : 0,
+              );
               setSelectedDay(entry.item.day);
               setViewMode('day');
               setListFocus('all');
             }}
-            onCancel={handleManage}
+            onCancel={(entry) => handleManage(entry.item, entry.startsAt)}
             onSeeAll={() => {
               setListFocus('mine');
               setViewMode('day');
@@ -439,17 +499,22 @@ export function ScheduleScreen() {
           </View>
         ) : (
           <View style={styles.list}>
-            {upcomingReserved.map(({ item, attendeeIds }) => (
+            {upcomingReserved.map(({ key, item, startsAt, attendeeIds }) => (
               <ClassCard
-                key={item.id}
+                key={key}
                 item={item}
+                dateLabel={startsAt.toLocaleDateString(undefined, {
+                  weekday: 'short',
+                  month: 'short',
+                  day: 'numeric',
+                })}
                 reserved
                 reservedFor={
                   hasFamily ? attendeeLabel(attendeeIds) : undefined
                 }
                 reservedActionLabel={manageLabel}
                 onReserve={() => undefined}
-                onCancel={() => handleManage(item.id)}
+                onCancel={() => handleManage(item, startsAt)}
               />
             ))}
             <Text
@@ -460,7 +525,7 @@ export function ScheduleScreen() {
                 marginTop: spacing.sm,
               }}
             >
-              That’s everything on your mat this week.
+              That’s everything on your mat.
             </Text>
           </View>
         )
@@ -473,22 +538,27 @@ export function ScheduleScreen() {
           </View>
         ) : (
           <View style={styles.list}>
-            {dayClasses.map((item) => (
-              <ClassCard
-                key={item.id}
-                item={item}
-                reserved={hasAnyReservation(item.id)}
-                reserving={reservingId === item.id}
-                reservedFor={
-                  hasFamily ? attendeeLabel(getAttendees(item.id)) : undefined
-                }
-                reservedActionLabel={manageLabel}
-                onReserve={() => {
-                  void handleReserve(item);
-                }}
-                onCancel={() => handleManage(item.id)}
-              />
-            ))}
+            {dayClasses.map((item) => {
+              const startsAt = classStartsAt(item, weekDates);
+              const reserved = hasAnyReservation(item.id, startsAt);
+              return (
+                <ClassCard
+                  key={item.id}
+                  item={{ ...item, spotsLeft: spotsLeftFor(item, startsAt) }}
+                  reserved={reserved}
+                  ended={isPast(startsAt)}
+                  reserving={reservingKey === occurrenceKey(item.id, startsAt)}
+                  reservedFor={
+                    hasFamily ? attendeeLabel(getAttendees(item.id, startsAt)) : undefined
+                  }
+                  reservedActionLabel={manageLabel}
+                  onReserve={() => {
+                    void handleReserve(item);
+                  }}
+                  onCancel={() => handleManage(item, startsAt)}
+                />
+              );
+            })}
           </View>
         )
       ) : (
@@ -514,22 +584,30 @@ export function ScheduleScreen() {
       <View style={styles.bottomSpace} />
 
       <AttendeePickerSheet
-        visible={pickerClass !== null}
-        classTitle={pickerClass?.title ?? ''}
+        visible={picker !== null}
+        classTitle={picker?.item.title ?? ''}
         classWhen={
-          pickerClass
-            ? classStartsAt(pickerClass, weekDates).toLocaleDateString(
-                undefined,
-                { weekday: 'long', hour: 'numeric', minute: '2-digit' },
-              )
+          picker
+            ? picker.startsAt.toLocaleDateString(undefined, {
+                weekday: 'long',
+                month: 'short',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit',
+              })
             : undefined
         }
         people={people}
-        initialSelected={pickerClass ? getAttendees(pickerClass.id) : []}
+        maxSelectable={
+          picker && typeof picker.item.spotsLeft === 'number'
+            ? picker.item.spotsLeft
+            : undefined
+        }
+        initialSelected={picker ? getAttendees(picker.item.id, picker.startsAt) : []}
         onConfirm={(ids) => {
           void handlePickerConfirm(ids);
         }}
-        onClose={() => setPickerClass(null)}
+        onClose={() => setPicker(null)}
       />
 
       <ScheduleFilterSheet
@@ -545,6 +623,11 @@ export function ScheduleScreen() {
 }
 
 const styles = StyleSheet.create({
+  weekRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   content: {},
   brand: {
     fontFamily: fontFamilies.semibold,

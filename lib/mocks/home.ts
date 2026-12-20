@@ -19,24 +19,32 @@ export const HOME_USER_SUMMARY: HomeUserSummary = {
   bestStreak: 30,
 };
 
-const scheduleNext = toNextClassCardModel();
+/** Check-in opens this many minutes before class and stays open until it ends. */
+export const CHECK_IN_WINDOW_MINUTES = 30;
 
 /**
- * Prefer live schedule next class; enrich with Home interaction fields.
+ * Next class for Home, computed from the clock (call again as time passes).
  * Demo location: Central Valley (not room/format as location).
  */
-export const NEXT_CLASS_SUMMARY: NextClassSummary = {
-  id: scheduleNext?.id ?? 'next-competition-positional',
-  title: scheduleNext?.title ?? 'Competition Positional',
-  coach: scheduleNext?.coach ?? 'Coach Mendes',
-  startsAt: scheduleNext?.startsAt ?? new Date().toISOString(),
-  room: 'Central Valley',
-  durationMinutes: scheduleNext?.durationMinutes ?? 60,
-  format: 'Gi',
-  location: 'Central Valley',
-  status: 'soon',
-  reservationStatus: 'available',
-};
+export function buildNextClassSummary(now = new Date()): NextClassSummary {
+  const scheduleNext = toNextClassCardModel(now);
+  const startsAt = scheduleNext?.startsAt ?? now.toISOString();
+  const minutesUntil = (new Date(startsAt).getTime() - now.getTime()) / 60_000;
+  return {
+    id: scheduleNext?.id ?? 'next-competition-positional',
+    title: scheduleNext?.title ?? 'Competition Positional',
+    coach: scheduleNext?.coach ?? 'Coach Mendes',
+    startsAt,
+    room: 'Central Valley',
+    durationMinutes: scheduleNext?.durationMinutes ?? 60,
+    format: 'Gi',
+    location: 'Central Valley',
+    status: minutesUntil <= CHECK_IN_WINDOW_MINUTES ? 'soon' : 'upcoming',
+    reservationStatus: 'available',
+  };
+}
+
+export const NEXT_CLASS_SUMMARY: NextClassSummary = buildNextClassSummary();
 
 export const QUICK_ACTIONS: QuickAction[] = [
   {

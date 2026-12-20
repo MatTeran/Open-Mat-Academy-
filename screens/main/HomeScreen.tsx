@@ -1,11 +1,12 @@
 import {
   CompositeNavigationProp,
+  useFocusEffect,
   useNavigation,
 } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import {
@@ -26,8 +27,8 @@ import {
 } from '../../components';
 import { useAuth, useNotifications, useProfile, useReservations } from '../../hooks';
 import {
+  buildNextClassSummary,
   HOME_USER_SUMMARY,
-  NEXT_CLASS_SUMMARY,
 } from '../../lib/mocks/home';
 import { useCommunity } from '../../lib/providers/CommunityProvider';
 import { useJourney } from '../../lib/providers/JourneyProvider';
@@ -89,6 +90,23 @@ export function HomeScreen() {
     unreadCount,
   } = useNotifications();
   const { isReserved, reserveClass } = useReservations();
+
+  // Recompute the next class as time passes and whenever Home regains focus.
+  const [clock, setClock] = useState(() => Date.now());
+  useFocusEffect(
+    useCallback(() => {
+      setClock(Date.now());
+      const timer = setInterval(() => setClock(Date.now()), 60_000);
+      return () => clearInterval(timer);
+    }, []),
+  );
+  const NEXT_CLASS_SUMMARY = useMemo(() => buildNextClassSummary(new Date(clock)), [clock]);
+  const nextStartsAt = useMemo(
+    () => new Date(NEXT_CLASS_SUMMARY.startsAt),
+    [NEXT_CLASS_SUMMARY.startsAt],
+  );
+  const nextReserved = isReserved(NEXT_CLASS_SUMMARY.id, nextStartsAt);
+  const checkInOpen = NEXT_CLASS_SUMMARY.status === 'soon';
   const navigation = useNavigation<HomeNavigation>();
 
   const [checkInPhase, setCheckInPhase] = useState<
@@ -111,17 +129,23 @@ export function HomeScreen() {
     if (checkInPhase === 'check_in') {
       return 'check_in';
     }
-    if (isReserved(NEXT_CLASS_SUMMARY.id)) {
-      return 'reserved';
+    if (nextReserved) {
+      // Check-in only opens shortly before class.
+      return checkInOpen ? 'check_in' : 'reserved';
     }
     return 'available';
-  }, [checkInPhase, isReserved]);
+  }, [checkInOpen, checkInPhase, nextReserved]);
+
+  // A new next class starts fresh.
+  useEffect(() => {
+    setCheckInPhase('idle');
+  }, [NEXT_CLASS_SUMMARY.id, NEXT_CLASS_SUMMARY.startsAt]);
 
   useEffect(() => {
-    if (!isReserved(NEXT_CLASS_SUMMARY.id) && checkInPhase === 'check_in') {
+    if (!nextReserved && checkInPhase === 'check_in') {
       setCheckInPhase('idle');
     }
-  }, [checkInPhase, isReserved]);
+  }, [checkInPhase, nextReserved]);
 
   const showPermissionCard = permissionPromptStatus === 'unknown';
   const showBlockedCard = permissionPromptStatus === 'blocked';
@@ -216,16 +240,13 @@ export function HomeScreen() {
       if (reservationStatus === 'available') {
         const scheduleClass = getScheduleClassById(NEXT_CLASS_SUMMARY.id);
         if (scheduleClass) {
-          await reserveClass(
-            scheduleClass,
-            new Date(NEXT_CLASS_SUMMARY.startsAt),
-          );
+          await reserveClass(scheduleClass, nextStartsAt);
         }
         AccessibilityInfo.announceForAccessibility?.(
           `Reserved ${NEXT_CLASS_SUMMARY.title}.`,
         );
         await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        if (NEXT_CLASS_SUMMARY.status === 'soon') {
+        if (checkInOpen) {
           await wait(900);
           setCheckInPhase('check_in');
           AccessibilityInfo.announceForAccessibility?.(

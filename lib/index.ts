@@ -22,6 +22,7 @@ export {
 export type { AppearancePreference } from './providers/ThemeProvider';
 export { WorkoutProvider, useWorkouts } from './providers/WorkoutProvider';
 export {
+  occurrenceKey,
   ReservationProvider,
   SELF_ATTENDEE_ID,
   useReservations,

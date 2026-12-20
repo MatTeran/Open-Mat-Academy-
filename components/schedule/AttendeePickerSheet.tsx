@@ -21,6 +21,8 @@ interface AttendeePickerSheetProps {
   people: AttendeeOption[];
   /** Who already holds a spot; empty for a new reservation. */
   initialSelected: string[];
+  /** Most people that can still be added (spots left). */
+  maxSelectable?: number;
   onConfirm: (attendeeIds: string[]) => void;
   onClose: () => void;
 }
@@ -31,6 +33,7 @@ export function AttendeePickerSheet({
   classWhen,
   people,
   initialSelected,
+  maxSelectable,
   onConfirm,
   onClose,
 }: AttendeePickerSheetProps) {
@@ -38,14 +41,20 @@ export function AttendeePickerSheet({
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<string[]>([]);
 
-  const editing = initialSelected.length > 0;
+  // Ignore anyone no longer on the account (e.g. an unlinked family member).
+  const known = initialSelected.filter((id) => people.some((person) => person.id === id));
+  const editing = known.length > 0;
+  // People already holding a spot don't use up new spots.
+  const limit =
+    typeof maxSelectable === 'number' ? maxSelectable + known.length : Number.POSITIVE_INFINITY;
+  const atLimit = selected.length >= limit;
 
   useEffect(() => {
     if (visible) {
       setSelected(
-        initialSelected.length > 0
-          ? initialSelected
-          : people.length > 0
+        known.length > 0
+          ? known
+          : people.length > 0 && limit > 0
             ? [people[0].id]
             : [],
       );
@@ -55,6 +64,10 @@ export function AttendeePickerSheet({
   }, [visible]);
 
   const toggle = (id: string) => {
+    if (!selected.includes(id) && atLimit) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      return;
+    }
     void Haptics.selectionAsync();
     setSelected((current) =>
       current.includes(id)
@@ -110,6 +123,11 @@ export function AttendeePickerSheet({
             {classTitle}
           </Text>
 
+          {Number.isFinite(limit) && atLimit ? (
+            <Text variant="caption" style={{ color: colors.goldAccent, marginTop: spacing.sm }}>
+              {limit === 0 ? 'This class is full.' : `Only ${limit} spot${limit === 1 ? '' : 's'} available.`}
+            </Text>
+          ) : null}
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.list}

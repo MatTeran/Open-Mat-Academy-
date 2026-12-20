@@ -22,7 +22,7 @@ type Props = NativeStackScreenProps<ProfileStackParamList, 'LinkedFamily'>;
 export function LinkedFamilyScreen({ navigation }: Props) {
   const { hub, unlinkFamilyMember, addFamilyMember, updateFamilyMember } =
     useProfile();
-  const { upcomingReserved, cancelReservation } = useReservations();
+  const { removeAttendeeEverywhere } = useReservations();
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<FamilyMember | null>(null);
@@ -61,11 +61,7 @@ export function LinkedFamilyScreen({ navigation }: Props) {
           text: 'Unlink',
           style: 'destructive',
           onPress: () => {
-            upcomingReserved
-              .filter((entry) => entry.attendeeIds.includes(member.id))
-              .forEach((entry) => {
-                void cancelReservation(entry.item.id, member.id);
-              });
+            void removeAttendeeEverywhere(member.id);
             unlinkFamilyMember(member.id);
             closeSheet();
           },

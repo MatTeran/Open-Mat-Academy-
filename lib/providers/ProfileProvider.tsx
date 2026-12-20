@@ -23,6 +23,7 @@ import type {
   PaymentMethod,
 } from '../../types/profile';
 import type { BeltRank } from '../../types/user';
+import { useAuth } from './AuthProvider';
 
 const AVATAR_STORAGE_KEY = '@open-mat/profile-avatar-uri';
 const FAMILY_STORAGE_KEY = '@open-mat/profile-family-members';
@@ -51,68 +52,73 @@ interface ProfileContextValue {
 const ProfileContext = createContext<ProfileContextValue | null>(null);
 
 export function ProfileProvider({ children }: PropsWithChildren) {
+  const { user, isGuest, isConfigured } = useAuth();
+  // Demo family only for guest/demo mode; real accounts start with their own.
+  const demoMode = isGuest || !isConfigured;
+  const accountKey = user?.id ?? (isGuest ? 'guest' : 'signed-out');
+  const familyKey = `${FAMILY_STORAGE_KEY}/${accountKey}`;
+  const avatarKey = `${AVATAR_STORAGE_KEY}/${accountKey}`;
+
   const [hub, setHub] = useState<AthleteHub>(DEFAULT_ATHLETE_HUB);
-  const [familyRestored, setFamilyRestored] = useState(false);
+  const [restoredKey, setRestoredKey] = useState<string | null>(null);
 
-  // Restore linked family saved on this device.
+  // Load this account's family and photo; never show another account's.
   useEffect(() => {
     let mounted = true;
-    async function restoreFamily() {
+    setRestoredKey(null);
+    setHub((current) => ({
+      ...current,
+      avatarUri: null,
+      familyMembers: demoMode ? DEFAULT_ATHLETE_HUB.familyMembers : [],
+    }));
+    async function restore() {
       try {
-        const stored = await AsyncStorage.getItem(FAMILY_STORAGE_KEY);
-        if (mounted && stored) {
-          const parsed = JSON.parse(stored) as FamilyMember[];
-          if (Array.isArray(parsed)) {
-            setHub((current) => ({ ...current, familyMembers: parsed }));
-          }
-        }
-      } catch {
-        // Fall back to the default family list.
-      } finally {
-        if (mounted) {
-          setFamilyRestored(true);
-        }
-      }
-    }
-    void restoreFamily();
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  // Save linked family whenever it changes (after the first restore).
-  useEffect(() => {
-    if (!familyRestored) {
-      return;
-    }
-    AsyncStorage.setItem(
-      FAMILY_STORAGE_KEY,
-      JSON.stringify(hub.familyMembers),
-    ).catch(() => {
-      // Keep in-memory changes even if persistence fails.
-    });
-  }, [familyRestored, hub.familyMembers]);
-
-  useEffect(() => {
-    let mounted = true;
-
-    async function restoreAvatar() {
-      try {
-        const stored = await AsyncStorage.getItem(AVATAR_STORAGE_KEY);
-        if (!mounted || !stored) {
+        const [storedFamily, storedAvatar] = await Promise.all([
+          AsyncStorage.getItem(familyKey),
+          AsyncStorage.getItem(avatarKey),
+        ]);
+        if (!mounted) {
           return;
         }
-        setHub((current) => ({ ...current, avatarUri: stored }));
+        const parsed = storedFamily ? (JSON.parse(storedFamily) as FamilyMember[]) : null;
+        setHub((current) => ({
+          ...current,
+          avatarUri: storedAvatar ?? current.avatarUri,
+          // Saved list, plus anyone added while it was loading.
+          familyMembers: Array.isArray(parsed)
+            ? [
+                ...parsed,
+                ...current.familyMembers.filter(
+                  (member) =>
+                    !parsed.some((saved) => saved.id === member.id) &&
+                    !DEFAULT_ATHLETE_HUB.familyMembers.some((demo) => demo.id === member.id),
+                ),
+              ]
+            : current.familyMembers,
+        }));
       } catch {
-        // Ignore restore failures; initials fallback remains.
+        // Keep defaults if storage is unreadable.
+      } finally {
+        if (mounted) {
+          setRestoredKey(familyKey);
+        }
       }
     }
-
-    void restoreAvatar();
+    void restore();
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [avatarKey, demoMode, familyKey]);
+
+  // Save linked family whenever it changes (after this account's restore).
+  useEffect(() => {
+    if (restoredKey !== familyKey) {
+      return;
+    }
+    AsyncStorage.setItem(familyKey, JSON.stringify(hub.familyMembers)).catch(() => {
+      // Keep in-memory changes even if persistence fails.
+    });
+  }, [familyKey, hub.familyMembers, restoredKey]);
 
   const updateNotifications = useCallback(
     (patch: Partial<NotificationSettings>) => {
@@ -156,14 +162,14 @@ export function ProfileProvider({ children }: PropsWithChildren) {
     setHub((current) => ({ ...current, avatarUri: uri }));
     try {
       if (uri) {
-        await AsyncStorage.setItem(AVATAR_STORAGE_KEY, uri);
+        await AsyncStorage.setItem(avatarKey, uri);
       } else {
-        await AsyncStorage.removeItem(AVATAR_STORAGE_KEY);
+        await AsyncStorage.removeItem(avatarKey);
       }
     } catch {
       // Keep in-memory photo even if persistence fails.
     }
-  }, []);
+  }, [avatarKey]);
 
   const unlinkFamilyMember = useCallback((memberId: string) => {
     setHub((current) => ({
@@ -179,7 +185,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
       ...current,
       familyMembers: [
         ...current.familyMembers,
-        { ...member, id: `fam-${Date.now()}` },
+        { ...member, id: `fam-${Date.now()}-${Math.random().toString(36).slice(2, 7)}` },
       ],
     }));
   }, []);

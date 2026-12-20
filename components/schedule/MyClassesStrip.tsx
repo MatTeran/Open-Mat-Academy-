@@ -17,7 +17,7 @@ export interface MyClassItem {
 interface MyClassesStripProps {
   classes: MyClassItem[];
   onPressClass: (entry: MyClassItem) => void;
-  onCancel: (classId: string) => void;
+  onCancel: (entry: MyClassItem) => void;
   /** Label for the per-card action (default "Cancel"). */
   actionLabel?: string;
   onSeeAll: () => void;
@@ -83,7 +83,7 @@ export function MyClassesStrip({
       >
         {classes.map((entry) => (
           <Pressable
-            key={entry.item.id}
+            key={`${entry.item.id}-${entry.startsAt.toISOString()}`}
             accessibilityRole="button"
             accessibilityLabel={`${entry.item.title}, reserved`}
             onPress={() => onPressClass(entry)}
@@ -133,7 +133,7 @@ export function MyClassesStrip({
                 accessibilityLabel={`${actionLabel} ${entry.item.title}`}
                 onPress={(event) => {
                   event.stopPropagation?.();
-                  onCancel(entry.item.id);
+                  onCancel(entry);
                 }}
                 hitSlop={8}
               >

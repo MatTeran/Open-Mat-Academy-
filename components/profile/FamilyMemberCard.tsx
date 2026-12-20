@@ -1,9 +1,5 @@
 import { StyleSheet, View } from 'react-native';
 
-import {
-  formatBeltRank,
-  formatStripeCount,
-} from '../../lib/mocks/profile';
 import { spacing } from '../../lib/theme';
 import type { FamilyMember } from '../../types/profile';
 import { Button } from '../ui/Button';
@@ -36,10 +32,6 @@ export function FamilyMemberCard({
       </View>
       <Spacer size="md" />
       <BeltBadge belt={member.belt} stripes={member.stripes} />
-      <Spacer size="sm" />
-      <Text variant="caption">
-        {formatBeltRank(member.belt)} · {formatStripeCount(member.stripes)}
-      </Text>
       <Spacer size="md" />
       <View style={styles.actions}>
         <View style={styles.action}>
