@@ -38,7 +38,7 @@ jobs:
       - name: Create local Supabase config if missing
         run: test -f supabase/config.toml || supabase init --force
       - name: Start local database and apply all migrations
-        run: supabase db start
+        run: supabase db start --debug 2>&1 | tee db-start.log | grep -iE "error|applying|migration|notice|fatal|hint|detail|line" | grep -vE "Pulling|Download|Pull complete|Digest" ; exit ${PIPESTATUS[0]}
       - name: Smoke-test member self-signup functions
         run: |
           DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
