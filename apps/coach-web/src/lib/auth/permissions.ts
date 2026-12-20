@@ -64,7 +64,7 @@ export function isDemoMode(): boolean {
 export function getDemoSession(): CoachSession {
   const context = resolveAcademySessionContext({
     memberships: [DEMO_MEMBERSHIP],
-    academyNames: { [OPEN_MAT_ACADEMY_ID]: 'Open Mat Academy' },
+    academyNames: { [OPEN_MAT_ACADEMY_ID]: 'My Gi' },
     preferredAcademyId: OPEN_MAT_ACADEMY_ID,
     fallbackUser: DEMO_USER,
   });

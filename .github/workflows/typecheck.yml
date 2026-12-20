@@ -1,4 +1,4 @@
-name: Typecheck (Member app)
+name: Checks
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  typecheck:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,4 +16,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
+      - name: Typecheck (Member, Coach, Coach Web, Command Center)
+        run: npm run typecheck:all
+      - name: Tests (Coach Web)
+        run: npm run test:coach-web
+      - name: Tests (Command Center)
+        run: npm run test:platform-web
+      - name: Build Coach Web
+        run: npm run build --workspace=@openmat/coach-web
+      - name: Build Command Center
+        run: npm run build --workspace=@openmat/platform-web
