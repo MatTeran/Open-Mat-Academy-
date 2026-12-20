@@ -1,0 +1,225 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Linking from 'expo-linking';
+import {
+  createContext,
+  PropsWithChildren,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+
+import {
+  AcademyServiceError,
+  fetchMyMemberships,
+  joinAcademy as joinAcademyRequest,
+  type JoinResult,
+  type MyMembership,
+} from '../../services/supabase/academies';
+import { useAuth } from './AuthProvider';
+
+const PENDING_LINK_KEY = '@my-gi/pending-join-link';
+
+/**
+ * ready         — signed in with an active academy (or demo/guest mode)
+ * needsAcademy  — signed in, not part of any academy yet
+ * pending       — joined an academy that requires approval
+ * error         — memberships couldn't be loaded (offline etc.)
+ */
+export type MembershipGate = 'loading' | 'ready' | 'needsAcademy' | 'pending' | 'error';
+
+export interface PendingJoinLink {
+  joinCode?: string;
+  inviteToken?: string;
+}
+
+interface MembershipContextValue {
+  gate: MembershipGate;
+  memberships: MyMembership[];
+  activeMembership: MyMembership | null;
+  pendingMembership: MyMembership | null;
+  /** A join code or invite opened from a link, waiting to be confirmed. */
+  pendingLink: PendingJoinLink | null;
+  refresh: () => Promise<void>;
+  join: (input: {
+    academyId?: string;
+    joinCode?: string;
+    inviteToken?: string;
+  }) => Promise<JoinResult>;
+  dismissPendingLink: () => Promise<void>;
+}
+
+const MembershipContext = createContext<MembershipContextValue | null>(null);
+
+/** Parses openmat://join?code=ABC123 or openmat://join?invite=TOKEN (also https links with /join). */
+export function parseJoinLink(url: string | null | undefined): PendingJoinLink | null {
+  if (!url) {
+    return null;
+  }
+  try {
+    const parsed = Linking.parse(url);
+    const path = (parsed.hostname ?? '') + '/' + (parsed.path ?? '');
+    if (!/(^|\/)join(\/|$)/i.test(path)) {
+      return null;
+    }
+    const params = parsed.queryParams ?? {};
+    const code = typeof params.code === 'string' ? params.code.trim() : '';
+    const invite = typeof params.invite === 'string' ? params.invite.trim() : '';
+    if (invite) {
+      return { inviteToken: invite };
+    }
+    if (code) {
+      return { joinCode: code.toUpperCase() };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function MembershipProvider({ children }: PropsWithChildren) {
+  const { isAuthenticated, isGuest, isConfigured, user } = useAuth();
+  const [memberships, setMemberships] = useState<MyMembership[]>([]);
+  const [loadState, setLoadState] = useState<'idle' | 'loading' | 'loaded' | 'error' | 'skipped'>('idle');
+  const [pendingLink, setPendingLink] = useState<PendingJoinLink | null>(null);
+
+  const liveMode = isAuthenticated && !isGuest && isConfigured;
+
+  // Remember join links even if they arrive before sign-up finishes.
+  const storeLink = useCallback(async (link: PendingJoinLink | null) => {
+    setPendingLink(link);
+    try {
+      if (link) {
+        await AsyncStorage.setItem(PENDING_LINK_KEY, JSON.stringify(link));
+      } else {
+        await AsyncStorage.removeItem(PENDING_LINK_KEY);
+      }
+    } catch {
+      // In-memory link still works for this session.
+    }
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const initial = parseJoinLink(await Linking.getInitialURL());
+        if (initial) {
+          if (mounted) {
+            await storeLink(initial);
+          }
+          return;
+        }
+        const saved = await AsyncStorage.getItem(PENDING_LINK_KEY);
+        if (mounted && saved) {
+          setPendingLink(JSON.parse(saved) as PendingJoinLink);
+        }
+      } catch {
+        // Ignore; links are a convenience.
+      }
+    })();
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      const link = parseJoinLink(url);
+      if (link) {
+        void storeLink(link);
+      }
+    });
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
+  }, [storeLink]);
+
+  const refresh = useCallback(async () => {
+    if (!liveMode) {
+      setMemberships([]);
+      setLoadState('skipped');
+      return;
+    }
+    setLoadState('loading');
+    try {
+      setMemberships(await fetchMyMemberships());
+      setLoadState('loaded');
+    } catch (error) {
+      if (error instanceof AcademyServiceError && error.notDeployed) {
+        // Database not migrated yet: don't lock existing users out.
+        setMemberships([]);
+        setLoadState('skipped');
+        return;
+      }
+      setLoadState('error');
+    }
+  }, [liveMode]);
+
+  useEffect(() => {
+    void refresh();
+    // Re-check when the signed-in user changes.
+  }, [refresh, user?.id]);
+
+  const join = useCallback(
+    async (input: { academyId?: string; joinCode?: string; inviteToken?: string }) => {
+      const result = await joinAcademyRequest(input);
+      await storeLink(null);
+      await refresh();
+      return result;
+    },
+    [refresh, storeLink],
+  );
+
+  const dismissPendingLink = useCallback(() => storeLink(null), [storeLink]);
+
+  const activeMembership = memberships.find((m) => m.status === 'active') ?? null;
+  const pendingMembership = memberships.find((m) => m.status === 'pending') ?? null;
+
+  let gate: MembershipGate;
+  if (!isAuthenticated || loadState === 'skipped') {
+    gate = 'ready';
+  } else if (loadState === 'idle' || loadState === 'loading') {
+    gate = 'loading';
+  } else if (loadState === 'error') {
+    gate = 'error';
+  } else if (activeMembership) {
+    gate = 'ready';
+  } else if (pendingMembership) {
+    gate = 'pending';
+  } else {
+    gate = 'needsAcademy';
+  }
+
+  const value = useMemo<MembershipContextValue>(
+    () => ({
+      gate,
+      memberships,
+      activeMembership,
+      pendingMembership,
+      pendingLink: liveMode ? pendingLink : null,
+      refresh,
+      join,
+      dismissPendingLink,
+    }),
+    [
+      gate,
+      memberships,
+      activeMembership,
+      pendingMembership,
+      liveMode,
+      pendingLink,
+      refresh,
+      join,
+      dismissPendingLink,
+    ],
+  );
+
+  return (
+    <MembershipContext.Provider value={value}>{children}</MembershipContext.Provider>
+  );
+}
+
+export function useMembership(): MembershipContextValue {
+  const context = useContext(MembershipContext);
+  if (!context) {
+    throw new Error('useMembership must be used within MembershipProvider');
+  }
+  return context;
+}

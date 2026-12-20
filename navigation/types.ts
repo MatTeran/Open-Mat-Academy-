@@ -7,6 +7,8 @@ export type { AuthStackParamList, MainTabParamList };
 export type RootStackParamList = {
   Auth: NavigatorScreenParams<AuthStackParamList> | undefined;
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
+  JoinAcademy: undefined;
+  PendingApproval: undefined;
 };
 
 declare global {

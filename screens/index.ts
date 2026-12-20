@@ -1,3 +1,5 @@
+export { JoinAcademyScreen } from './onboarding/JoinAcademyScreen';
+export { PendingApprovalScreen } from './onboarding/PendingApprovalScreen';
 export { ForgotPasswordScreen } from './auth/ForgotPasswordScreen';
 export { LoginScreen } from './auth/LoginScreen';
 export { RegisterScreen } from './auth/RegisterScreen';

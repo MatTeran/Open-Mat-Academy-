@@ -7,6 +7,7 @@ import { queryClient } from '../queryClient';
 import { AuthProvider } from './AuthProvider';
 import { CommunityProvider } from './CommunityProvider';
 import { JourneyProvider } from './JourneyProvider';
+import { MembershipProvider } from './MembershipProvider';
 import { NotificationProvider } from './NotificationProvider';
 import { ProfileProvider } from './ProfileProvider';
 import { ReservationProvider } from './ReservationProvider';
@@ -22,6 +23,7 @@ function ThemedRoot({ children }: PropsWithChildren) {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
+            <MembershipProvider>
             <NotificationProvider>
               <CommunityProvider>
                 <WorkoutProvider>
@@ -33,6 +35,7 @@ function ThemedRoot({ children }: PropsWithChildren) {
                 </WorkoutProvider>
               </CommunityProvider>
             </NotificationProvider>
+            </MembershipProvider>
           </AuthProvider>
         </QueryClientProvider>
       </SafeAreaProvider>

@@ -8,13 +8,14 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { NotificationHost, Text } from '../components';
-import { useAuth, useAppTheme } from '../hooks';
+import { useAuth, useAppTheme, useMembership } from '../hooks';
 import { APP_NAME } from '../lib/constants';
 import {
   navigationRef,
   setNavigationReady,
 } from '../lib/notifications';
 import { spacing } from '../lib/theme';
+import { JoinAcademyScreen, PendingApprovalScreen } from '../screens';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabNavigator } from './MainTabNavigator';
 import type { RootStackParamList } from './types';
@@ -26,6 +27,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
  */
 export function RootNavigator() {
   const { isAuthenticated, isLoading } = useAuth();
+  const { gate, pendingLink } = useMembership();
   const { colors, isDark } = useAppTheme();
 
   const navigationTheme = {
@@ -41,7 +43,7 @@ export function RootNavigator() {
     },
   };
 
-  if (isLoading) {
+  if (isLoading || (isAuthenticated && gate === 'loading')) {
     return (
       <View
         style={[styles.boot, { backgroundColor: colors.primaryBackground }]}
@@ -69,14 +71,20 @@ export function RootNavigator() {
         <Stack.Navigator
           screenOptions={{ headerShown: false, animation: 'fade' }}
         >
-          {isAuthenticated ? (
-            <Stack.Screen name="Main" component={MainTabNavigator} />
+          {!isAuthenticated ? null : gate === 'needsAcademy' || pendingLink ? (
+            // New members pick their gym; a join link can also land here.
+            <Stack.Screen name="JoinAcademy" component={JoinAcademyScreen} />
+          ) : gate === 'pending' || gate === 'error' ? (
+            <Stack.Screen name="PendingApproval" component={PendingApprovalScreen} />
           ) : (
+            <Stack.Screen name="Main" component={MainTabNavigator} />
+          )}
+          {isAuthenticated ? null : (
             <Stack.Screen name="Auth" component={AuthNavigator} />
           )}
         </Stack.Navigator>
       </NavigationContainer>
-      {isAuthenticated ? <NotificationHost /> : null}
+      {isAuthenticated && gate === 'ready' && !pendingLink ? <NotificationHost /> : null}
     </View>
   );
 }

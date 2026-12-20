@@ -7,6 +7,7 @@ export { useJourney } from '../lib/providers/JourneyProvider';
 export { useNotifications } from '../lib/providers/NotificationProvider';
 export type { DevTestKind } from '../lib/providers/NotificationProvider';
 export { useProfile } from '../lib/providers/ProfileProvider';
+export { useMembership } from '../lib/providers/MembershipProvider';
 export { useWorkouts } from '../lib/providers/WorkoutProvider';
 export {
   SELF_ATTENDEE_ID,
