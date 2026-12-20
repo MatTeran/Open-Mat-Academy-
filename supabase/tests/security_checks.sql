@@ -37,6 +37,10 @@ do $$ begin
   end if;
 end $$;
 
+-- Remember academy A's join code while still the database owner
+-- (regular users can't read academies they don't belong to).
+select set_config('test.join_code', (select join_code from public.academies where id = 'academy-test-a'), true);
+
 set local role authenticated;
 
 -- 1) A manager cannot promote themselves to owner ---------------------------
@@ -107,7 +111,7 @@ begin
   -- Join by code (no approval needed) -> active.
   select membership_status into v_status
   from public.join_academy(
-    p_join_code => (select join_code from public.academies where id = 'academy-test-a')
+    p_join_code => current_setting('test.join_code')
   );
   if v_status <> 'active' then
     raise exception 'FAIL: join by code gave status %', v_status;
