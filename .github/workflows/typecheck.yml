@@ -22,10 +22,14 @@ jobs:
         run: npm run test:coach-web
       - name: Tests (Command Center)
         run: npm run test:platform-web
-      - name: Build Coach Web
+      - name: Build Coach Web (demo build)
         run: npm run build --workspace=@openmat/coach-web
-      - name: Build Command Center
+        env:
+          NEXT_PUBLIC_COACH_WEB_DEMO: '1'
+      - name: Build Command Center (demo build)
         run: npm run build --workspace=@openmat/platform-web
+        env:
+          NEXT_PUBLIC_PLATFORM_WEB_DEMO: '1'
 
   migrations:
     name: Database migrations apply cleanly
