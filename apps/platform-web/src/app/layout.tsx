@@ -1,18 +1,21 @@
 import type { Metadata } from 'next';
-import { Figtree, Fraunces } from 'next/font/google';
+import localFont from 'next/font/local';
 
 import './globals.css';
 
-const fraunces = Fraunces({
-  subsets: ['latin'],
+// Bundled (SIL Open Font License) so builds never depend on Google Fonts being reachable.
+const fraunces = localFont({
+  src: './fonts/Fraunces-Variable.ttf',
   variable: '--font-fraunces',
-  weight: ['600', '700'],
+  weight: '100 900',
+  display: 'swap',
 });
 
-const figtree = Figtree({
-  subsets: ['latin'],
+const figtree = localFont({
+  src: './fonts/Figtree-Variable.ttf',
   variable: '--font-figtree',
-  weight: ['400', '500', '600', '700'],
+  weight: '300 900',
+  display: 'swap',
 });
 
 export const metadata: Metadata = {

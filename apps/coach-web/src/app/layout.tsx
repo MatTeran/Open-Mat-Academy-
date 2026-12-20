@@ -1,18 +1,21 @@
 import type { Metadata } from 'next';
-import { Outfit, Syne } from 'next/font/google';
+import localFont from 'next/font/local';
 
 import './globals.css';
 
-const syne = Syne({
-  subsets: ['latin'],
+// Bundled (SIL Open Font License) so builds never depend on Google Fonts being reachable.
+const syne = localFont({
+  src: './fonts/Syne-Variable.ttf',
   variable: '--font-syne',
-  weight: ['600', '700'],
+  weight: '400 800',
+  display: 'swap',
 });
 
-const outfit = Outfit({
-  subsets: ['latin'],
+const outfit = localFont({
+  src: './fonts/Outfit-Variable.ttf',
   variable: '--font-outfit',
-  weight: ['400', '500', '600', '700'],
+  weight: '100 900',
+  display: 'swap',
 });
 
 export const metadata: Metadata = {
