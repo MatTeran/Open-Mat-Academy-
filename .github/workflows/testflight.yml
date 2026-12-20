@@ -1,0 +1,34 @@
+name: TestFlight (Member app)
+
+# Every push to main builds the Member iOS app on EAS and submits it to TestFlight.
+# Can also be started by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: testflight-member
+  cancel-in-progress: true
+
+jobs:
+  build-and-submit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      # Builds in the cloud on EAS, then submits to App Store Connect / TestFlight.
+      # --no-wait: the GitHub job ends once the build is queued; EAS finishes and submits it.
+      - run: eas build --platform ios --profile production --auto-submit --non-interactive --no-wait
