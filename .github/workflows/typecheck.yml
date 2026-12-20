@@ -26,3 +26,22 @@ jobs:
         run: npm run build --workspace=@openmat/coach-web
       - name: Build Command Center
         run: npm run build --workspace=@openmat/platform-web
+
+  migrations:
+    name: Database migrations apply cleanly
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Create local Supabase config if missing
+        run: test -f supabase/config.toml || supabase init --force
+      - name: Start local database and apply all migrations
+        run: supabase db start
+      - name: Smoke-test member self-signup functions
+        run: |
+          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          psql "$DB" -v ON_ERROR_STOP=1 -c "select public.generate_join_code();"
+          psql "$DB" -v ON_ERROR_STOP=1 -c "select count(*) as academies_without_code from public.academies where join_code is null;"
+          psql "$DB" -v ON_ERROR_STOP=1 -c "select proname from pg_proc where proname in ('search_academies','join_academy','preview_academy_join','my_academy_memberships','review_academy_member','regenerate_academy_join_code') order by 1;"
