@@ -101,7 +101,7 @@ export async function createInviteAction(formData: FormData) {
     actorName: session.user.fullName ?? session.user.email,
     action: 'member.invite_created',
     targetType: 'academy_invite',
-    targetId: token.slice(0,
+    targetId: token.slice(0, 8),
     previous: null,
     next: { email },
   });
