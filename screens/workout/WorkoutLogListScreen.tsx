@@ -104,6 +104,12 @@ export function WorkoutLogListScreen({ navigation }: Props) {
               onSeeMore={openJourney}
             />
 
+            <Spacer size="lg" />
+            <TrainingInsightsSection
+              insights={insights}
+              onLogTraining={createNewLog}
+            />
+
             <Spacer size="md" />
             <AchievementsBarCard
               badges={badges}
