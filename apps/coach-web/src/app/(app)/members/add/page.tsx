@@ -32,16 +32,15 @@ function timeAgo(iso: string): string {
 
 function Step({ n, title, children, id }: { n: number; title: string; children: React.ReactNode; id?: string }) {
   return (
-    <section id={id} className="rounded-2xl border border-line bg-surface p-6 lg:p-8">
-      <div className="flex items-start gap-4">
+    <section id={id} className="rounded-2xl border border-line bg-surface p-5 sm:p-6 lg:p-8">
+      <div className="flex items-center gap-4">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold text-lg font-bold text-ink">
           {n}
         </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="font-display text-2xl tracking-tight text-white">{title}</h2>
-          <div className="mt-4 space-y-4 text-base leading-7 text-mute">{children}</div>
-        </div>
+        <h2 className="font-display text-2xl tracking-tight text-white">{title}</h2>
       </div>
+      {/* Full width below the heading (no indent), so phones get the whole screen. */}
+      <div className="mt-4 space-y-4 text-base leading-7 text-mute sm:pl-14">{children}</div>
     </section>
   );
 }
@@ -114,7 +113,7 @@ export default async function AddMembersPage({
                     <input type="hidden" name="name" value={person.name} />
                     <button
                       type="submit"
-                      className="rounded-xl border border-line px-5 py-3 text-base text-white hover:bg-elevated"
+                      className="rounded-xl border border-line bg-elevated px-5 py-3 text-base font-semibold text-white hover:border-gold"
                     >
                       I don’t know them
                     </button>
@@ -130,7 +129,7 @@ export default async function AddMembersPage({
         <p>Tell members to download My Gi, tap <strong className="text-white">I have a code</strong>, and type this:</p>
         <div className="flex flex-col items-start gap-4 rounded-2xl border border-line bg-elevated p-6 sm:flex-row sm:items-center sm:justify-between">
           <p
-            className="font-mono text-5xl font-bold tracking-[0.2em] text-gold-bright sm:text-6xl"
+            className="whitespace-nowrap font-mono text-4xl font-bold tracking-[0.15em] text-gold-bright sm:text-6xl"
             aria-label={`Gym code ${gym.joinCode.split('').join(' ')}`}
           >
             {formatCode(gym.joinCode)}
@@ -141,7 +140,7 @@ export default async function AddMembersPage({
           <Link
             href="/print/join-sign"
             target="_blank"
-            className="rounded-xl border border-line px-5 py-3 text-base text-white hover:bg-elevated"
+            className="rounded-xl border border-line bg-elevated px-5 py-3 text-base font-semibold text-white hover:border-gold"
           >
             🖨 Print a sign for the front desk
           </Link>
@@ -168,13 +167,13 @@ export default async function AddMembersPage({
               <CopyButton value={newInviteLink} label="Copy link" />
               <a
                 href={smsHref(gymName, newInviteLink)}
-                className="rounded-xl border border-line px-5 py-3 text-base text-white hover:bg-elevated"
+                className="rounded-xl border border-line bg-elevated px-5 py-3 text-base font-semibold text-white hover:border-gold"
               >
                 💬 Send as a text
               </a>
               <a
                 href={mailtoHref(params.email ?? null, gymName, newInviteLink)}
-                className="rounded-xl border border-line px-5 py-3 text-base text-white hover:bg-elevated"
+                className="rounded-xl border border-line bg-elevated px-5 py-3 text-base font-semibold text-white hover:border-gold"
               >
                 ✉️ Send as an email
               </a>
