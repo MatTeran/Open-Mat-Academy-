@@ -12,6 +12,8 @@ on:
       - 'docs/**'
       - '**/*.md'
       - '.github/**'
+      - 'supabase/**'
+      - 'qa/**'
   workflow_dispatch:
 
 concurrency:
