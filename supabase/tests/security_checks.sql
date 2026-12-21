@@ -170,6 +170,60 @@ begin
   end;
 end $$;
 
+-- 7) Gym tools: settings, pending list, approval switch ----------------------
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a6');
+do $$ begin
+  if exists (select 1 from public.academy_join_settings('academy-test-a')) then
+    raise exception 'FAIL: outsider can read the join code';
+  end if;
+  if exists (select 1 from public.list_pending_academy_members('academy-test-b')) then
+    raise exception 'FAIL: outsider can list pending members';
+  end if;
+end $$;
+
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a3');
+do $$ begin
+  begin
+    perform public.set_academy_member_approval('academy-test-a', true);
+    raise exception 'FAIL: a member changed the approval setting';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a2');
+do $$
+declare v_code text; v_required boolean;
+begin
+  select join_code, requires_approval into v_code, v_required
+  from public.academy_join_settings('academy-test-a');
+  if v_code is null then
+    raise exception 'FAIL: manager cannot see the join code';
+  end if;
+  perform public.set_academy_member_approval('academy-test-a', true);
+  select requires_approval into v_required from public.academy_join_settings('academy-test-a');
+  if not v_required then
+    raise exception 'FAIL: approval setting did not change';
+  end if;
+end $$;
+
+-- A member who joins now is pending, shows up in the list, and can be approved.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a6');
+select * from public.join_academy(p_academy_id => 'academy-test-a');
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a2');
+do $$
+declare v_id uuid; v_email text;
+begin
+  select membership_id, email into v_id, v_email
+  from public.list_pending_academy_members('academy-test-a');
+  if v_email is distinct from 'outsider@test.local' then
+    raise exception 'FAIL: pending list shows % instead of the new member', v_email;
+  end if;
+  perform public.review_academy_member(v_id, true);
+  if exists (select 1 from public.list_pending_academy_members('academy-test-a')) then
+    raise exception 'FAIL: approved member still pending';
+  end if;
+end $$;
+
 rollback;
 
 \echo 'All security checks passed.'

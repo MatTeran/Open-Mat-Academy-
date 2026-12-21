@@ -1,10 +1,6 @@
-import SettingsPlaceholder from '@/components/settings/SettingsPlaceholder';
+import { redirect } from 'next/navigation';
 
-export default function Page() {
-  return (
-    <SettingsPlaceholder
-      title="Invitations"
-      description="Invite coaches and members without My Gi staff involvement."
-    />
-  );
+/** Invitations live on the simpler "Add members" page now. */
+export default function InvitationsSettingsPage() {
+  redirect('/members/add');
 }

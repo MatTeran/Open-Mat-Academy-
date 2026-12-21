@@ -10,10 +10,16 @@ import { SignOutButton, BrandMark } from '@/components/auth/AuthActions';
 interface SidebarProps {
   academyName: string;
   coachName: string;
+  /** People waiting for a coach to let them in. */
+  pendingCount?: number;
 }
 
-export function AppSidebar({ academyName, coachName }: SidebarProps) {
+export function AppSidebar({ academyName, coachName, pendingCount = 0 }: SidebarProps) {
   const pathname = usePathname();
+  // Highlight only the most specific match (so "Add Members" doesn't also light up "Members").
+  const activeHref = COACH_NAV.filter(
+    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
+  ).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   const [open, setOpen] = useState(false);
 
   return (
@@ -46,21 +52,16 @@ export function AppSidebar({ academyName, coachName }: SidebarProps) {
           <p className="mt-3 text-xs uppercase tracking-[0.16em] text-mute">
             Coach Dashboard
           </p>
-          <button
-            type="button"
-            className="mt-4 w-full rounded-xl border border-line bg-elevated px-3 py-2 text-left text-sm text-white"
-            title="Academy switcher placeholder"
-          >
+          <p className="mt-4 w-full rounded-xl border border-line bg-elevated px-3 py-2 text-left text-sm text-white">
             {academyName}
-            <span className="mt-0.5 block text-xs text-mute">Switch academy</span>
-          </button>
+          </p>
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Primary">
           <ul className="space-y-1">
             {COACH_NAV.map((item) => {
-              const active =
-                pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const active = item.href === activeHref;
+              const badge = item.href === '/members/add' && pendingCount > 0 ? pendingCount : 0;
               return (
                 <li key={item.href}>
                   <Link
@@ -74,6 +75,14 @@ export function AppSidebar({ academyName, coachName }: SidebarProps) {
                     } ${item.soon ? 'cursor-not-allowed opacity-50' : ''}`}
                   >
                     <span>{item.label}</span>
+                    {badge ? (
+                      <span
+                        className="rounded-full bg-gold px-2 py-0.5 text-xs font-bold text-ink"
+                        aria-label={`${badge} waiting`}
+                      >
+                        {badge}
+                      </span>
+                    ) : null}
                     {item.soon ? (
                       <span className="text-[10px] uppercase tracking-wide">
                         Soon
@@ -87,17 +96,9 @@ export function AppSidebar({ academyName, coachName }: SidebarProps) {
         </nav>
 
         <div className="border-t border-line px-4 py-4">
-          <button
-            type="button"
-            className="mb-3 w-full rounded-xl border border-dashed border-line px-3 py-2 text-left text-sm text-mute"
-            title="Command palette placeholder"
-          >
-            Search / ⌘K
-          </button>
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-sm text-white">{coachName}</p>
-              <p className="text-xs text-mute">Notifications · 3</p>
             </div>
             <SignOutButton />
           </div>

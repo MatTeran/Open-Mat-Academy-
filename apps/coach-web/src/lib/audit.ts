@@ -11,7 +11,12 @@ export type AuditAction =
   | 'class_cancellation'
   | 'member_role_change'
   | 'announcement_publish'
-  | 'permission_change';
+  | 'permission_change'
+  | 'member.approved'
+  | 'member.declined'
+  | 'member.invite_created'
+  | 'academy.member_approval_changed'
+  | 'academy.join_code_rotated';
 
 export interface AuditRecord {
   id: string;

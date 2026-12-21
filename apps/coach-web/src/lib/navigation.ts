@@ -11,6 +11,7 @@ export const COACH_NAV: CoachNavItem[] = [
   { href: '/schedule', label: 'Schedule' },
   { href: '/check-in', label: 'Check-In' },
   { href: '/members', label: 'Members' },
+  { href: '/members/add', label: 'Add Members' },
   { href: '/development', label: 'Member Development' },
   { href: '/curriculum', label: 'Curriculum', soon: true },
   { href: '/techniques', label: 'Techniques', soon: true },

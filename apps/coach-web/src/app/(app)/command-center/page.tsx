@@ -1,6 +1,8 @@
 import Link from 'next/link';
 
+import { requireCoachSession } from '@/lib/auth/session';
 import { getCoachWebData } from '@/lib/data';
+import { getGymAccess } from '@/lib/gym-access/service';
 
 function Panel({
   title,
@@ -41,6 +43,10 @@ function actionHref(
 }
 
 export default async function CommandCenterPage() {
+  const session = await requireCoachSession();
+  const waiting = await getGymAccess(session)
+    .then((gym) => gym.pending.length)
+    .catch(() => 0);
   const data = getCoachWebData();
   const center = await data.commandCenter.getCommandCenter();
   const today = new Date().toISOString().slice(0, 10);
@@ -57,6 +63,22 @@ export default async function CommandCenterPage() {
           What needs your attention right now — not a spreadsheet of vanity metrics.
         </p>
       </header>
+
+      {waiting > 0 ? (
+        <Link
+          href="/members/add"
+          className="flex flex-col gap-3 rounded-2xl border-2 border-gold bg-gold/10 p-5 transition hover:bg-gold/20 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span className="text-lg text-white">
+            <strong>
+              {waiting === 1 ? '1 person is' : `${waiting} people are`} waiting to join your gym.
+            </strong>
+          </span>
+          <span className="rounded-xl bg-gold px-5 py-2.5 text-base font-semibold text-ink">
+            Review now →
+          </span>
+        </Link>
+      ) : null}
 
       <Panel title="Academy Pulse">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
