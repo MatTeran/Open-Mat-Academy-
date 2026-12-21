@@ -24,10 +24,12 @@ await shot('add', '/members/add');
 // Make an invite link
 await page.fill('input[name=email]', 'sam@example.com');
 await page.click('text=Make an invite link');
-await page.waitForURL('**invite=**');
+await page.waitForFunction(() => location.search.includes('invite='), null, { timeout: 15000 });
+await page.waitForTimeout(500);
 await shot('add-invite', page.url().replace(base, ''));
-await page.click('text=Let them in');
-await page.waitForURL('**done=approved**');
+await page.click('text=Let them in >> nth=0');
+await page.waitForFunction(() => location.search.includes('done=approved'), null, { timeout: 15000 });
+await page.waitForTimeout(500);
 await shot('add-approved', page.url().replace(base, ''));
 await shot('sign', '/print/join-sign');
 await shot('join', '/join?code=K7M2QX');
