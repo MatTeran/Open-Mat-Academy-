@@ -295,3 +295,140 @@ export async function fetchAcademyAddress(academyId: string): Promise<string | n
   const full = [row.address_line_1, cityLine].filter((part) => part && part.trim()).join(', ');
   return full || null;
 }
+
+// ---------------------------------------------------------------------------
+// Family members saved to the parent's account (children, dependants).
+
+export interface LiveFamilyRow {
+  id: string;
+  full_name: string;
+  relationship: string;
+  belt: string;
+  stripes: number;
+  program: string | null;
+}
+
+const FAMILY_COLUMNS = 'id,full_name,relationship,belt,stripes,program';
+
+export async function fetchMyFamily(userId: string, academyId: string): Promise<LiveFamilyRow[]> {
+  const supabase = requireClient();
+  const { data, error } = await supabase
+    .from('family_members')
+    .select(FAMILY_COLUMNS)
+    .eq('parent_user_id', userId)
+    .eq('academy_id', academyId)
+    .order('created_at', { ascending: true });
+  if (error) {
+    throw friendly(error);
+  }
+  return (data ?? []) as LiveFamilyRow[];
+}
+
+export interface LiveFamilyInput {
+  fullName: string;
+  relationship: string;
+  belt: string;
+  stripes: number;
+  program: string | null;
+}
+
+function familyColumns(input: Partial<LiveFamilyInput>) {
+  const row: Record<string, unknown> = {};
+  if (input.fullName !== undefined) row.full_name = input.fullName.trim();
+  if (input.relationship !== undefined) row.relationship = input.relationship.trim() || 'child';
+  if (input.belt !== undefined) row.belt = input.belt;
+  if (input.stripes !== undefined) row.stripes = input.stripes;
+  if (input.program !== undefined) row.program = input.program?.trim() || null;
+  return row;
+}
+
+export async function addLiveFamilyMember(
+  userId: string,
+  academyId: string,
+  input: LiveFamilyInput,
+): Promise<LiveFamilyRow> {
+  const supabase = requireClient();
+  const { data, error } = await supabase
+    .from('family_members')
+    .insert({ parent_user_id: userId, academy_id: academyId, ...familyColumns(input) })
+    .select(FAMILY_COLUMNS)
+    .single();
+  if (error) {
+    throw friendly(error);
+  }
+  return data as LiveFamilyRow;
+}
+
+export async function updateLiveFamilyMember(
+  id: string,
+  patch: Partial<LiveFamilyInput>,
+): Promise<void> {
+  const supabase = requireClient();
+  const { error } = await supabase.from('family_members').update(familyColumns(patch)).eq('id', id);
+  if (error) {
+    throw friendly(error);
+  }
+}
+
+export async function removeLiveFamilyMember(id: string): Promise<void> {
+  const supabase = requireClient();
+  const { error } = await supabase.from('family_members').delete().eq('id', id);
+  if (error) {
+    throw friendly(error);
+  }
+}
+
+export interface LiveFamilyAttendanceRow extends LiveAttendanceRow {
+  family_member_id: string;
+}
+
+export async function fetchFamilyAttendance(
+  userId: string,
+  classIds: string[],
+): Promise<LiveFamilyAttendanceRow[]> {
+  if (classIds.length === 0) {
+    return [];
+  }
+  const supabase = requireClient();
+  const rows: LiveFamilyAttendanceRow[] = [];
+  for (let index = 0; index < classIds.length; index += 80) {
+    const chunk = classIds.slice(index, index + 80);
+    const { data, error } = await supabase
+      .from('attendance')
+      .select('id,class_id,status,checked_in_at,family_member_id,family_members!inner(parent_user_id)')
+      .eq('family_members.parent_user_id', userId)
+      .in('class_id', chunk);
+    if (error) {
+      throw friendly(error);
+    }
+    rows.push(...((data ?? []) as LiveFamilyAttendanceRow[]));
+  }
+  return rows;
+}
+
+export async function reserveForFamily(classId: string, familyMemberId: string): Promise<void> {
+  const supabase = requireClient();
+  const { error } = await supabase.rpc('member_reserve_for_family', {
+    p_class_id: classId,
+    p_family_member_id: familyMemberId,
+  });
+  if (error) {
+    throw friendly(error);
+  }
+}
+
+export async function cancelForFamily(classId: string, familyMemberId: string): Promise<void> {
+  const supabase = requireClient();
+  const { error } = await supabase.rpc('member_cancel_for_family', {
+    p_class_id: classId,
+    p_family_member_id: familyMemberId,
+  });
+  if (error) {
+    throw friendly(error);
+  }
+}
+
+/** Family ids saved in the database are UUIDs; local-only ones are not. */
+export function isSavedFamilyId(id: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+}

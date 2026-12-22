@@ -379,7 +379,7 @@ export function CheckInScreen({ route }: Props) {
                             color: absent ? STATUS_COLOR.absent : colors.secondaryText,
                           }}
                         >
-                          {statusLabel}
+                          {item.familyMemberId ? `Family · ${statusLabel}` : statusLabel}
                         </Text>
                       </View>
                       {!here && !absent ? (

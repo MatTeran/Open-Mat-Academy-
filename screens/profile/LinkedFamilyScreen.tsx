@@ -42,11 +42,12 @@ export function LinkedFamilyScreen({ navigation }: Props) {
     setEditing(null);
   };
 
-  const handleSave = (draft: FamilyMemberDraft) => {
+  // Throws if it can't save; the sheet stays open and shows why.
+  const handleSave = async (draft: FamilyMemberDraft) => {
     if (editing) {
-      updateFamilyMember(editing.id, draft);
+      await updateFamilyMember(editing.id, draft);
     } else {
-      addFamilyMember(draft);
+      await addFamilyMember(draft);
     }
     closeSheet();
   };
@@ -61,9 +62,15 @@ export function LinkedFamilyScreen({ navigation }: Props) {
           text: 'Unlink',
           style: 'destructive',
           onPress: () => {
-            void removeAttendeeEverywhere(member.id);
-            unlinkFamilyMember(member.id);
-            closeSheet();
+            void (async () => {
+              try {
+                await removeAttendeeEverywhere(member.id);
+                await unlinkFamilyMember(member.id);
+                closeSheet();
+              } catch {
+                Alert.alert('Could not remove', 'Check your connection and try again.');
+              }
+            })();
           },
         },
       ],
@@ -102,8 +109,8 @@ export function LinkedFamilyScreen({ navigation }: Props) {
       <Button label="Add family member" onPress={openAdd} />
       <Spacer size="md" />
       <Text variant="caption">
-        Invite links and guardian approvals will land with the membership
-        backend.
+        Saved to your account, so they show on any phone you sign in on.
+        Your gym's coaches see them on the class roster.
       </Text>
 
       <FamilyMemberSheet

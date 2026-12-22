@@ -15,9 +15,13 @@ import {
   scheduleClassReminder,
 } from '../notifications';
 import {
+  cancelForFamily,
   cancelLiveReservation,
+  fetchFamilyAttendance,
   checkInLiveClass,
   fetchMyAttendance,
+  isSavedFamilyId,
+  reserveForFamily,
   reserveLiveClass,
 } from '../../services/supabase/liveData';
 import type { ScheduleClass } from '../../types/schedule';
@@ -183,15 +187,26 @@ export function ReservationProvider({ children }: PropsWithChildren) {
       return;
     }
     let rows: Awaited<ReturnType<typeof fetchMyAttendance>>;
+    let familyRows: Awaited<ReturnType<typeof fetchFamilyAttendance>> = [];
+    let familyLive = true;
+    const classIds = liveClasses.map((item) => item.id);
     try {
-      rows = await fetchMyAttendance(
-        liveUserId,
-        liveClasses.map((item) => item.id),
-      );
+      rows = await fetchMyAttendance(liveUserId, classIds);
     } catch {
       return; // Offline: keep the saved copy.
     }
+    try {
+      familyRows = await fetchFamilyAttendance(liveUserId, classIds);
+    } catch {
+      familyLive = false; // Family saving not available yet: keep the saved copy.
+    }
     const byClass = new Map(rows.map((row) => [row.class_id, row]));
+    const familyByClass = new Map<string, string[]>();
+    for (const row of familyRows) {
+      if (HOLDS_SPOT_STATUSES.has(row.status)) {
+        familyByClass.set(row.class_id, [...(familyByClass.get(row.class_id) ?? []), row.family_member_id]);
+      }
+    }
     commit((current) => {
       const copy: ReservationMap = { ...current };
       for (const item of liveClasses) {
@@ -201,7 +216,13 @@ export function ReservationProvider({ children }: PropsWithChildren) {
           continue; // A change is saving; don't fight it.
         }
         const row = byClass.get(item.id);
-        const others = (copy[key]?.attendeeIds ?? []).filter((id) => id !== SELF_ATTENDEE_ID);
+        // Family saved to the account come from the gym; local-only ones stay.
+        const kept = (copy[key]?.attendeeIds ?? []).filter(
+          (id) => id !== SELF_ATTENDEE_ID && !(familyLive && isSavedFamilyId(id)),
+        );
+        const others = familyLive
+          ? [...kept, ...(familyByClass.get(item.id) ?? [])]
+          : kept;
         const holdsSpot = Boolean(row && HOLDS_SPOT_STATUSES.has(row.status));
         const attendeeIds = holdsSpot ? [SELF_ATTENDEE_ID, ...others] : others;
         if (attendeeIds.length === 0) {
@@ -278,11 +299,22 @@ export function ReservationProvider({ children }: PropsWithChildren) {
             } else if (selfRemoved) {
               await cancelLiveReservation(item.id);
             }
+            // Family members saved to the account hold real spots too.
+            for (const id of next) {
+              if (id !== SELF_ATTENDEE_ID && !before.includes(id) && isSavedFamilyId(id)) {
+                await reserveForFamily(item.id, id);
+              }
+            }
+            for (const id of before) {
+              if (id !== SELF_ATTENDEE_ID && !next.includes(id) && isSavedFamilyId(id)) {
+                await cancelForFamily(item.id, id);
+              }
+            }
           } catch (error) {
             throw new ReservationError(
               messageOf(
                 error,
-                selfAdded ? 'Could not reserve that class.' : 'Could not cancel that reservation.',
+                adding ? 'Could not reserve that class.' : 'Could not cancel that reservation.',
               ),
             );
           }
@@ -307,7 +339,7 @@ export function ReservationProvider({ children }: PropsWithChildren) {
           return copy;
         });
 
-        if (isLive && (selfAdded || selfRemoved)) {
+        if (isLive && (selfAdded || selfRemoved || next.length !== before.length)) {
           void refreshSchedule(); // Update spots left.
         }
 

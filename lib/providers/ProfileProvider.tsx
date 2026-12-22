@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -16,7 +17,13 @@ import {
   formatStripeCount,
 } from '../mocks/profile';
 import {
+  addLiveFamilyMember,
   fetchMyBelt,
+  fetchMyFamily,
+  isSavedFamilyId,
+  removeLiveFamilyMember,
+  updateLiveFamilyMember,
+  type LiveFamilyRow,
   fetchMyPromotions,
   fetchMyRecentVisits,
   type LiveBeltRow,
@@ -54,6 +61,27 @@ function toBelt(value: string | null | undefined): BeltRank {
 function toStripes(value: number | null | undefined): 0 | 1 | 2 | 3 | 4 {
   const n = Math.max(0, Math.min(4, Math.round(Number(value ?? 0))));
   return n as 0 | 1 | 2 | 3 | 4;
+}
+
+function familyFromRow(row: LiveFamilyRow): FamilyMember {
+  return {
+    id: row.id,
+    fullName: row.full_name,
+    relationship: row.relationship,
+    belt: toBelt(row.belt),
+    stripes: toStripes(row.stripes),
+    membershipPlan: row.program ?? 'Kids Program',
+  };
+}
+
+function familyInput(member: Partial<Omit<FamilyMember, 'id'>>) {
+  return {
+    fullName: member.fullName,
+    relationship: member.relationship,
+    belt: member.belt,
+    stripes: member.stripes,
+    program: member.membershipPlan === undefined ? undefined : member.membershipPlan,
+  };
 }
 
 function visitDate(visit: LiveVisitRow): string {
@@ -137,12 +165,13 @@ interface ProfileContextValue {
   setPaymentMethod: (method: PaymentMethod | null) => void;
   setBeltProgress: (belt: BeltRank, stripes: 0 | 1 | 2 | 3 | 4) => void;
   setAvatarUri: (uri: string | null) => Promise<void>;
-  unlinkFamilyMember: (memberId: string) => void;
-  addFamilyMember: (member: Omit<FamilyMember, 'id'>) => void;
+  /** Saved to the account when signed in to a gym; throws if it can't save. */
+  unlinkFamilyMember: (memberId: string) => Promise<void>;
+  addFamilyMember: (member: Omit<FamilyMember, 'id'>) => Promise<void>;
   updateFamilyMember: (
     memberId: string,
     patch: Partial<Omit<FamilyMember, 'id'>>,
-  ) => void;
+  ) => Promise<void>;
 }
 
 const ProfileContext = createContext<ProfileContextValue | null>(null);
@@ -162,6 +191,8 @@ export function ProfileProvider({ children }: PropsWithChildren) {
 
   const [hub, setHub] = useState<AthleteHub>(DEFAULT_ATHLETE_HUB);
   const [restoredKey, setRestoredKey] = useState<string | null>(null);
+  const hubRef = useRef(hub);
+  hubRef.current = hub;
 
   // Load this account's family and photo; never show another account's.
   useEffect(() => {
@@ -313,27 +344,94 @@ export function ProfileProvider({ children }: PropsWithChildren) {
     }
   }, [avatarKey]);
 
-  const unlinkFamilyMember = useCallback((memberId: string) => {
-    setHub((current) => ({
-      ...current,
-      familyMembers: current.familyMembers.filter(
-        (member) => member.id !== memberId,
-      ),
-    }));
-  }, []);
+  // Live: the account's saved family is the source of truth. Anyone added
+  // on this phone before saving existed is uploaded once.
+  useEffect(() => {
+    if (!isLive || !liveUserId || !liveAcademyId || restoredKey !== familyKey) {
+      return;
+    }
+    let active = true;
+    (async () => {
+      try {
+        let rows = await fetchMyFamily(liveUserId, liveAcademyId);
+        const localOnly = hubRef.current.familyMembers.filter(
+          (member) =>
+            !isSavedFamilyId(member.id) &&
+            !rows.some((row) => row.full_name.trim() === member.fullName.trim()),
+        );
+        for (const member of localOnly) {
+          const { fullName, relationship, belt, stripes, membershipPlan } = member;
+          await addLiveFamilyMember(liveUserId, liveAcademyId, {
+            fullName,
+            relationship,
+            belt,
+            stripes,
+            program: membershipPlan,
+          });
+        }
+        if (localOnly.length > 0) {
+          rows = await fetchMyFamily(liveUserId, liveAcademyId);
+        }
+        if (active) {
+          setHub((current) => ({ ...current, familyMembers: rows.map(familyFromRow) }));
+        }
+      } catch {
+        // Offline: keep this phone's saved copy.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [familyKey, isLive, liveAcademyId, liveUserId, restoredKey]);
 
-  const addFamilyMember = useCallback((member: Omit<FamilyMember, 'id'>) => {
-    setHub((current) => ({
-      ...current,
-      familyMembers: [
-        ...current.familyMembers,
-        { ...member, id: `fam-${Date.now()}-${Math.random().toString(36).slice(2, 7)}` },
-      ],
-    }));
-  }, []);
+  const saveToAccount = isLive && Boolean(liveUserId && liveAcademyId);
+
+  const unlinkFamilyMember = useCallback(
+    async (memberId: string) => {
+      if (saveToAccount && isSavedFamilyId(memberId)) {
+        await removeLiveFamilyMember(memberId);
+      }
+      setHub((current) => ({
+        ...current,
+        familyMembers: current.familyMembers.filter((member) => member.id !== memberId),
+      }));
+    },
+    [saveToAccount],
+  );
+
+  const addFamilyMember = useCallback(
+    async (member: Omit<FamilyMember, 'id'>) => {
+      if (saveToAccount && liveUserId && liveAcademyId) {
+        const { fullName, relationship, belt, stripes, membershipPlan } = member;
+        const row = await addLiveFamilyMember(liveUserId, liveAcademyId, {
+          fullName,
+          relationship,
+          belt,
+          stripes,
+          program: membershipPlan,
+        });
+        setHub((current) => ({
+          ...current,
+          familyMembers: [...current.familyMembers, familyFromRow(row)],
+        }));
+        return;
+      }
+      setHub((current) => ({
+        ...current,
+        familyMembers: [
+          ...current.familyMembers,
+          { ...member, id: `fam-${Date.now()}-${Math.random().toString(36).slice(2, 7)}` },
+        ],
+      }));
+    },
+    [liveAcademyId, liveUserId, saveToAccount],
+  );
 
   const updateFamilyMember = useCallback(
-    (memberId: string, patch: Partial<Omit<FamilyMember, 'id'>>) => {
+    async (memberId: string, patch: Partial<Omit<FamilyMember, 'id'>>) => {
+      if (saveToAccount && isSavedFamilyId(memberId)) {
+        await updateLiveFamilyMember(memberId, familyInput(patch));
+      }
       setHub((current) => ({
         ...current,
         familyMembers: current.familyMembers.map((member) =>
@@ -341,7 +439,7 @@ export function ProfileProvider({ children }: PropsWithChildren) {
         ),
       }));
     },
-    [],
+    [saveToAccount],
   );
 
   const value = useMemo<ProfileContextValue>(() => {

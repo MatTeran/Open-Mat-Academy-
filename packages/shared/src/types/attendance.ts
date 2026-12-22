@@ -11,6 +11,8 @@ export interface AttendanceRecord {
   id: string;
   classId: string;
   memberId: string | null;
+  /** Set when a parent reserved this spot for a child on their account. */
+  familyMemberId?: string | null;
   memberName: string;
   memberEmail?: string | null;
   status: AttendanceStatus;

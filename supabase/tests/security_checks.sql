@@ -425,6 +425,81 @@ begin
   end if;
 end $$;
 
+-- 9) Family members saved to the parent's account --------------------------
+reset role;
+insert into public.coach_classes (
+  id, academy_id, title, date, start_time, end_time, instructor_id, instructor_name,
+  gi_type, level, audience, capacity
+) values
+  ('00000000-0000-0000-0000-00000000c101', 'academy-test-a', 'Kids class',
+   current_date + 4, '17:00', '17:50',
+   '00000000-0000-0000-0000-0000000000a2', 'Coach Test', 'gi', 'youth_bjj', 'kids', 5),
+  ('00000000-0000-0000-0000-00000000c102', 'academy-test-b', 'Other gym class',
+   current_date + 4, '17:00', '17:50',
+   '00000000-0000-0000-0000-0000000000a2', 'Coach Test', 'gi', 'youth_bjj', 'kids', 5);
+set local role authenticated;
+
+-- Parent (member of A) adds a child and reserves a class for them.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a3');
+do $$ declare v_child uuid; n int; begin
+  insert into public.family_members (parent_user_id, academy_id, full_name, relationship)
+  values ('00000000-0000-0000-0000-0000000000a3', 'academy-test-a', 'Kid Test', 'child')
+  returning id into v_child;
+  perform set_config('test.child', v_child::text, true);
+  begin
+    insert into public.family_members (parent_user_id, academy_id, full_name)
+    values ('00000000-0000-0000-0000-0000000000a3', 'academy-test-b', 'Wrong gym kid');
+    raise exception 'FAIL: parent added a child to a gym they are not in';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.family_members (parent_user_id, academy_id, full_name)
+    values ('00000000-0000-0000-0000-0000000000a6', 'academy-test-a', 'Someone else''s kid');
+    raise exception 'FAIL: parent added a child to another account';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.member_reserve_for_family('00000000-0000-0000-0000-00000000c101', v_child);
+  perform public.member_reserve_for_family('00000000-0000-0000-0000-00000000c101', v_child);
+  select count(*) into n from public.attendance
+  where class_id = '00000000-0000-0000-0000-00000000c101' and family_member_id = v_child;
+  if n <> 1 then raise exception 'FAIL: child reservation rows = %', n; end if;
+  begin
+    perform public.member_reserve_for_family('00000000-0000-0000-0000-00000000c102', v_child);
+    raise exception 'FAIL: child reserved a class at another gym';
+  exception when insufficient_privilege then null;
+  end;
+  select reserved_count into n from public.coach_classes where id = '00000000-0000-0000-0000-00000000c101';
+  if coalesce(n, 0) < 1 then raise exception 'FAIL: child reservation not counted (%)', n; end if;
+end $$;
+
+-- An outsider can neither see nor book for the child.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a6');
+do $$ declare n int; begin
+  select count(*) into n from public.family_members;
+  if n <> 0 then raise exception 'FAIL: outsider sees % family members', n; end if;
+  begin
+    perform public.member_reserve_for_family('00000000-0000-0000-0000-00000000c101',
+      current_setting('test.child')::uuid);
+    raise exception 'FAIL: outsider booked for someone else''s child';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- The gym's coach sees the child (for the roster); the parent can cancel.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a2');
+do $$ declare n int; begin
+  select count(*) into n from public.family_members where academy_id = 'academy-test-a';
+  if n <> 1 then raise exception 'FAIL: coach sees % family members', n; end if;
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a3');
+do $$ declare n int; begin
+  perform public.member_cancel_for_family('00000000-0000-0000-0000-00000000c101',
+    current_setting('test.child')::uuid);
+  select count(*) into n from public.attendance
+  where family_member_id = current_setting('test.child')::uuid;
+  if n <> 0 then raise exception 'FAIL: child reservation not cancelled'; end if;
+end $$;
+
 rollback;
 
 \echo 'All security checks passed.'

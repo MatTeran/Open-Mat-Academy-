@@ -38,7 +38,7 @@ interface FamilyMemberSheetProps {
   visible: boolean;
   /** Pass a member to edit; leave empty to add a new one. */
   member?: FamilyMember | null;
-  onSave: (draft: FamilyMemberDraft) => void;
+  onSave: (draft: FamilyMemberDraft) => void | Promise<void>;
   onRemove?: () => void;
   onClose: () => void;
 }
@@ -119,6 +119,8 @@ export function FamilyMemberSheet({
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState<FamilyMemberDraft>(EMPTY_DRAFT);
   const [nameError, setNameError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const editing = Boolean(member);
 
@@ -127,6 +129,8 @@ export function FamilyMemberSheet({
       return;
     }
     setNameError(null);
+    setSaveError(null);
+    setSaving(false);
     if (member) {
       const { id: _id, ...rest } = member;
       setDraft(rest);
@@ -138,14 +142,29 @@ export function FamilyMemberSheet({
   const update = (patch: Partial<FamilyMemberDraft>) =>
     setDraft((current) => ({ ...current, ...patch }));
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving) {
+      return;
+    }
     const fullName = draft.fullName.trim();
     if (!fullName) {
       setNameError('Add a name');
       return;
     }
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    onSave({ ...draft, fullName });
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await onSave({ ...draft, fullName });
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      setSaveError(
+        error instanceof Error && error.message
+          ? error.message
+          : 'Could not save. Check your connection and try again.',
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   const relationshipOptions = RELATIONSHIPS.includes(draft.relationship)
@@ -250,15 +269,22 @@ export function FamilyMemberSheet({
             ) : null}
           </ScrollView>
 
+          {saveError ? (
+            <Text variant="caption" style={[styles.saveError, { color: colors.error }]}>
+              {saveError}
+            </Text>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={editing ? 'Save changes' : 'Add family member'}
-            onPress={handleSave}
+            accessibilityState={{ busy: saving, disabled: saving }}
+            disabled={saving}
+            onPress={() => void handleSave()}
             style={({ pressed }) => [
               styles.done,
               {
                 backgroundColor: colors.goldAccent,
-                opacity: pressed ? 0.85 : 1,
+                opacity: saving ? 0.6 : pressed ? 0.85 : 1,
               },
             ]}
           >
@@ -269,7 +295,7 @@ export function FamilyMemberSheet({
                 fontSize: 15,
               }}
             >
-              {editing ? 'Save changes' : 'Add to my account'}
+              {saving ? 'Saving…' : editing ? 'Save changes' : 'Add to my account'}
             </Text>
           </Pressable>
         </View>
@@ -312,8 +338,13 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: spacing.md,
   },
+  // Shrinks to fit so the Save button below always stays on screen.
   scroll: {
     flexGrow: 0,
+    flexShrink: 1,
+  },
+  saveError: {
+    marginTop: spacing.sm,
   },
   group: {
     marginTop: spacing.lg,

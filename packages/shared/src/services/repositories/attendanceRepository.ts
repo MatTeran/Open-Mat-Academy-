@@ -166,6 +166,7 @@ function mapRow(row: Record<string, unknown>): AttendanceRecord {
     id: String(row.id),
     classId: String(row.class_id),
     memberId: (row.member_id as string | null) ?? null,
+    familyMemberId: (row.family_member_id as string | null) ?? null,
     memberName: String(row.member_name),
     memberEmail: (row.member_email as string | null) ?? null,
     status: row.status as AttendanceRecord['status'],
