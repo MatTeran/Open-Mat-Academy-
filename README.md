@@ -103,3 +103,10 @@ Auth features included:
 
 1. **Auth stack** — Splash → Login / Register / Forgot Password
 2. **Main tabs** — Home · Schedule · Workout Log · Community · Profile
+
+## Hosting (Dec 2026)
+
+- Coach Web → Vercel project `my-gi-coach` (root `apps/coach-web`)
+- Command Center → Vercel project `my-gi-command-center` (root `apps/platform-web`)
+- Both deploy automatically on every push to `main`.
+- Database → Supabase; migrations applied with the "Database: apply updates to LIVE" workflow.
