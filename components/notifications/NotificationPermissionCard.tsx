@@ -26,11 +26,11 @@ export function NotificationPermissionCard({
   onNotNow,
   onOpenSettings,
 }: NotificationPermissionCardProps) {
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
 
   return (
     <LinearGradient
-      colors={['#141414', '#1B1B1B', '#2A2414']}
+      colors={isDark ? ['#141414', '#1B1B1B', '#2A2414'] : [colors.elevatedSurface, colors.goldTintSurface]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={[styles.shell, { borderColor: colors.border }]}

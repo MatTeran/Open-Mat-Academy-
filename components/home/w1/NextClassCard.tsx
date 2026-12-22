@@ -75,9 +75,11 @@ function statusChipLabel(
   if (reservation === 'checked_in') return 'Checked In';
   if (reservation === 'check_in') return 'Check In';
   if (reservation === 'reserved') return 'Reserved';
+  if (reservation === 'waitlisted') return 'Waiting';
+  if (reservation === 'class_full') return 'Full';
   if (status === 'live') return 'Live';
   if (status === 'soon') return 'Soon';
-  return 'Upcoming';
+  return 'Open';
 }
 
 function primaryLabel(

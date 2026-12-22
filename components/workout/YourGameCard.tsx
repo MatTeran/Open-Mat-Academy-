@@ -246,7 +246,10 @@ export function YourGameCard({
                     {row.label}
                   </Text>
                   <Text variant="caption" muted numberOfLines={1}>
-                    {TECHNIQUE_FILTER_OPTIONS.find((option) => option.value === row.category)?.label ?? 'Technique'}
+                    {row.category === 'guard_pass'
+                      ? 'Guard passing'
+                      : (TECHNIQUE_FILTER_OPTIONS.find((option) => option.value === row.category)?.label ??
+                        'Technique')}
                   </Text>
                 </View>
                 <View style={styles.spark}>

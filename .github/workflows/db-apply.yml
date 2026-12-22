@@ -20,9 +20,15 @@ jobs:
       PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
     steps:
       - uses: actions/checkout@v4
+      # Look the version up signed in: anonymous lookups kept hitting GitHub's
+      # hourly limit and failing runs that had nothing wrong with them.
+      - id: supabase
+        run: echo "version=$(gh api repos/supabase/cli/releases/latest --jq .tag_name | sed 's/^v//')" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: ${{ steps.supabase.outputs.version }}
       - name: Link project
         run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
       - name: Apply migrations

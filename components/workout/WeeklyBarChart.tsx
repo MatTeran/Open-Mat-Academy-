@@ -61,8 +61,8 @@ export function WeeklyBarChart({
       {labels ? (
         <View style={[styles.labels, { gap: spacing.xs }]}>
           {labels.map((label, index) => (
+            <View key={`${label}-${index}`} style={styles.axisSlot}>
             <Text
-              key={`${label}-${index}`}
               numberOfLines={1}
               style={[
                 styles.axis,
@@ -74,8 +74,9 @@ export function WeeklyBarChart({
                 },
               ]}
             >
-              {highlightLast && index === lastIndex ? 'This wk' : index % 2 === 1 ? label : ''}
+              {highlightLast && index === lastIndex ? 'Now' : index % 2 === 1 ? label : ''}
             </Text>
+            </View>
           ))}
         </View>
       ) : null}
@@ -102,8 +103,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginTop: 6,
   },
-  axis: {
+  axisSlot: {
     flex: 1,
+    alignItems: 'center',
+  },
+  axis: {
+    // Wider than its bar: the labels either side are blank.
+    width: 64,
     textAlign: 'center',
     fontFamily: fontFamilies.medium,
     fontSize: 10,

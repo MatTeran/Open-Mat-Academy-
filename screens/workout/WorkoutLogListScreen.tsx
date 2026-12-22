@@ -8,7 +8,6 @@ import {
   AchievementsBarCard,
   Button,
   FadeIn,
-  FloatingActionButton,
   LogSegmentControl,
   Screen,
   Spacer,
@@ -178,7 +177,6 @@ export function WorkoutLogListScreen({ navigation }: Props) {
         <View style={styles.bottomSpace} />
       </Screen>
 
-      <FloatingActionButton onPress={createNewLog} />
     </View>
   );
 }

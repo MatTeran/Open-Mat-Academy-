@@ -4,7 +4,7 @@ name: App checks
 # so problems that only show up in a finished build are caught before TestFlight.
 on:
   push:
-    branches-ignore: [main, qa-screens]
+    branches-ignore: [qa-screens]
   workflow_dispatch:
 
 jobs:

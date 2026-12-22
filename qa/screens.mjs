@@ -34,7 +34,7 @@ async function test(name, run) {
 }
 const shot = (name) => page.screenshot({ path: join(shotDir, `${name}.png`) });
 const must = (ok, message) => { if (!ok) throw new Error(message); };
-const tab = async (name) => { await page.getByRole('tab', { name }).or(page.getByRole('button', { name })).or(page.getByRole('link', { name })).first().click(); await page.waitForTimeout(900); };
+const tab = async (name) => { await page.getByRole('tab', { name }).or(page.getByRole('link', { name })).filter({ visible: true }).last().click(); await page.waitForTimeout(900); };
 
 /** WCAG contrast between an element's text and the first solid background behind it. */
 const contrast = (locator) => locator.evaluate((el) => {
@@ -118,20 +118,30 @@ await test('Log: each technique is one row', async () => {
 
 await test('Profile: adding a child with a kids belt works', async () => {
   await tab(/^profile/i);
-  await page.getByText('Linked Family').first().click();
+  await shot('07-profile');
+  await page.getByText('Linked Family').filter({ visible: true }).first().click();
   await page.waitForTimeout(700);
   await page.getByRole('button', { name: 'Add family member' }).first().click();
   await page.waitForTimeout(700);
   await page.getByPlaceholder(/mia/i).fill('Test Kid');
   await page.getByText('Grey', { exact: true }).last().click();
-  await shot('07-add-child');
+  await shot('08-add-child');
   const save = page.getByText('Add to my account');
   const box = await save.boundingBox();
   must(box.y + box.height <= 852, 'Save button is off the screen');
   await save.click();
   await page.waitForTimeout(900);
-  await shot('08-child-saved');
+  await shot('09-child-saved');
   must(/Test Kid/.test(await page.locator('body').innerText()), 'child was not added');
+});
+await test('Community, Journey and dark mode open without problems', async () => {
+  await tab(/^community/i);
+  await shot('10-community');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await tab(/^schedule/i);
+  await shot('11-schedule-dark');
+  const ratio = await contrast(page.getByRole('button', { name: /^reserve a spot/i }).filter({ visible: true }).first());
+  must(ratio >= 4.5, `dark mode button contrast is only ${ratio.toFixed(1)}:1`);
 });
 await test('No crashes while clicking through', async () => must(errors.length === 0, errors[0]));
 

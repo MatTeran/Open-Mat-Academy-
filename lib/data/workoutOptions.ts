@@ -65,6 +65,7 @@ export const TECHNIQUE_FILTER_OPTIONS: {
   { value: 'submission', label: 'Submissions' },
   { value: 'sweep', label: 'Sweeps' },
   { value: 'takedown', label: 'Takedowns' },
+  { value: 'guard_pass', label: 'Guard passing' },
   { value: 'escape', label: 'Escapes' },
   { value: 'position', label: 'Positions' },
 ];

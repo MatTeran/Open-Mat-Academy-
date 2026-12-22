@@ -2,7 +2,7 @@ name: Checks
 
 on:
   push:
-    branches-ignore: [main]
+    branches-ignore: [qa-screens]
   pull_request:
   workflow_dispatch:
 
@@ -36,9 +36,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Look the version up signed in: anonymous lookups kept hitting GitHub's
+      # hourly limit and failing runs that had nothing wrong with them.
+      - id: supabase
+        run: echo "version=$(gh api repos/supabase/cli/releases/latest --jq .tag_name | sed 's/^v//')" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: ${{ steps.supabase.outputs.version }}
       - name: Start local database and apply all migrations
         run: supabase db start --debug 2>&1 | tee db-start.log | grep -iE "error|applying|migration|notice|fatal|hint|detail|line" | grep -vE "Pulling|Download|Pull complete|Digest" ; exit ${PIPESTATUS[0]}
       - name: Smoke-test member self-signup functions
