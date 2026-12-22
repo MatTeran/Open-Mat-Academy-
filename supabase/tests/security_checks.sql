@@ -224,6 +224,43 @@ begin
   end if;
 end $$;
 
+-- Command Center directory RPCs ----------------------------------------------
+-- A regular member cannot list users, coaches, admins or search.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a3');
+do $$ begin
+  begin
+    perform * from public.platform_list_users();
+    raise exception 'FAIL: member listed all users';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform * from public.platform_search('test');
+    raise exception 'FAIL: member searched the platform';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.platform_set_admin('member@test.local', 'superadmin');
+    raise exception 'FAIL: member made themselves a platform admin';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- Support admins can read the directory but cannot change platform admins.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a4');
+do $$ declare n int; begin
+  select count(*) into n from public.platform_list_users();
+  if n < 6 then raise exception 'FAIL: support saw only % users', n; end if;
+  select count(*) into n from public.platform_list_coaches();
+  if n < 2 then raise exception 'FAIL: coaches list returned % rows', n; end if;
+  perform public.platform_system_health();
+  perform * from public.platform_academy_stats();
+  begin
+    perform public.platform_set_admin('member@test.local', 'ops');
+    raise exception 'FAIL: support role promoted someone to platform admin';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
 rollback;
 
 \echo 'All security checks passed.'
