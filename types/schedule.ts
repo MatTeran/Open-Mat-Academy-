@@ -47,4 +47,10 @@ export interface ScheduleClass {
   giType: GiType;
   level: ClassLevel;
   spotsLeft?: number;
+  /**
+   * Live academy classes are one-off meetings on a specific date (YYYY-MM-DD).
+   * Demo classes leave this empty and repeat every week.
+   */
+  date?: string;
+  capacity?: number;
 }

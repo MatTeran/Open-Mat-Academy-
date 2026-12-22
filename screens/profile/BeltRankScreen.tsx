@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type TextStyle, type ViewStyle } from 'react-native';
 
 import {
   BeltBadge,
@@ -15,7 +15,7 @@ import { radii, spacing } from '../../lib/theme';
 import { useThemedStyles } from '../../lib/theme/useThemedStyles';
 import type { ProfileStackParamList } from '../../types/navigation';
 import type { BeltRank } from '../../types/user';
-import { formatShortDate } from '../../utils';
+import { formatShortDate, fromDateKey } from '../../utils';
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'BeltRank'>;
 
@@ -23,7 +23,7 @@ const BELTS: BeltRank[] = ['white', 'blue', 'purple', 'brown', 'black'];
 const STRIPES: Array<0 | 1 | 2 | 3 | 4> = [0, 1, 2, 3, 4];
 
 export function BeltRankScreen({ navigation }: Props) {
-  const { hub, setBeltProgress } = useProfile();
+  const { hub, setBeltProgress, isLive, dataStatus, promotions, refreshLive } = useProfile();
   const { belt, stripes, promotedAt, nextStripeHint } = hub.beltProgress;
 
   const styles = useThemedStyles((colors) => ({
@@ -56,7 +56,9 @@ export function BeltRankScreen({ navigation }: Props) {
       <Spacer size="md" />
       <Text variant="hero">Belt Rank</Text>
       <Spacer size="sm" />
-      <Text variant="bodyMuted">Track rank and stripes on the mat.</Text>
+      <Text variant="bodyMuted">
+        {isLive ? 'Your rank as recorded by your coaches.' : 'Track rank and stripes on the mat.'}
+      </Text>
 
       <Spacer size="xl" />
 
@@ -67,13 +69,96 @@ export function BeltRankScreen({ navigation }: Props) {
           {formatBeltRank(belt)} · {formatStripeCount(stripes)}
         </Text>
         <Spacer size="xs" />
-        <Text variant="caption">
-          Last promotion · {formatShortDate(promotedAt)}
-        </Text>
+        {promotedAt ? (
+          <Text variant="caption">
+            Last promotion · {formatPromotionDate(promotedAt)}
+          </Text>
+        ) : null}
         <Spacer size="md" />
         <Text variant="bodyMuted">{nextStripeHint}</Text>
       </Card>
 
+      {isLive ? (
+        <>
+          <Spacer size="xl" />
+          <Text variant="subtitle">Promotion history</Text>
+          <Spacer size="sm" />
+          {dataStatus === 'loading' ? (
+            <Text variant="bodyMuted">Loading your promotions…</Text>
+          ) : dataStatus === 'error' ? (
+            <>
+              <Text variant="bodyMuted">
+                Couldn't load your belt history. Check your connection.
+              </Text>
+              <Spacer size="sm" />
+              <Button label="Try again" variant="secondary" onPress={() => void refreshLive()} />
+            </>
+          ) : promotions.length === 0 ? (
+            <Text variant="bodyMuted">
+              No promotions recorded yet. They show up here when your coach adds them.
+            </Text>
+          ) : (
+            promotions.map((promotion) => (
+              <Card key={promotion.id} style={{ marginBottom: spacing.sm }}>
+                <Text variant="subtitle">
+                  {promotion.type === 'belt'
+                    ? `${formatBeltRank(promotion.belt)} belt`
+                    : `${formatBeltRank(promotion.belt)} · ${formatStripeCount(promotion.stripes)}`}
+                </Text>
+                <Spacer size="xs" />
+                <Text variant="caption">
+                  {formatPromotionDate(promotion.date)}
+                  {promotion.coachName ? ` · ${promotion.coachName}` : ''}
+                </Text>
+                {promotion.notes ? (
+                  <>
+                    <Spacer size="xs" />
+                    <Text variant="bodyMuted">{promotion.notes}</Text>
+                  </>
+                ) : null}
+              </Card>
+            ))
+          )}
+        </>
+      ) : (
+        <DemoBeltEditor
+          belt={belt}
+          stripes={stripes}
+          styles={styles}
+          onChange={setBeltProgress}
+        />
+      )}
+    </Screen>
+  );
+}
+
+type EditorStyles = {
+  chipRow: ViewStyle;
+  chip: ViewStyle;
+  chipSelected: ViewStyle;
+  chipTextSelected: TextStyle;
+};
+
+/** Dates like 2026-12-01 are calendar days, not UTC midnight. */
+function formatPromotionDate(value: string): string {
+  return formatShortDate(/^\d{4}-\d{2}-\d{2}$/.test(value) ? fromDateKey(value).toISOString() : value);
+}
+
+/** Demo-only editor: live ranks are set by coaches. */
+function DemoBeltEditor({
+  belt,
+  stripes,
+  styles,
+  onChange,
+}: {
+  belt: BeltRank;
+  stripes: 0 | 1 | 2 | 3 | 4;
+  styles: EditorStyles;
+  onChange: (belt: BeltRank, stripes: 0 | 1 | 2 | 3 | 4) => void;
+}) {
+  const setBeltProgress = onChange;
+  return (
+    <>
       <Spacer size="xl" />
 
       <Text variant="subtitle">Belt</Text>
@@ -124,9 +209,8 @@ export function BeltRankScreen({ navigation }: Props) {
 
       <Spacer size="lg" />
       <Text variant="caption">
-        Coach-confirmed promotions will sync from the academy later. This mock
-        editor lets you preview the hub.
+        Demo mode: in your academy, coaches record your belt and stripes.
       </Text>
-    </Screen>
+    </>
   );
 }

@@ -1,0 +1,267 @@
+import { getSupabaseClient } from './client';
+
+/**
+ * Live academy data for the Member app (schedule, reservations, belt,
+ * announcements). Row-level security limits every query to the signed-in
+ * member's own academy and own records.
+ */
+
+export class LiveDataError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'LiveDataError';
+  }
+}
+
+function requireClient() {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new LiveDataError('Supabase is not configured.');
+  }
+  return supabase;
+}
+
+/** Turn database errors into short, friendly messages. */
+function friendly(error: { message?: string; code?: string } | null): LiveDataError {
+  const message = error?.message ?? '';
+  if (/failed to fetch|network|timed out/i.test(message)) {
+    return new LiveDataError('No connection. Check your internet and try again.');
+  }
+  if (error?.code === 'P0001' && message) {
+    // Messages raised by our own functions are already written for members.
+    return new LiveDataError(message);
+  }
+  if (error?.code === '42501') {
+    return new LiveDataError('You do not have access to that class.');
+  }
+  return new LiveDataError(message || 'Something went wrong. Please try again.');
+}
+
+export interface LiveClassRow {
+  id: string;
+  title: string;
+  description: string | null;
+  date: string;
+  start_time: string;
+  end_time: string;
+  instructor_name: string;
+  gi_type: string;
+  level: string;
+  audience: string;
+  capacity: number;
+  reserved_count: number;
+  checked_in_count: number;
+  status: string;
+  is_open_mat: boolean;
+  location_id: string | null;
+}
+
+export interface LiveAttendanceRow {
+  id: string;
+  class_id: string;
+  status: string;
+  checked_in_at: string | null;
+}
+
+export async function fetchAcademyClasses(
+  academyId: string,
+  fromDate: string,
+  toDate: string,
+): Promise<LiveClassRow[]> {
+  const supabase = requireClient();
+  const { data, error } = await supabase
+    .from('coach_classes')
+    .select(
+      'id,title,description,date,start_time,end_time,instructor_name,gi_type,level,audience,capacity,reserved_count,checked_in_count,status,is_open_mat,location_id',
+    )
+    .eq('academy_id', academyId)
+    .gte('date', fromDate)
+    .lte('date', toDate)
+    .neq('status', 'cancelled')
+    .order('date')
+    .order('start_time');
+  if (error) {
+    throw friendly(error);
+  }
+  return (data ?? []) as LiveClassRow[];
+}
+
+/** The member's own attendance rows for the given classes. */
+export async function fetchMyAttendance(
+  userId: string,
+  classIds: string[],
+): Promise<LiveAttendanceRow[]> {
+  if (classIds.length === 0) {
+    return [];
+  }
+  const supabase = requireClient();
+  const rows: LiveAttendanceRow[] = [];
+  // Keep URLs short: query in chunks.
+  for (let index = 0; index < classIds.length; index += 80) {
+    const chunk = classIds.slice(index, index + 80);
+    const { data, error } = await supabase
+      .from('attendance')
+      .select('id,class_id,status,checked_in_at')
+      .eq('member_id', userId)
+      .in('class_id', chunk);
+    if (error) {
+      throw friendly(error);
+    }
+    rows.push(...((data ?? []) as LiveAttendanceRow[]));
+  }
+  return rows;
+}
+
+export async function reserveLiveClass(classId: string): Promise<LiveAttendanceRow | null> {
+  const supabase = requireClient();
+  const { data, error } = await supabase.rpc('member_reserve_class', {
+    p_class_id: classId,
+  });
+  if (error) {
+    throw friendly(error);
+  }
+  const rows = (Array.isArray(data) ? data : data ? [data] : []) as LiveAttendanceRow[];
+  return rows[0] ?? null;
+}
+
+export async function cancelLiveReservation(classId: string): Promise<void> {
+  const supabase = requireClient();
+  const { error } = await supabase.rpc('member_cancel_reservation', {
+    p_class_id: classId,
+  });
+  if (error) {
+    throw friendly(error);
+  }
+}
+
+export async function checkInLiveClass(classId: string): Promise<LiveAttendanceRow | null> {
+  const supabase = requireClient();
+  const { data, error } = await supabase.rpc('member_check_in', {
+    p_class_id: classId,
+  });
+  if (error) {
+    throw friendly(error);
+  }
+  const rows = (Array.isArray(data) ? data : data ? [data] : []) as LiveAttendanceRow[];
+  return rows[0] ?? null;
+}
+
+export interface LiveBeltRow {
+  belt: string;
+  stripes: number;
+  promotion_date: string | null;
+  promoted_by_name: string | null;
+  time_at_belt_started_at: string | null;
+}
+
+export interface LivePromotionRow {
+  id: string;
+  type: 'stripe' | 'belt';
+  belt: string;
+  stripe: number;
+  date: string;
+  coach_name: string;
+  notes: string | null;
+}
+
+export async function fetchMyBelt(
+  userId: string,
+  academyId: string,
+): Promise<LiveBeltRow | null> {
+  const supabase = requireClient();
+  const { data, error } = await supabase
+    .from('member_development')
+    .select('belt,stripes,promotion_date,promoted_by_name,time_at_belt_started_at')
+    .eq('member_id', userId)
+    .eq('academy_id', academyId)
+    .maybeSingle();
+  if (error) {
+    throw friendly(error);
+  }
+  return (data as LiveBeltRow | null) ?? null;
+}
+
+export async function fetchMyPromotions(
+  userId: string,
+  academyId: string,
+): Promise<LivePromotionRow[]> {
+  const supabase = requireClient();
+  const { data, error } = await supabase
+    .from('promotion_history')
+    .select('id,type,belt,stripe,date,coach_name,notes')
+    .eq('member_id', userId)
+    .eq('academy_id', academyId)
+    .order('date', { ascending: false })
+    .order('created_at', { ascending: false });
+  if (error) {
+    throw friendly(error);
+  }
+  return (data ?? []) as LivePromotionRow[];
+}
+
+export interface LiveVisitRow {
+  id: string;
+  checked_in_at: string | null;
+  created_at: string;
+  class: {
+    title: string;
+    instructor_name: string;
+    date: string;
+    start_time: string;
+    is_open_mat: boolean;
+  } | null;
+}
+
+/** The member's most recent check-ins (newest first). */
+export async function fetchMyRecentVisits(
+  userId: string,
+  limit = 40,
+): Promise<LiveVisitRow[]> {
+  const supabase = requireClient();
+  const { data, error } = await supabase
+    .from('attendance')
+    .select(
+      'id,checked_in_at,created_at,class:coach_classes(title,instructor_name,date,start_time,is_open_mat)',
+    )
+    .eq('member_id', userId)
+    .in('status', ['present', 'late', 'walk_in'])
+    .order('checked_in_at', { ascending: false, nullsFirst: false })
+    .limit(limit);
+  if (error) {
+    throw friendly(error);
+  }
+  return ((data ?? []) as unknown[]).map((row) => {
+    const value = row as LiveVisitRow & { class: LiveVisitRow['class'] | LiveVisitRow['class'][] };
+    return {
+      ...value,
+      class: Array.isArray(value.class) ? (value.class[0] ?? null) : value.class,
+    };
+  });
+}
+
+export interface LiveAnnouncementRow {
+  id: string;
+  title: string;
+  body: string;
+  author_name: string;
+  published_at: string | null;
+  created_at: string;
+  category: string;
+}
+
+export async function fetchPublishedAnnouncements(
+  academyId: string,
+): Promise<LiveAnnouncementRow[]> {
+  const supabase = requireClient();
+  const { data, error } = await supabase
+    .from('announcements')
+    .select('id,title,body,author_name,published_at,created_at,category')
+    .eq('academy_id', academyId)
+    .eq('status', 'published')
+    .order('published_at', { ascending: false, nullsFirst: false })
+    .limit(50);
+  if (error) {
+    throw friendly(error);
+  }
+  return (data ?? []) as LiveAnnouncementRow[];
+}

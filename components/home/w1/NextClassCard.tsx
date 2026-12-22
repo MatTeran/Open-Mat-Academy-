@@ -19,6 +19,8 @@ interface NextClassCardProps {
   xpEarnedLabel?: string | null;
   onPrimaryAction: () => void;
   onOpenDetails?: () => void;
+  /** Shown instead of a class when the academy has nothing coming up. */
+  emptyLabel?: string | null;
 }
 
 function formatClassWhen(iso: string): string {
@@ -76,13 +78,16 @@ export function NextClassCard({
   xpEarnedLabel,
   onPrimaryAction,
   onOpenDetails,
+  emptyLabel,
 }: NextClassCardProps) {
   const { colors } = useAppTheme();
-  const checkedIn = reservationStatus === 'checked_in';
-  const disabled =
-    actionLoading ||
-    reservationStatus === 'reserved' ||
-    reservationStatus === 'checked_in';
+  const empty = Boolean(emptyLabel);
+  const checkedIn = !empty && reservationStatus === 'checked_in';
+  const disabled = empty
+    ? !onOpenDetails
+    : actionLoading ||
+      reservationStatus === 'reserved' ||
+      reservationStatus === 'checked_in';
 
   return (
     <SurfaceCard
@@ -94,7 +99,7 @@ export function NextClassCard({
         <View style={tileType.header}>
           <SectionLabel style={styles.sectionLabel}>Next Class</SectionLabel>
           <StatusChip
-            label={statusChipLabel(nextClass.status, reservationStatus)}
+            label={empty ? 'Schedule' : statusChipLabel(nextClass.status, reservationStatus)}
           />
         </View>
 
@@ -112,19 +117,25 @@ export function NextClassCard({
               adjustsFontSizeToFit
               minimumFontScale={0.82}
             >
-              {nextClass.title}
+              {empty ? emptyLabel : nextClass.title}
             </Text>
           </Pressable>
 
           <View style={styles.metaBlock}>
-            <MetaRow
-              icon="calendar-outline"
-              text={formatClassWhen(nextClass.startsAt)}
-            />
-            <MetaRow
-              icon="location-outline"
-              text={`${nextClass.location} · ${nextClass.durationMinutes} min`}
-            />
+            {empty ? (
+              <MetaRow icon="calendar-outline" text="New classes show up here" />
+            ) : (
+              <>
+                <MetaRow
+                  icon="calendar-outline"
+                  text={formatClassWhen(nextClass.startsAt)}
+                />
+                <MetaRow
+                  icon="location-outline"
+                  text={`${nextClass.location} · ${nextClass.durationMinutes} min`}
+                />
+              </>
+            )}
           </View>
         </View>
 
@@ -133,7 +144,7 @@ export function NextClassCard({
             accessibilityRole="button"
             accessibilityState={{ disabled }}
             disabled={disabled}
-            onPress={onPrimaryAction}
+            onPress={empty ? onOpenDetails : onPrimaryAction}
             style={({ pressed }) => [
               styles.primaryBtn,
               {
@@ -160,7 +171,7 @@ export function NextClassCard({
               </View>
             ) : null}
             <Text style={[tileType.cta, { color: colors.goldAccent }]}>
-              {primaryLabel(reservationStatus, actionLoading)}
+              {empty ? 'View Schedule' : primaryLabel(reservationStatus, actionLoading)}
             </Text>
             {xpEarnedLabel ? (
               <Text style={[styles.xpLabel, { color: colors.goldAccent }]}>

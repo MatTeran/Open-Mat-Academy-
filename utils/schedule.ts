@@ -268,3 +268,100 @@ export function isClassLevel(value: string): value is ClassLevel {
     value === 'open_mat'
   );
 }
+
+// ---------------------------------------------------------------------------
+// Live academy classes (one-off meetings on a specific date)
+// ---------------------------------------------------------------------------
+
+/** Local calendar date as YYYY-MM-DD. */
+export function toDateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+    date.getDate(),
+  ).padStart(2, '0')}`;
+}
+
+/** Parse YYYY-MM-DD as a local date at noon (safe across DST). */
+export function fromDateKey(key: string): Date {
+  const [year, month, day] = key.split('-').map(Number);
+  return new Date(year, (month ?? 1) - 1, day ?? 1, 12, 0, 0, 0);
+}
+
+/** Start time of a class: a live class's own date, or its day in `weekDates`. */
+export function getClassStartsAt(
+  item: ScheduleClass,
+  weekDates?: Record<Weekday, Date>,
+): Date {
+  const base = item.date
+    ? fromDateKey(item.date)
+    : new Date(weekDates ? weekDates[item.day] : new Date());
+  const [hours, minutes] = item.startTime.split(':').map(Number);
+  base.setHours(hours || 0, minutes || 0, 0, 0);
+  return base;
+}
+
+export function filterScheduleClasses(
+  classes: ScheduleClass[],
+  filter: ScheduleFilter = 'all',
+  giFilter: ScheduleGiFilter = 'all',
+): ScheduleClass[] {
+  return classes.filter(
+    (item) =>
+      matchesProgramFilter(item.level, filter) && matchesGiFilter(item.giType, giFilter),
+  );
+}
+
+export function sortByStart(classes: ScheduleClass[]): ScheduleClass[] {
+  return [...classes].sort((a, b) => {
+    const dateDiff = (a.date ?? '').localeCompare(b.date ?? '');
+    if (dateDiff !== 0) {
+      return dateDiff;
+    }
+    const dayDiff =
+      WEEKDAYS.findIndex((day) => day.key === a.day) -
+      WEEKDAYS.findIndex((day) => day.key === b.day);
+    if (dayDiff !== 0) {
+      return dayDiff;
+    }
+    return parseTimeToMinutes(a.startTime) - parseTimeToMinutes(b.startTime);
+  });
+}
+
+/** Earliest class (from a dated list) that hasn't started yet. */
+export function getNextLiveClass(
+  classes: ScheduleClass[],
+  now = new Date(),
+): { classItem: ScheduleClass; startsAt: Date } | null {
+  let best: { classItem: ScheduleClass; startsAt: Date } | null = null;
+  for (const classItem of classes) {
+    const startsAt = getClassStartsAt(classItem);
+    if (startsAt.getTime() <= now.getTime()) {
+      continue;
+    }
+    if (!best || startsAt.getTime() < best.startsAt.getTime()) {
+      best = { classItem, startsAt };
+    }
+  }
+  return best;
+}
+
+/** Card model for Home from an already-chosen next class. */
+export function nextClassCardModelFor(
+  next: { classItem: ScheduleClass; startsAt: Date } | null,
+  locationLabel = 'Tracy',
+): NextClass | null {
+  if (!next) {
+    return null;
+  }
+  const giLabel =
+    next.classItem.giType === 'none'
+      ? CLASS_LEVEL_LABELS[next.classItem.level]
+      : formatGiType(next.classItem.giType);
+  return {
+    id: next.classItem.id,
+    title: next.classItem.title,
+    coach: next.classItem.instructor,
+    startsAt: next.startsAt.toISOString(),
+    room: `${giLabel} · ${locationLabel}`,
+    durationMinutes: durationMinutes(next.classItem.startTime, next.classItem.endTime),
+  };
+}

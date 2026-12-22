@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import {
   AnnouncementCard,
+  Button,
   BirthdayCard,
   FadeIn,
   OpenMatCard,
@@ -23,6 +24,8 @@ type Props = NativeStackScreenProps<CommunityStackParamList, 'CommunityHome'>;
 export function CommunityHomeScreen({ navigation }: Props) {
   const {
     announcements,
+    announcementsStatus,
+    refreshAnnouncements,
     birthdays,
     seminars,
     openMats,
@@ -71,6 +74,25 @@ export function CommunityHomeScreen({ navigation }: Props) {
       <FadeIn delay={60}>
         <SectionHeader title="Academy Announcements" />
         <View style={styles.stack}>
+          {announcementsStatus === 'loading' && announcements.length === 0 ? (
+            <Text variant="bodyMuted">Loading announcements…</Text>
+          ) : announcementsStatus === 'error' && announcements.length === 0 ? (
+            <View>
+              <Text variant="bodyMuted">
+                Couldn't load announcements. Check your connection.
+              </Text>
+              <Spacer size="sm" />
+              <Button
+                label="Try again"
+                variant="secondary"
+                onPress={() => void refreshAnnouncements()}
+              />
+            </View>
+          ) : announcements.length === 0 ? (
+            <Text variant="bodyMuted">
+              No announcements yet. News from your coaches will show up here.
+            </Text>
+          ) : null}
           {announcements.slice(0, 3).map((item) => (
             <AnnouncementCard
               key={item.id}
