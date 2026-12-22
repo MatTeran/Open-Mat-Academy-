@@ -8,6 +8,7 @@ export type AuthStackParamList = {
 export type DashboardStackParamList = {
   DashboardHome: undefined;
   CheckIn: { classId?: string } | undefined;
+  FrontDesk: undefined;
   AnnouncementForm: { announcementId?: string } | undefined;
   ClassForm: { classId?: string } | undefined;
 };
@@ -17,6 +18,7 @@ export type ScheduleStackParamList = {
   ClassDetail: { classId: string };
   ClassForm: { classId?: string } | undefined;
   CheckIn: { classId?: string } | undefined;
+  FrontDesk: undefined;
 };
 
 export type MembersStackParamList = {

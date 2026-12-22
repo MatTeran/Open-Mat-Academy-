@@ -54,7 +54,7 @@ function formatClock(iso: string): string {
   return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
-export function CheckInScreen({ route }: Props) {
+export function CheckInScreen({ route, navigation }: Props) {
   const { colors } = useAppTheme();
   const {
     classes,
@@ -177,6 +177,19 @@ export function CheckInScreen({ route }: Props) {
       <Text variant="body" muted>
         Manual search, walk-ins, visitors, and late arrivals.
       </Text>
+      {isLive ? (
+        <>
+          <Spacer size="md" />
+          <Button
+            label="Show front-desk QR code"
+            onPress={() => (navigation as { navigate: (route: 'FrontDesk') => void }).navigate('FrontDesk')}
+          />
+          <Spacer size="xs" />
+          <Text variant="caption" muted>
+            Prop this phone or iPad up at the door. Members scan it with their phone camera to check in.
+          </Text>
+        </>
+      ) : null}
 
       <Spacer size="lg" />
       <SectionHeader title="Class" />

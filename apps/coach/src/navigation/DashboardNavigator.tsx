@@ -4,6 +4,7 @@ import { useAppTheme } from '@openmat/shared';
 
 import { AnnouncementFormScreen } from '../screens/announcements/AnnouncementFormScreen';
 import { CheckInScreen } from '../screens/checkin/CheckInScreen';
+import { FrontDeskScreen } from '../screens/frontdesk/FrontDeskScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
 import { ClassFormScreen } from '../screens/schedule/ClassFormScreen';
 import { coachStackScreenOptions } from './stackScreenOptions';
@@ -25,6 +26,11 @@ export function DashboardNavigator() {
         name="CheckIn"
         component={CheckInScreen}
         options={{ title: 'Digital Check-In' }}
+      />
+      <Stack.Screen
+        name="FrontDesk"
+        component={FrontDeskScreen}
+        options={{ title: 'Front desk QR' }}
       />
       <Stack.Screen
         name="AnnouncementForm"

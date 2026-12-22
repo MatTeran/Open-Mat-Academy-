@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAppTheme } from '@openmat/shared';
 
 import { CheckInScreen } from '../screens/checkin/CheckInScreen';
+import { FrontDeskScreen } from '../screens/frontdesk/FrontDeskScreen';
 import { ClassDetailScreen } from '../screens/schedule/ClassDetailScreen';
 import { ClassFormScreen } from '../screens/schedule/ClassFormScreen';
 import { ScheduleScreen } from '../screens/schedule/ScheduleScreen';
@@ -36,6 +37,11 @@ export function ScheduleNavigator() {
         name="CheckIn"
         component={CheckInScreen}
         options={{ title: 'Digital Check-In' }}
+      />
+      <Stack.Screen
+        name="FrontDesk"
+        component={FrontDeskScreen}
+        options={{ title: 'Front desk QR' }}
       />
     </Stack.Navigator>
   );
