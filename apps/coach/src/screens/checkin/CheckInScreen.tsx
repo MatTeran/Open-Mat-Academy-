@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -22,6 +22,7 @@ import {
   SectionHeader,
   StatusPill,
 } from '../../components/ui/Motion';
+import { localDateKey } from '../../lib/live/coachLive';
 import { useCoachData } from '../../lib/providers/CoachDataProvider';
 import type { DashboardStackParamList } from '../../navigation/types';
 import type { ScheduleStackParamList } from '../../navigation/types';
@@ -47,10 +48,12 @@ export function CheckInScreen({ route }: Props) {
     getAttendanceForClass,
     checkIn,
     updateAttendanceStatus,
+    loadAttendanceForClass,
     members,
+    isLive,
   } = useCoachData();
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateKey();
   const todaysClasses = classes.filter(
     (item) => item.date === today && item.status !== 'cancelled',
   );
@@ -59,8 +62,26 @@ export function CheckInScreen({ route }: Props) {
   );
   const [query, setQuery] = useState('');
   const [walkInName, setWalkInName] = useState('');
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessageText] = useState<string | null>(null);
+  const [messageTone, setMessageTone] = useState<'success' | 'error'>('success');
+  const setMessage = (text: string | null, tone: 'success' | 'error' = 'success') => {
+    setMessageTone(tone);
+    setMessageText(text);
+  };
   const [loading, setLoading] = useState(false);
+
+  // Classes load after sign-in; pick today's first class once they arrive.
+  useEffect(() => {
+    const first = todaysClasses[0] ?? classes[0];
+    if (!classId && first) {
+      setClassId(first.id);
+    }
+  }, [classId, classes, todaysClasses]);
+
+  // Live: pull the latest roster (including reservations from the Member app).
+  useEffect(() => {
+    void loadAttendanceForClass(classId);
+  }, [classId, loadAttendanceForClass]);
 
   const attendance = getAttendanceForClass(classId);
   const selectedClass = classes.find((item) => item.id === classId);
@@ -78,6 +99,7 @@ export function CheckInScreen({ route }: Props) {
   }, [members, query]);
 
   const groups: { title: string; status: AttendanceStatus[] }[] = [
+    { title: 'Reserved', status: ['reserved'] },
     { title: 'Present', status: ['present'] },
     { title: 'Late', status: ['late'] },
     { title: 'Visitor', status: ['visitor'] },
@@ -106,7 +128,7 @@ export function CheckInScreen({ route }: Props) {
       setMessage(`${memberName} checked in.`);
       setQuery('');
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Check-in failed.');
+      setMessage(err instanceof Error ? err.message : 'Check-in failed.', 'error');
     } finally {
       setLoading(false);
     }
@@ -127,7 +149,7 @@ export function CheckInScreen({ route }: Props) {
       setMessage(`${walkInName.trim()} added as walk-in.`);
       setWalkInName('');
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Walk-in failed.');
+      setMessage(err instanceof Error ? err.message : 'Walk-in failed.', 'error');
     } finally {
       setLoading(false);
     }
@@ -203,10 +225,7 @@ export function CheckInScreen({ route }: Props) {
       <Spacer size="lg" />
       {message ? (
         <>
-          <Banner
-            tone={message.includes('failed') ? 'error' : 'success'}
-            message={message}
-          />
+          <Banner tone={messageTone} message={message} />
           <Spacer size="md" />
         </>
       ) : null}
@@ -292,6 +311,8 @@ export function CheckInScreen({ route }: Props) {
             });
             setMessage(`${walkInName.trim()} added as visitor.`);
             setWalkInName('');
+          } catch (err) {
+            setMessage(err instanceof Error ? err.message : 'Visitor check-in failed.', 'error');
           } finally {
             setLoading(false);
           }
@@ -303,7 +324,11 @@ export function CheckInScreen({ route }: Props) {
       {attendance.length === 0 ? (
         <EmptyState
           title="No attendance yet"
-          subtitle="Check members in to update the roster immediately."
+          subtitle={
+            isLive
+              ? 'Members who reserve in the My Gi app show up here. Check people in as they arrive.'
+              : 'Check members in to update the roster immediately.'
+          }
         />
       ) : (
         groups.map((group) => {
@@ -327,14 +352,33 @@ export function CheckInScreen({ route }: Props) {
                         color={STATUS_COLOR[item.status] ?? colors.secondaryText}
                       />
                     </View>
+                    {item.status === 'reserved' || item.status === 'absent' ? (
+                      <Button
+                        label="Present"
+                        fullWidth={false}
+                        onPress={() => {
+                          updateAttendanceStatus(item.id, 'present').catch((err: unknown) =>
+                            setMessage(
+                              err instanceof Error ? err.message : 'Could not update attendance.',
+                              'error',
+                            ),
+                          );
+                        }}
+                      />
+                    ) : null}
                     {item.status !== 'absent' ? (
                       <Button
                         label="Absent"
                         variant="ghost"
                         fullWidth={false}
-                        onPress={() =>
-                          updateAttendanceStatus(item.id, 'absent')
-                        }
+                        onPress={() => {
+                          updateAttendanceStatus(item.id, 'absent').catch((err: unknown) =>
+                            setMessage(
+                              err instanceof Error ? err.message : 'Could not update attendance.',
+                              'error',
+                            ),
+                          );
+                        }}
                       />
                     ) : null}
                   </View>

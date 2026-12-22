@@ -19,6 +19,7 @@ import {
   ToggleChip,
 } from '../../components/ui/Phase2Controls';
 import { useMemberDevelopment } from '../../lib/providers/MemberDevelopmentProvider';
+import { localDateKey } from '../../lib/live/coachLive';
 import type { MembersStackParamList } from '../../navigation/types';
 
 type Props = NativeStackScreenProps<MembersStackParamList, 'PromoteBelt'>;
@@ -27,7 +28,7 @@ export function PromoteBeltScreen({ navigation, route }: Props) {
   const { getBundle, promoteBelt } = useMemberDevelopment();
   const [bundle, setBundle] = useState<MemberDevelopmentBundle | null>(null);
   const [toBelt, setToBelt] = useState<BeltRank>('blue');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(localDateKey());
   const [notes, setNotes] = useState('');
   const [notifyMember, setNotifyMember] = useState(true);
   const [createAchievement, setCreateAchievement] = useState(true);

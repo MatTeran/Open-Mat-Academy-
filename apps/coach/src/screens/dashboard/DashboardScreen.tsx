@@ -11,6 +11,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 
 import {
+  Banner,
   Card,
   IconBadge,
   Screen,
@@ -29,6 +30,7 @@ import {
   FadeInItem,
   SectionHeader,
 } from '../../components/ui/Motion';
+import { localDateKey } from '../../lib/live/coachLive';
 import { useCoachData } from '../../lib/providers/CoachDataProvider';
 import type {
   DashboardStackParamList,
@@ -83,6 +85,9 @@ export function DashboardScreen({ navigation }: Props) {
     activity,
     classes,
     refresh,
+    isLive,
+    liveAcademy,
+    loadError,
   } = useCoachData();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -90,7 +95,7 @@ export function DashboardScreen({ navigation }: Props) {
     () =>
       classes.filter(
         (item) =>
-          item.date === new Date().toISOString().slice(0, 10) &&
+          item.date === localDateKey() &&
           item.status !== 'cancelled',
       ),
     [classes],
@@ -158,8 +163,16 @@ export function DashboardScreen({ navigation }: Props) {
             What needs your attention today?
           </Text>
           <Text variant="caption" muted>
-            {overview.dateLabel}
+            {isLive && liveAcademy
+              ? `${liveAcademy.academyName} · ${overview.dateLabel}`
+              : overview.dateLabel}
           </Text>
+          {isLive && loadError ? (
+            <>
+              <Spacer size="sm" />
+              <Banner tone="error" message={`${loadError} Pull down to try again.`} />
+            </>
+          ) : null}
 
           <View style={styles.metrics}>
             {METRIC_KEYS.map((metric) => (

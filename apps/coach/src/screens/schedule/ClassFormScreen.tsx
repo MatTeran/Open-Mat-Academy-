@@ -20,6 +20,7 @@ import {
 } from '@openmat/shared';
 
 import { useCoachData } from '../../lib/providers/CoachDataProvider';
+import { localDateKey } from '../../lib/live/coachLive';
 import type { ScheduleStackParamList } from '../../navigation/types';
 import type { DashboardStackParamList } from '../../navigation/types';
 
@@ -53,7 +54,7 @@ export function ClassFormScreen({ navigation, route }: Props) {
 
   const [title, setTitle] = useState(existing?.title ?? '');
   const [date, setDate] = useState(
-    existing?.date ?? new Date().toISOString().slice(0, 10),
+    existing?.date ?? localDateKey(),
   );
   const [startTime, setStartTime] = useState(existing?.startTime ?? '18:00');
   const [endTime, setEndTime] = useState(existing?.endTime ?? '19:00');

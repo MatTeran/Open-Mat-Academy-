@@ -15,6 +15,7 @@ import {
 
 import { ChipRow } from '../../components/ui/Phase2Controls';
 import { useMemberDevelopment } from '../../lib/providers/MemberDevelopmentProvider';
+import { localDateKey } from '../../lib/live/coachLive';
 import type { MembersStackParamList } from '../../navigation/types';
 
 type Props = NativeStackScreenProps<MembersStackParamList, 'AddStripe'>;
@@ -23,7 +24,7 @@ export function AddStripeScreen({ navigation, route }: Props) {
   const { getBundle, addStripe } = useMemberDevelopment();
   const [bundle, setBundle] = useState<MemberDevelopmentBundle | null>(null);
   const [toStripe, setToStripe] = useState<BeltStripeCount>(1);
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(localDateKey());
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
