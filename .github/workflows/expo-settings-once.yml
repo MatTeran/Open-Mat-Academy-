@@ -1,0 +1,47 @@
+name: Expo settings (one time)
+
+# Copies the two PUBLIC database settings from the Member app to the Coach app
+# and removes the old owner-login settings. Never prints a value.
+on:
+  push:
+    branches: [claude/expo-settings]
+    paths: ['.github/workflows/expo-settings-once.yml']
+
+jobs:
+  settings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: expo/expo-github-action@v8
+        with: { eas-version: latest, token: '${{ secrets.EXPO_TOKEN }}' }
+      - run: npm ci
+      - name: Copy and clean up
+        run: |
+          set -u
+          names() { (cd "$1" && eas env:list production --format long --non-interactive 2>/dev/null | grep -oE "EXPO_PUBLIC_[A-Z_]+" | sort -u); }
+          eas env:pull production --path /tmp/member.env --non-interactive >/dev/null 2>/tmp/e || eas env:pull --environment production --path /tmp/member.env --non-interactive >/dev/null 2>/tmp/e || { echo "FAIL could not read Member settings"; eas env:pull --help | head -20; exit 1; }
+          get() { grep -E "^$1=" /tmp/member.env | head -1 | cut -d= -f2- | sed -E 's/^"(.*)"$/\1/'; }
+          url=$(get EXPO_PUBLIC_SUPABASE_URL); key=$(get EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
+          [ -n "$url" ] && [ -n "$key" ] || { echo "FAIL a Member setting is empty"; exit 1; }
+          echo "::add-mask::$key"
+          case "$url" in *saaeseerywmcpmnjjgap*) ;; *) echo "FAIL wrong database"; exit 1;; esac
+          # Only ever copy the public key, never a secret one.
+          case "$key" in sb_publishable_*) ;; *) echo "FAIL not a publishable key"; exit 1;; esac
+          put() {
+            if names apps/coach | grep -qx "$1"; then echo "already set $1"; return 0; fi
+            (cd apps/coach && eas env:create production --name "$1" --value "$2" --visibility plaintext --scope project --type string --non-interactive >/dev/null 2>/tmp/e) \
+              && echo "set $1" || { echo "FAIL setting $1"; (cd apps/coach && eas env:create --help | head -30); return 1; }
+          }
+          put EXPO_PUBLIC_SUPABASE_URL "$url" || exit 1
+          put EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY "$key" || exit 1
+          for n in EXPO_PUBLIC_OWNER_LOGIN_EMAIL EXPO_PUBLIC_OWNER_LOGIN_NAME EXPO_PUBLIC_OWNER_LOGIN_PASSWORD; do
+            eas env:delete production --variable-name "$n" --non-interactive >/dev/null 2>/tmp/e && echo "deleted $n" || { echo "FAIL deleting $n"; eas env:delete --help | head -20; }
+          done
+          for e in preview development; do
+            echo "== $e"; eas env:list "$e" --format long --non-interactive 2>/dev/null | grep -oE "EXPO_PUBLIC_OWNER[A-Z_]+" | sort -u || true
+          done
+          echo "== Member now"; names .
+          echo "== Coach now"; names apps/coach
+          rm -f /tmp/member.env
