@@ -3,7 +3,11 @@ import type {
   CreateAnnouncementInput,
   UpdateAnnouncementInput,
 } from '../../types';
-import { getSupabaseClient, isSupabaseConfigured } from '../supabase/client';
+import {
+  getSupabaseClient,
+  isSupabaseConfigured,
+  type SupabaseClientGetter,
+} from '../supabase/client';
 
 export interface AnnouncementsRepository {
   list(academyId?: string): Promise<CoachAnnouncement[]>;
@@ -118,10 +122,12 @@ function mapRow(row: Record<string, unknown>): CoachAnnouncement {
   };
 }
 
-export function createSupabaseAnnouncementsRepository(): AnnouncementsRepository {
+export function createSupabaseAnnouncementsRepository(
+  getClient: SupabaseClientGetter = getSupabaseClient,
+): AnnouncementsRepository {
   return {
     async list(academyId) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         return [];
       }
@@ -139,7 +145,7 @@ export function createSupabaseAnnouncementsRepository(): AnnouncementsRepository
       return (data ?? []).map((row) => mapRow(row as Record<string, unknown>));
     },
     async getById(id) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         return null;
       }
@@ -154,7 +160,7 @@ export function createSupabaseAnnouncementsRepository(): AnnouncementsRepository
       return data ? mapRow(data as Record<string, unknown>) : null;
     },
     async create(input, author) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         throw new Error('Supabase is not configured.');
       }
@@ -187,7 +193,7 @@ export function createSupabaseAnnouncementsRepository(): AnnouncementsRepository
       return mapRow(data as Record<string, unknown>);
     },
     async update(id, input) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         return null;
       }

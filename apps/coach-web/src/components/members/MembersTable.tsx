@@ -12,8 +12,9 @@ export type MemberTableRow = {
   stripes: number;
   membershipStatus: string;
   lastAttendance: string | null;
-  classesAttended: number;
-  streak: number;
+  /** null when not tracked for this gym yet (shown as a dash). */
+  classesAttended: number | null;
+  streak: number | null;
   competitionTeam: string;
   waiverStatus: string;
   joinDate: string;
@@ -193,11 +194,11 @@ export function MembersTable({
                 <td className="px-2 py-3 text-mute">{row.stripes}</td>
                 <td className="px-2 py-3 text-mute">{row.membershipStatus}</td>
                 <td className="px-2 py-3 text-mute">{row.lastAttendance ?? '—'}</td>
-                <td className="px-2 py-3 text-mute">{row.classesAttended}</td>
-                <td className="px-2 py-3 text-mute">{row.streak}</td>
+                <td className="px-2 py-3 text-mute">{row.classesAttended ?? '—'}</td>
+                <td className="px-2 py-3 text-mute">{row.streak ?? '—'}</td>
                 <td className="px-2 py-3 text-mute">{row.competitionTeam}</td>
                 <td className="px-2 py-3 text-mute">{row.waiverStatus}</td>
-                <td className="px-2 py-3 text-mute">{row.joinDate}</td>
+                <td className="px-2 py-3 text-mute">{row.joinDate || '—'}</td>
               </tr>
             ))}
           </tbody>

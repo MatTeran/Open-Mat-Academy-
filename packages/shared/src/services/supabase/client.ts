@@ -47,3 +47,10 @@ export function getSupabaseClient(): SupabaseClient | null {
 export function isSupabaseConfigured(): boolean {
   return assertSupabaseConfigured();
 }
+
+/**
+ * Returns the Supabase client a repository should use. Mobile apps use the
+ * shared global client (default); server code (Coach Web) passes a
+ * per-request, cookie-authenticated client instead.
+ */
+export type SupabaseClientGetter = () => SupabaseClient | null;

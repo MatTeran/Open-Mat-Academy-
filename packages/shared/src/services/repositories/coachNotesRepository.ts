@@ -2,7 +2,11 @@ import type {
   CoachNote,
   CreateCoachNoteInput,
 } from '../../types';
-import { getSupabaseClient, isSupabaseConfigured } from '../supabase/client';
+import {
+  getSupabaseClient,
+  isSupabaseConfigured,
+  type SupabaseClientGetter,
+} from '../supabase/client';
 
 export interface CoachNotesRepository {
   listByMember(
@@ -99,10 +103,12 @@ function mapRow(row: Record<string, unknown>): CoachNote {
   };
 }
 
-export function createSupabaseCoachNotesRepository(): CoachNotesRepository {
+export function createSupabaseCoachNotesRepository(
+  getClient: SupabaseClientGetter = getSupabaseClient,
+): CoachNotesRepository {
   return {
     async listByMember(memberId, query, academyId) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         return [];
       }
@@ -127,7 +133,7 @@ export function createSupabaseCoachNotesRepository(): CoachNotesRepository {
       return (data ?? []).map((row) => mapRow(row as Record<string, unknown>));
     },
     async create(input, author) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         throw new Error('Supabase is not configured.');
       }
@@ -149,7 +155,7 @@ export function createSupabaseCoachNotesRepository(): CoachNotesRepository {
       return mapRow(data as Record<string, unknown>);
     },
     async update(id, body) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         return null;
       }
@@ -168,7 +174,7 @@ export function createSupabaseCoachNotesRepository(): CoachNotesRepository {
       return data ? mapRow(data as Record<string, unknown>) : null;
     },
     async remove(id) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         return false;
       }

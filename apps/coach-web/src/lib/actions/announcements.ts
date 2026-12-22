@@ -10,7 +10,7 @@ import type {
 
 import { requireCoachSession } from '@/lib/auth/session';
 import { permissions } from '@/lib/auth/permissions';
-import { getCoachWebData } from '@/lib/data';
+import { getCoachWebDataFor } from '@/lib/data';
 import { recordAudit } from '@/lib/audit';
 
 export async function createAnnouncementAction(formData: FormData) {
@@ -18,7 +18,7 @@ export async function createAnnouncementAction(formData: FormData) {
   if (!permissions.canPublishAnnouncements(session.user)) {
     throw new Error('Not authorized.');
   }
-  const data = getCoachWebData();
+  const data = await getCoachWebDataFor(session);
   const publish = formData.get('publish') === 'on';
   const created = await data.announcements.create(
     {
@@ -48,6 +48,7 @@ export async function createAnnouncementAction(formData: FormData) {
       next: { status: 'published' },
     });
   }
+  revalidatePath('/announcements');
   redirect('/announcements');
 }
 
@@ -57,7 +58,7 @@ export async function publishAnnouncementAction(formData: FormData) {
     throw new Error('Not authorized.');
   }
   const id = String(formData.get('id') ?? '');
-  const data = getCoachWebData();
+  const data = await getCoachWebDataFor(session);
   await data.announcements.publish(id);
   await recordAudit({
     academyId: session.academyId,
@@ -78,7 +79,7 @@ export async function archiveAnnouncementAction(formData: FormData) {
     throw new Error('Not authorized.');
   }
   const id = String(formData.get('id') ?? '');
-  const data = getCoachWebData();
+  const data = await getCoachWebDataFor(session);
   await data.announcements.update(id, { status: 'archived' });
   revalidatePath('/announcements');
 }

@@ -2,7 +2,10 @@ import Link from 'next/link';
 import { CLASS_LEVEL_LABELS } from '@openmat/shared/types';
 
 import { WeekCalendar } from '@/components/schedule/WeekCalendar';
+import { DataUnavailable } from '@/components/feedback/DataUnavailable';
 import { getCoachWebData } from '@/lib/data';
+import { addDaysISO } from '@/lib/data/live-mapping';
+import { safeLoad } from '@/lib/data/safe-load';
 import { formatGiType, startOfWeek, toISODate } from '@/lib/schedule/week';
 
 export default async function SchedulePage({
@@ -11,9 +14,19 @@ export default async function SchedulePage({
   searchParams: Promise<{ view?: string }>;
 }) {
   const { view = 'week' } = await searchParams;
-  const data = getCoachWebData();
-  const classes = await data.classes.list();
-  const today = new Date().toISOString().slice(0, 10);
+  const loaded = await safeLoad('schedule', async () => {
+    const data = await getCoachWebData();
+    // Live gyms: a window around today instead of every class ever created.
+    const range =
+      data.mode === 'live'
+        ? { from: addDaysISO(data.today, -56), to: addDaysISO(data.today, 112) }
+        : undefined;
+    return { classes: await data.classes.list(range), today: data.today };
+  });
+  if (!loaded.ok) {
+    return <DataUnavailable title="Schedule" retryHref={`/schedule?view=${view}`} />;
+  }
+  const { classes, today } = loaded.value;
   const weekStart = toISODate(startOfWeek(new Date(`${today}T12:00:00`)));
 
   const dayClasses = classes.filter((item) => item.date === today);

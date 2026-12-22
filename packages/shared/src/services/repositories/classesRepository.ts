@@ -3,7 +3,11 @@ import type {
   CreateClassInput,
   UpdateClassInput,
 } from '../../types';
-import { getSupabaseClient, isSupabaseConfigured } from '../supabase/client';
+import {
+  getSupabaseClient,
+  isSupabaseConfigured,
+  type SupabaseClientGetter,
+} from '../supabase/client';
 
 export interface ClassesRepository {
   list(params?: {
@@ -190,14 +194,20 @@ function mapRow(row: Record<string, unknown>): CoachClass {
   };
 }
 
-export function createSupabaseClassesRepository(): ClassesRepository {
+export function createSupabaseClassesRepository(
+  getClient: SupabaseClientGetter = getSupabaseClient,
+): ClassesRepository {
   return {
     async list(params) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         return [];
       }
-      let query = client.from('coach_classes').select('*').order('date');
+      let query = client
+        .from('coach_classes')
+        .select('*')
+        .order('date')
+        .order('start_time');
       if (params?.academyId) {
         query = query.eq('academy_id', params.academyId);
       }
@@ -217,7 +227,7 @@ export function createSupabaseClassesRepository(): ClassesRepository {
       return (data ?? []).map((row) => mapRow(row as Record<string, unknown>));
     },
     async getById(id) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         return null;
       }
@@ -232,7 +242,7 @@ export function createSupabaseClassesRepository(): ClassesRepository {
       return data ? mapRow(data as Record<string, unknown>) : null;
     },
     async create(input, meta) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         throw new Error('Supabase is not configured.');
       }
@@ -265,7 +275,7 @@ export function createSupabaseClassesRepository(): ClassesRepository {
       return mapRow(data as Record<string, unknown>);
     },
     async update(id, input) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         return null;
       }
@@ -302,7 +312,7 @@ export function createSupabaseClassesRepository(): ClassesRepository {
       return data ? mapRow(data as Record<string, unknown>) : null;
     },
     async cancel(id) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         return null;
       }

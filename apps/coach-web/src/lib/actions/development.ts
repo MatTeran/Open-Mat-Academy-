@@ -1,12 +1,13 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 import type { BeltRank, BeltStripeCount } from '@openmat/shared/types';
 
 import { requireCoachSession } from '@/lib/auth/session';
 import { permissions } from '@/lib/auth/permissions';
-import { getCoachWebData } from '@/lib/data';
+import { getCoachWebDataFor } from '@/lib/data';
 import { recordAudit } from '@/lib/audit';
 
 export async function addStripeAction(formData: FormData) {
@@ -21,7 +22,10 @@ export async function addStripeAction(formData: FormData) {
   const date = String(formData.get('date') ?? '');
   const notes = String(formData.get('notes') ?? '');
 
-  const data = getCoachWebData();
+  const data = await getCoachWebDataFor(session);
+  if (!(await data.members.getById(memberId))) {
+    throw new Error('Member not found at this academy.');
+  }
   await data.development.addStripe(
     { memberId, fromStripe, toStripe, date, notes },
     {
@@ -42,6 +46,9 @@ export async function addStripeAction(formData: FormData) {
     next: { stripes: toStripe, date },
   });
 
+  revalidatePath(`/members/${memberId}`);
+  revalidatePath('/members');
+  revalidatePath('/development');
   redirect(`/members/${memberId}?tab=development`);
 }
 
@@ -61,7 +68,10 @@ export async function promoteBeltAction(formData: FormData) {
   const postToCommunity = formData.get('postToCommunity') === 'on';
   const generateShareCard = formData.get('generateShareCard') === 'on';
 
-  const data = getCoachWebData();
+  const data = await getCoachWebDataFor(session);
+  if (!(await data.members.getById(memberId))) {
+    throw new Error('Member not found at this academy.');
+  }
   await data.development.promoteBelt(
     {
       memberId,
@@ -92,5 +102,8 @@ export async function promoteBeltAction(formData: FormData) {
     next: { belt: toBelt, date, notifyMember, createAchievement, postToCommunity },
   });
 
+  revalidatePath(`/members/${memberId}`);
+  revalidatePath('/members');
+  revalidatePath('/development');
   redirect(`/members/${memberId}?tab=development`);
 }

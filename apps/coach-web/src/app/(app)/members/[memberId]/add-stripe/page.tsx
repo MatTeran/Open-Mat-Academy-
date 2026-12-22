@@ -2,7 +2,9 @@ import { notFound } from 'next/navigation';
 
 import { WebBeltBadge } from '@/components/development/WebBeltBadge';
 import { addStripeAction } from '@/lib/actions/development';
+import { DataUnavailable } from '@/components/feedback/DataUnavailable';
 import { getCoachWebData } from '@/lib/data';
+import { safeLoad } from '@/lib/data/safe-load';
 
 export default async function AddStripePage({
   params,
@@ -10,9 +12,16 @@ export default async function AddStripePage({
   params: Promise<{ memberId: string }>;
 }) {
   const { memberId } = await params;
-  const data = getCoachWebData();
-  const profile = await data.members.getById(memberId);
-  const bundle = await data.development.getByMemberId(memberId);
+  const loaded = await safeLoad('add-stripe', async () => {
+    const data = await getCoachWebData();
+    const profile = await data.members.getById(memberId);
+    const bundle = profile ? await data.development.getByMemberId(memberId) : null;
+    return { profile, bundle };
+  });
+  if (!loaded.ok) {
+    return <DataUnavailable title="Add Stripe" retryHref={`/members/${memberId}/add-stripe`} />;
+  }
+  const { profile, bundle } = loaded.value;
   if (!profile || !bundle) {
     notFound();
   }

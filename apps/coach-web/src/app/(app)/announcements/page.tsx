@@ -4,7 +4,9 @@ import {
   archiveAnnouncementAction,
   publishAnnouncementAction,
 } from '@/lib/actions/announcements';
+import { DataUnavailable } from '@/components/feedback/DataUnavailable';
 import { getCoachWebData } from '@/lib/data';
+import { safeLoad } from '@/lib/data/safe-load';
 
 export default async function AnnouncementsPage({
   searchParams,
@@ -12,8 +14,14 @@ export default async function AnnouncementsPage({
   searchParams: Promise<{ focus?: string }>;
 }) {
   const { focus } = await searchParams;
-  const data = getCoachWebData();
-  const items = await data.announcements.list(data.academyId);
+  const loaded = await safeLoad('announcements', async () => {
+    const data = await getCoachWebData();
+    return data.announcements.list(data.academyId);
+  });
+  if (!loaded.ok) {
+    return <DataUnavailable title="Announcements" retryHref="/announcements" />;
+  }
+  const items = loaded.value;
 
   return (
     <div className="space-y-6">
@@ -34,6 +42,9 @@ export default async function AnnouncementsPage({
       </header>
 
       <div className="space-y-3">
+        {items.length === 0 ? (
+          <p className="text-sm text-mute">No announcements yet.</p>
+        ) : null}
         {items.map((item) => (
           <article
             key={item.id}

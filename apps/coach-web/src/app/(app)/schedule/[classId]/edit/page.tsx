@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { createClassAction } from '@/lib/actions/schedule';
+import { DataUnavailable } from '@/components/feedback/DataUnavailable';
 import { getCoachWebData } from '@/lib/data';
+import { safeLoad } from '@/lib/data/safe-load';
 
 export default async function EditClassPage({
   params,
@@ -10,8 +12,14 @@ export default async function EditClassPage({
   params: Promise<{ classId: string }>;
 }) {
   const { classId } = await params;
-  const data = getCoachWebData();
-  const item = await data.classes.getById(classId);
+  const loaded = await safeLoad('edit class', async () => {
+    const data = await getCoachWebData();
+    return data.classes.getById(classId);
+  });
+  if (!loaded.ok) {
+    return <DataUnavailable title="Edit class" retryHref={`/schedule/${classId}/edit`} />;
+  }
+  const item = loaded.value;
   if (!item) {
     notFound();
   }
