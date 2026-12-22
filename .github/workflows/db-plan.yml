@@ -58,6 +58,9 @@ jobs:
       - name: Try every repo migration on top of the live snapshot
         run: |
           DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          # The live database doesn't grant new tables to signed-in users by
+          # itself. Copy that here, or missing grants only show up on live.
+          psql "$DB" -q -c "alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;"
           ok=0; bad=0
           for f in $(ls /tmp/repo-migrations/*.sql | sort); do
             name=$(basename "$f")
@@ -69,7 +72,11 @@ jobs:
             fi
           done
           echo "SUMMARY: $ok applied cleanly, $bad failed (on a copy; live untouched)"
+          [ "$bad" -eq 0 ]
 
       - name: Run security and signup checks on the result
         run: |
-          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_checks.sql || echo "SECURITY CHECKS FAILED"
+          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          # The CLI makes this table on live; the health check reads it.
+          psql "$DB" -q -c "create schema if not exists supabase_migrations; create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text);"
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/tests/security_checks.sql

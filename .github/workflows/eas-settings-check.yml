@@ -24,7 +24,10 @@ jobs:
       - name: ${{ matrix.app.name }} app settings
         working-directory: ${{ matrix.app.dir }}
         run: |
-          eas env:list --environment production --format long --non-interactive > /tmp/env.txt 2>/tmp/err.txt || { echo "Could not read settings"; grep -iE "error|not" /tmp/err.txt | head -5; exit 1; }
+          if ! eas env:list production --format long --non-interactive > /tmp/env.txt 2>&1 &&
+             ! eas env:list --environment production --format long > /tmp/env.txt 2>&1; then
+            echo "Could not read settings"; grep -vE "EXPO_PUBLIC|Value|http" /tmp/env.txt | tail -8; eas env:list --help | head -24; exit 1
+          fi
           names=$(grep -oE "EXPO_PUBLIC_[A-Z_]+" /tmp/env.txt | sort -u)
           echo "Settings found:"; echo "$names"
           ok=0
