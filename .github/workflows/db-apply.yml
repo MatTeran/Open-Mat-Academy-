@@ -26,6 +26,6 @@ jobs:
       - name: Link project
         run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
       - name: Apply migrations
-        run: yes | supabase db push --linked --include-all --password "$SUPABASE_DB_PASSWORD"
+        run: supabase db push --linked --include-all --yes --password "$SUPABASE_DB_PASSWORD"
       - name: Show migration history now on live
         run: supabase migration list --linked --password "$SUPABASE_DB_PASSWORD"
