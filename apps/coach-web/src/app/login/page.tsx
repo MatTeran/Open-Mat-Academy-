@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { BrandMark, SignInButton } from '@/components/auth/AuthActions';
@@ -58,6 +59,12 @@ export default async function LoginPage({
             />
           )}
         </div>
+        <p className="mt-8 border-t border-line pt-6 text-center text-base text-mute">
+          New to My Gi?{' '}
+          <Link href="/start" className="text-white underline underline-offset-4">
+            Add your gym
+          </Link>
+        </p>
       </div>
     </div>
   );

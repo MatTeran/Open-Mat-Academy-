@@ -289,3 +289,24 @@ export async function changeMyPasswordAction(formData: FormData) {
   if (error) back('/settings', { error: friendlyError(error.message) });
   back('/settings', { ok: 'Password changed.' });
 }
+
+// ---------------------------------------------------------------------------
+// New gyms that signed themselves up
+// ---------------------------------------------------------------------------
+export async function reviewGymListingAction(formData: FormData) {
+  const { session, supabase } = await writer();
+  const academyId = str(formData, 'academyId');
+  const approve = str(formData, 'decision') === 'approve';
+  const { error } = await supabase.rpc('platform_review_gym_listing', {
+    p_academy_id: academyId,
+    p_approve: approve,
+  });
+  if (error) back('/onboarding', { error: friendlyError(error.message) });
+  await audit(supabase, session, approve ? 'gym_listing_approved' : 'gym_listing_declined', {
+    type: 'academy',
+    id: academyId,
+    academyId,
+  });
+  revalidatePath('/onboarding');
+  back('/onboarding', { ok: approve ? 'Gym approved. It now shows in the app’s gym search.' : 'Gym kept out of search. Its join code still works.' });
+}

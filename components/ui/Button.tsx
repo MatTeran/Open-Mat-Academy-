@@ -41,7 +41,9 @@ export function Button({
   style,
   ...rest
 }: ButtonProps) {
-  const { colors, typography } = useAppTheme();
+  const { colors, typography, isDark } = useAppTheme();
+  // White reads better than ivory on the light theme's bronze (4.9:1).
+  const onGold = isDark ? colors.primaryBackground : '#FFFFFF';
   const isDisabled = Boolean(disabled) || loading;
   const resolvedVariant = variant === 'primary' ? 'primaryGold' : variant;
   const displayLabel = loading ? loadingLabel || label : label;
@@ -70,7 +72,7 @@ export function Button({
   } as const;
 
   const labelByVariant = {
-    primaryGold: { color: colors.primaryBackground },
+    primaryGold: { color: onGold },
     reserved: { color: colors.goldAccent },
     outlineGold: { color: colors.goldAccent },
     secondary: { color: colors.text },

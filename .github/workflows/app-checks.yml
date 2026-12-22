@@ -4,7 +4,7 @@ name: App checks
 # so problems that only show up in a finished build are caught before TestFlight.
 on:
   push:
-    branches-ignore: [main]
+    branches-ignore: [main, qa-screens]
   workflow_dispatch:
 
 jobs:
@@ -35,6 +35,7 @@ jobs:
 
   screens:
     name: Member app screens (browser)
+    permissions: { contents: write }
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -46,6 +47,10 @@ jobs:
       - run: npx expo export --platform web --output-dir /tmp/web
       - name: Click through the app
         run: node qa/screens.mjs /tmp/web /tmp/shots
-      - uses: actions/upload-artifact@v4
+      # Sample data only. One throwaway branch, replaced on every run.
+      - name: Save the pictures to the qa-screens branch
         if: always()
-        with: { name: member-app-screens, path: /tmp/shots, retention-days: 7 }
+        run: |
+          cd /tmp/shots && git init -q && git checkout -q -b qa-screens && git add -A
+          git -c user.name=qa -c user.email=qa@users.noreply.github.com commit -qm "Screens for $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" qa-screens

@@ -29,7 +29,7 @@ export function CoachClassCard({
   onCheckIn,
 }: CoachClassCardProps) {
   const { colors } = useAppTheme();
-  const spotsLeft = Math.max(item.capacity - item.reservedCount, 0);
+  const spotsLeft = Math.max(item.capacity - item.reservedCount - item.checkedInCount, 0);
   const cancelled = item.status === 'cancelled';
 
   return (
@@ -94,7 +94,9 @@ export function CoachClassCard({
           ]}
         >
           <Text variant="caption" style={{ color: colors.secondaryText }}>
-            {item.reservedCount}/{item.capacity} reserved
+            {item.checkedInCount > 0 ? `${item.checkedInCount} here · ` : ''}
+            {item.reservedCount} reserved
+            {item.waitlistCount > 0 ? ` · ${item.waitlistCount} waiting` : ''}
           </Text>
         </View>
       </View>

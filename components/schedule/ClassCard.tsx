@@ -261,9 +261,9 @@ function CardButton({
   disabled?: boolean;
   onPress: () => void;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const look = {
-    primary: { backgroundColor: colors.goldAccent, borderColor: colors.goldAccent, text: colors.primaryBackground },
+    primary: { backgroundColor: colors.goldAccent, borderColor: colors.goldAccent, text: isDark ? colors.primaryBackground : '#FFFFFF' },
     // Darker than the usual green so white text stays easy to read.
     success: { backgroundColor: '#15803D', borderColor: '#15803D', text: '#FFFFFF' },
     outline: { backgroundColor: 'transparent', borderColor: colors.goldAccent, text: colors.goldAccent },

@@ -182,6 +182,53 @@ do $$ begin
   end if;
 end $$;
 
+-- The owner-protection rule stays, with one opening: the person who just
+-- created a gym through sign-up becomes its first owner, in that same step.
+create or replace function public.academy_memberships_guard_owner()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_academy text := coalesce(new.academy_id, old.academy_id);
+  v_touches_owner boolean;
+begin
+  -- Server-side code (service role, security definer functions run by the
+  -- platform) has no auth.uid(); platform admins may manage owners.
+  if auth.uid() is null or public.can_write_platform() then
+    return coalesce(new, old);
+  end if;
+
+  if tg_op = 'INSERT' and new.role = 'owner' and new.user_id = auth.uid()
+     and exists (
+       select 1 from public.academies a
+       where a.id = new.academy_id
+         and a.signup_source = 'self_signup'
+         and a.created_at = now() -- created in this very transaction
+     )
+     and not exists (select 1 from public.academy_memberships m where m.academy_id = new.academy_id) then
+    return new;
+  end if;
+
+  v_touches_owner :=
+    (tg_op in ('UPDATE', 'DELETE') and old.role = 'owner')
+    or (tg_op in ('INSERT', 'UPDATE') and new.role = 'owner');
+
+  if v_touches_owner and not public.has_academy_role(v_academy, 'owner') then
+    raise exception 'Only an academy owner can grant, change or remove the owner role'
+      using errcode = '42501';
+  end if;
+
+  -- Nobody may move a membership to another academy or user.
+  if tg_op = 'UPDATE' and (new.academy_id <> old.academy_id or new.user_id <> old.user_id) then
+    raise exception 'Memberships cannot be moved' using errcode = '42501';
+  end if;
+
+  return coalesce(new, old);
+end;
+$$;
+
 create or replace function public.register_my_gym(
   p_gym_name text,
   p_address text default null,
@@ -248,8 +295,8 @@ begin
 
   insert into public.organizations (id, name, slug, status) values (v_org, v_name, v_slug, 'active');
   insert into public.academies (id, name, organization_id, slug, status, requires_member_approval,
-                                is_listed, signup_source, listing_review)
-  values (v_academy, v_name, v_org, v_slug, 'active', true, false, 'self_signup', 'pending');
+                                is_listed, signup_source, listing_review, created_at)
+  values (v_academy, v_name, v_org, v_slug, 'active', true, false, 'self_signup', 'pending', v_now);
   insert into public.locations (id, academy_id, name, address_line_1, city, state, postal_code, phone, timezone)
   values (v_location, v_academy, v_name, nullif(btrim(p_address), ''), nullif(btrim(p_city), ''),
           nullif(btrim(p_state), ''), nullif(btrim(p_postal_code), ''), nullif(btrim(p_phone), ''), v_tz);

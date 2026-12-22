@@ -16,8 +16,10 @@ const server = createServer((req, res) => {
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, colorScheme: 'light' });
+page.setDefaultTimeout(8000);
 const errors = [];
-page.on('pageerror', (error) => errors.push(error.message));
+// Push notifications don't exist in a browser; that error can't happen on a phone.
+page.on('pageerror', (error) => { if (!/ExpoNotifications/.test(error.message)) errors.push(error.message); });
 
 let failed = 0;
 async function test(name, run) {
@@ -26,6 +28,7 @@ async function test(name, run) {
     console.log(`PASS  ${name}`);
   } catch (error) {
     failed += 1;
+    await page.screenshot({ path: join(shotDir, `FAILED-${name.replace(/[^a-z]+/gi, '-').slice(0, 50)}.png`) });
     console.log(`FAIL  ${name} — ${String(error.message).split('\n')[0]}`);
   }
 }
@@ -67,7 +70,7 @@ await test('Schedule: Reserve button is readable and big enough to tap', async (
   await page.getByRole('button', { name: 'Show next week' }).click();
   await page.waitForTimeout(700);
   await shot('03-schedule');
-  const button = page.getByRole('button', { name: /^reserve/i }).first();
+  const button = page.getByRole('button', { name: /^reserve a spot/i }).first();
   await button.scrollIntoViewIfNeeded();
   const box = await button.boundingBox();
   must(box.height >= 44, `button is only ${Math.round(box.height)} px tall`);
@@ -81,7 +84,7 @@ await test('Schedule: only Jiu Jitsu classes and no Band App notes', async () =>
   must(!/boxing|muay thai|tae kwon|peak performance|wrestling/i.test(text), 'a non Jiu Jitsu class is showing');
 });
 await test('Schedule: reserving a class shows it as reserved', async () => {
-  await page.getByRole('button', { name: /^reserve/i }).first().click();
+  await page.getByRole('button', { name: /^reserve a spot/i }).first().click();
   await page.waitForTimeout(900);
   const confirm = page.getByRole('button', { name: /reserve \d+ spot/i });
   if (!(await confirm.count())) {
@@ -122,7 +125,7 @@ await test('Profile: adding a child with a kids belt works', async () => {
   await page.getByPlaceholder(/mia/i).fill('Test Kid');
   await page.getByText('Grey', { exact: true }).last().click();
   await shot('07-add-child');
-  const save = page.getByRole('button', { name: 'Add family member' }).last();
+  const save = page.getByText('Add to my account');
   const box = await save.boundingBox();
   must(box.y + box.height <= 852, 'Save button is off the screen');
   await save.click();

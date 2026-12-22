@@ -871,6 +871,27 @@ do $$ declare n int; begin
   if n <> 1 then raise exception 'FAIL: approved gym is not in search'; end if;
 end $$;
 
+-- The sign-up opening can't be used to take over an existing gym.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c5');
+do $$ begin
+  begin
+    insert into public.academy_memberships (academy_id, user_id, role)
+    values (current_setting('test.new_gym'), auth.uid(), 'owner');
+    raise exception 'FAIL: a stranger made themselves owner';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+-- A gym owner can't move a membership to another gym or person.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c4');
+do $$ declare n int; begin
+  begin
+    update public.academy_memberships set academy_id = 'academy-test-b'
+    where academy_id = current_setting('test.new_gym') and user_id = auth.uid();
+    get diagnostics n = row_count;
+    if n > 0 then raise exception 'FAIL: moved a membership to another gym'; end if;
+  exception when insufficient_privilege then null; end;
+end $$;
+
 -- 14) Every table with row rules is readable by signed-in users where a rule
 --     says so. Catches "permission denied" bugs that only appear on the live
 --     database, which doesn't grant new tables automatically.

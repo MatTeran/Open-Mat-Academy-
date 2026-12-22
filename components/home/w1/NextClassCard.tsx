@@ -121,7 +121,7 @@ export function NextClassCard({
   onUndoCheckIn,
 }: NextClassCardProps) {
   const where = address?.trim() || academyName?.trim() || nextClass.location;
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const empty = Boolean(emptyLabel);
   const checkedIn = !empty && reservationStatus === 'checked_in';
   const disabled = empty
@@ -214,7 +214,7 @@ export function NextClassCard({
                 />
               </View>
             ) : null}
-            <Text style={[tileType.cta, { color: disabled || checkedIn ? colors.goldAccent : colors.primaryBackground }]}>
+            <Text style={[tileType.cta, { color: disabled || checkedIn ? colors.goldAccent : isDark ? colors.primaryBackground : '#FFFFFF' }]}>
               {empty ? 'View Schedule' : primaryLabel(reservationStatus, actionLoading)}
             </Text>
             {xpEarnedLabel ? (
