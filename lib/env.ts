@@ -1,21 +1,18 @@
 /**
- * Typed access to Expo public environment variables.
- * Copy `.env.example` → `.env` and fill in real credentials.
+ * Public app settings. Each name must be written out in full as
+ * `process.env.EXPO_PUBLIC_…`: Expo copies them into the finished app by
+ * finding that exact text. A dynamic lookup (process.env[name]) works while
+ * developing but is empty on phones, which silently leaves the app on sample
+ * data. CI builds the real bundle and checks this (qa/check-bundles.mjs).
  */
-function readEnv(key: string): string | undefined {
-  return process.env[key];
-}
-
-const supabasePublishableKey =
-  readEnv('EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY') ??
-  readEnv('EXPO_PUBLIC_SUPABASE_ANON_KEY') ??
-  '';
-
 export const env = {
-  supabaseUrl: readEnv('EXPO_PUBLIC_SUPABASE_URL') ?? '',
+  supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
   /** Publishable key (sb_publishable_...) or legacy anon JWT */
-  supabaseAnonKey: supabasePublishableKey,
-  stripePublishableKey: readEnv('EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY') ?? '',
+  supabaseAnonKey:
+    process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ??
+    '',
+  stripePublishableKey: process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '',
   isDev: __DEV__,
 } as const;
 

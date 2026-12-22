@@ -50,7 +50,7 @@ export function RegisterScreen({ navigation }: Props) {
 
     if (!isConfigured) {
       setFormError(
-        'Supabase is not configured. Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY to .env.',
+        'This version of My Gi can’t reach the server. Please update the app.',
       );
       return;
     }
@@ -96,7 +96,7 @@ export function RegisterScreen({ navigation }: Props) {
         <>
           <Banner
             tone="info"
-            message="Connect Supabase via .env to enable live authentication."
+            message="This version of My Gi can’t reach the server. Please update the app."
           />
           <Spacer size="md" />
         </>

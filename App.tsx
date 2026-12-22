@@ -10,7 +10,6 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 
-import './global.css';
 
 import { RootNavigator } from './navigation';
 import { AppProviders, colors } from './lib';

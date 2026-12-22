@@ -1,25 +1,18 @@
 /**
- * Typed access to public environment variables.
- * Supports Expo (`EXPO_PUBLIC_*`) and Next.js (`NEXT_PUBLIC_*`).
+ * Public app settings for Expo (`EXPO_PUBLIC_*`) and Next.js (`NEXT_PUBLIC_*`).
+ * Each name must be written out in full: both tools copy the values into the
+ * finished app by finding that exact text. A dynamic lookup is empty on phones
+ * and in browsers. CI checks the built bundle (qa/check-bundles.mjs).
  */
-function readEnv(key: string): string | undefined {
-  if (typeof process === 'undefined' || !process.env) {
-    return undefined;
-  }
-  return process.env[key];
-}
-
 const supabasePublishableKey =
-  readEnv('EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY') ??
-  readEnv('EXPO_PUBLIC_SUPABASE_ANON_KEY') ??
-  readEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY') ??
-  readEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY') ??
+  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ??
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
   '';
 
 const supabaseUrl =
-  readEnv('EXPO_PUBLIC_SUPABASE_URL') ??
-  readEnv('NEXT_PUBLIC_SUPABASE_URL') ??
-  '';
+  process.env.EXPO_PUBLIC_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
 
 function readDevFlag(): boolean {
   if (typeof process !== 'undefined' && process.env?.NODE_ENV) {
@@ -37,8 +30,8 @@ export const env = {
   supabaseUrl,
   supabaseAnonKey: supabasePublishableKey,
   stripePublishableKey:
-    readEnv('EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY') ??
-    readEnv('NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY') ??
+    process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ??
+    process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ??
     '',
   isDev: readDevFlag(),
 } as const;

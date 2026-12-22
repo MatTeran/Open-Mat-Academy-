@@ -68,10 +68,8 @@ function seed(
 export const OPEN_MAT_WEEKLY_BOARD: OpenMatClassSeed[] = [
   // —— Monday ——
   seed('mon', '05:30', '06:30', 'Jiu Jitsu GI', 'adult_bjj', 'gi', 'adults', 'Coach Rivera', {
-    note: 'Roll Call · Band App',
     capacity: 24,
   }),
-  seed('mon', '10:00', '11:00', 'Peak Performance', 'peak_performance', 'none', 'all', 'My Gi Staff'),
   seed('mon', '11:00', '12:30', 'Jiu Jitsu GI', 'adult_bjj', 'gi', 'adults', 'Coach Silva', {
     id: 'mon-1100-jiu-jitsu-gi',
     capacity: 24,
@@ -86,75 +84,25 @@ export const OPEN_MAT_WEEKLY_BOARD: OpenMatClassSeed[] = [
     id: 'mon-1630-womens-bjj',
     capacity: 16,
   }),
-  seed('mon', '16:30', '17:30', 'Youth Boxing (Ages 8–12)', 'boxing', 'none', 'kids', 'Coach Boxing', {
-    id: 'mon-1630-youth-boxing',
-    capacity: 16,
-  }),
-  seed('mon', '16:30', '17:30', 'Peak Performance', 'peak_performance', 'none', 'all', 'My Gi Staff', {
-    id: 'mon-1630-peak',
-  }),
-  seed('mon', '17:00', '18:30', 'Muay Thai (Teens/Adults)', 'muay_thai', 'none', 'adults', 'Coach MT', {
-    capacity: 20,
-  }),
-  seed('mon', '17:30', '18:30', 'Boxing Class', 'boxing', 'none', 'adults', 'Coach Boxing', {
-    id: 'mon-1730-boxing',
-    capacity: 18,
-  }),
-  seed('mon', '17:30', '18:15', 'Tae Kwon Do (Beginner)', 'taekwondo', 'none', 'all', 'Coach TKD', {
-    capacity: 18,
-  }),
-  seed('mon', '17:30', '18:30', 'Peak Performance', 'peak_performance', 'none', 'all', 'My Gi Staff', {
-    id: 'mon-1730-peak',
-  }),
-  seed('mon', '18:15', '19:00', 'Tae Kwon Do (Inter/Adv)', 'taekwondo', 'none', 'all', 'Coach TKD', {
-    id: 'mon-1815-tkd-adv',
-    capacity: 16,
-  }),
   seed('mon', '19:00', '20:30', 'Adult/Teen BJJ (No GI)', 'adult_bjj', 'no_gi', 'adults', 'Coach Rivera', {
     capacity: 22,
   }),
-  seed('mon', '19:30', '20:30', 'Boxing Class', 'boxing', 'none', 'adults', 'Coach Boxing', {
-    id: 'mon-1930-boxing',
-    capacity: 18,
-  }),
 
   // —— Tuesday ——
-  seed('tue', '10:00', '11:00', 'Peak Performance', 'peak_performance', 'none', 'all', 'My Gi Staff'),
   seed('tue', '16:00', '16:30', 'Pee Wee BJJ (Ages 4–7)', 'pee_wee_bjj', 'gi', 'kids', 'Coach Park', {
     capacity: 16,
   }),
   seed('tue', '16:30', '17:30', 'Youth BJJ (Ages 8–12)', 'youth_bjj', 'gi', 'kids', 'Coach Park', {
     capacity: 18,
   }),
-  seed('tue', '16:30', '17:30', 'Peak Performance', 'peak_performance', 'none', 'all', 'My Gi Staff', {
-    id: 'tue-1630-peak',
-  }),
-  seed('tue', '17:00', '18:30', 'Muay Thai (Youth/Adults)', 'muay_thai', 'none', 'all', 'Coach MT', {
-    capacity: 20,
-  }),
-  seed('tue', '17:30', '18:00', 'Wrestling (Ages 5–11)', 'wrestling', 'none', 'kids', 'Coach Wrestling', {
-    capacity: 16,
-  }),
-  seed('tue', '17:30', '18:30', 'Peak Performance', 'peak_performance', 'none', 'all', 'My Gi Staff', {
-    id: 'tue-1730-peak',
-  }),
-  seed('tue', '18:00', '19:00', 'Wrestling (Ages 12–17)', 'wrestling', 'none', 'kids', 'Coach Wrestling', {
-    id: 'tue-1800-wrestling-teen',
-    capacity: 16,
-  }),
   seed('tue', '19:00', '20:30', 'Adult/Teen BJJ (GI)', 'adult_bjj', 'gi', 'adults', 'Coach Mendes', {
     capacity: 22,
-  }),
-  seed('tue', '19:30', '20:30', 'Boxing Class', 'boxing', 'none', 'adults', 'Coach Boxing', {
-    capacity: 18,
   }),
 
   // —— Wednesday ——
   seed('wed', '05:30', '06:30', 'Jiu Jitsu GI', 'adult_bjj', 'gi', 'adults', 'Coach Rivera', {
-    note: 'Roll Call · Band App',
     capacity: 24,
   }),
-  seed('wed', '10:00', '11:00', 'Peak Performance', 'peak_performance', 'none', 'all', 'My Gi Staff'),
   seed('wed', '10:00', '11:00', "Women's BJJ", 'womens_bjj', 'gi', 'adults', 'Coach Mendes', {
     id: 'wed-1000-womens-bjj',
     capacity: 16,
@@ -169,76 +117,23 @@ export const OPEN_MAT_WEEKLY_BOARD: OpenMatClassSeed[] = [
   seed('wed', '16:30', '17:30', 'Youth BJJ (Ages 8–12)', 'youth_bjj', 'gi', 'kids', 'Coach Park', {
     capacity: 18,
   }),
-  seed('wed', '16:30', '17:30', 'Youth Boxing (Ages 8–12)', 'boxing', 'none', 'kids', 'Coach Boxing', {
-    id: 'wed-1630-youth-boxing',
-    capacity: 16,
-  }),
-  seed('wed', '16:30', '17:30', 'Peak Performance', 'peak_performance', 'none', 'all', 'My Gi Staff', {
-    id: 'wed-1630-peak',
-  }),
-  seed('wed', '17:00', '18:30', 'Muay Thai (Teens/Adults)', 'muay_thai', 'none', 'adults', 'Coach MT', {
-    capacity: 20,
-  }),
-  seed('wed', '17:30', '18:30', 'Boxing Class', 'boxing', 'none', 'adults', 'Coach Boxing', {
-    id: 'wed-1730-boxing',
-    capacity: 18,
-  }),
-  seed('wed', '17:30', '18:15', 'Tae Kwon Do (Beginner)', 'taekwondo', 'none', 'all', 'Coach TKD', {
-    capacity: 18,
-  }),
-  seed('wed', '17:30', '18:30', 'Peak Performance', 'peak_performance', 'none', 'all', 'My Gi Staff', {
-    id: 'wed-1730-peak',
-  }),
-  seed('wed', '18:15', '19:00', 'Tae Kwon Do (Inter/Adv)', 'taekwondo', 'none', 'all', 'Coach TKD', {
-    id: 'wed-1815-tkd-adv',
-    capacity: 16,
-  }),
   seed('wed', '19:00', '20:30', 'Adult/Teen BJJ (No GI)', 'adult_bjj', 'no_gi', 'adults', 'Coach Rivera', {
     capacity: 22,
   }),
-  seed('wed', '19:30', '20:30', 'Boxing Class', 'boxing', 'none', 'adults', 'Coach Boxing', {
-    id: 'wed-1930-boxing',
-    capacity: 18,
-  }),
 
   // —— Thursday ——
-  seed('thu', '10:00', '11:00', 'Peak Performance', 'peak_performance', 'none', 'all', 'My Gi Staff'),
   seed('thu', '16:00', '16:30', 'Pee Wee BJJ (No GI Ages 4–7)', 'pee_wee_bjj', 'no_gi', 'kids', 'Coach Park', {
     capacity: 16,
   }),
   seed('thu', '16:30', '17:30', 'Youth BJJ (No GI Ages 8–12)', 'youth_bjj', 'no_gi', 'kids', 'Coach Park', {
     capacity: 18,
   }),
-  seed('thu', '16:30', '17:30', 'Peak Performance', 'peak_performance', 'none', 'all', 'My Gi Staff', {
-    id: 'thu-1630-peak',
-  }),
-  seed('thu', '17:00', '18:30', 'Muay Thai (Teens/Adults)', 'muay_thai', 'none', 'adults', 'Coach MT', {
-    capacity: 20,
-  }),
-  seed('thu', '17:30', '18:30', 'Boxing Str. & Cond.', 'boxing', 'none', 'adults', 'Coach Boxing', {
-    id: 'thu-1730-boxing-sc',
-    capacity: 18,
-  }),
-  seed('thu', '17:30', '18:00', 'Wrestling (Ages 5–11)', 'wrestling', 'none', 'kids', 'Coach Wrestling', {
-    capacity: 16,
-  }),
-  seed('thu', '17:30', '18:30', 'Peak Performance', 'peak_performance', 'none', 'all', 'My Gi Staff', {
-    id: 'thu-1730-peak',
-  }),
-  seed('thu', '18:00', '19:00', 'Wrestling (Ages 12–17)', 'wrestling', 'none', 'kids', 'Coach Wrestling', {
-    id: 'thu-1800-wrestling-teen',
-    capacity: 16,
-  }),
   seed('thu', '19:00', '20:30', 'Adult/Teen BJJ (GI)', 'adult_bjj', 'gi', 'adults', 'Coach Rivera', {
     capacity: 22,
-  }),
-  seed('thu', '19:30', '20:30', 'Boxing Class', 'boxing', 'none', 'adults', 'Coach Boxing', {
-    capacity: 18,
   }),
 
   // —— Friday ——
   seed('fri', '05:30', '06:30', 'Jiu Jitsu GI', 'adult_bjj', 'gi', 'adults', 'Coach Mendes', {
-    note: 'Roll Call · Band App',
     capacity: 24,
   }),
   seed('fri', '11:00', '12:30', 'Jiu Jitsu GI', 'adult_bjj', 'gi', 'adults', 'Coach Silva', {
@@ -251,46 +146,16 @@ export const OPEN_MAT_WEEKLY_BOARD: OpenMatClassSeed[] = [
   seed('fri', '16:30', '17:30', 'Youth BJJ (Ages 8–12)', 'youth_bjj', 'gi', 'kids', 'Coach Park', {
     capacity: 18,
   }),
-  seed('fri', '16:30', '17:30', 'Youth Boxing (Ages 8–12)', 'boxing', 'none', 'kids', 'Coach Boxing', {
-    id: 'fri-1630-youth-boxing',
-    capacity: 16,
-  }),
-  seed('fri', '17:30', '18:30', 'Boxing Class', 'boxing', 'none', 'adults', 'Coach Boxing', {
-    id: 'fri-1730-boxing',
-    capacity: 18,
-  }),
-  seed('fri', '17:30', '18:15', 'Tae Kwon Do (Beginner)', 'taekwondo', 'none', 'all', 'Coach TKD', {
-    capacity: 18,
-  }),
-  seed('fri', '18:15', '19:00', 'Tae Kwon Do (Inter/Adv)', 'taekwondo', 'none', 'all', 'Coach TKD', {
-    id: 'fri-1815-tkd-adv',
-    capacity: 16,
-  }),
   seed('fri', '19:00', '20:30', 'Adult/Teen Takedown', 'adult_bjj', 'gi_no_gi', 'adults', 'Coach Rivera', {
     capacity: 22,
   }),
-  seed('fri', '19:30', '20:30', 'Boxing Class', 'boxing', 'none', 'adults', 'Coach Boxing', {
-    id: 'fri-1930-boxing',
-    capacity: 18,
-  }),
 
   // —— Saturday ——
-  seed('sat', '09:00', '10:00', 'Wrestling', 'wrestling', 'none', 'all', 'Coach Wrestling', {
-    capacity: 20,
-  }),
   seed('sat', '10:00', '12:00', 'Open Mat (GI / No GI)', 'open_mat', 'gi_no_gi', 'all', 'Coach Silva', {
     capacity: 40,
   }),
-  seed('sat', '10:00', '17:30', 'Open Gym', 'open_mat', 'none', 'all', 'My Gi Staff', {
-    id: 'sat-1000-open-gym',
-    capacity: 50,
-    note: 'Boxing open during gym hours (except during class)',
-  }),
 
   // —— Sunday ——
-  seed('sun', '10:00', '17:30', 'Open Gym', 'open_mat', 'none', 'all', 'My Gi Staff', {
-    capacity: 50,
-  }),
 ];
 
 export const OPEN_MAT_SCHEDULE_META = {
@@ -298,12 +163,7 @@ export const OPEN_MAT_SCHEDULE_META = {
   address: '3200 Naglee Rd, STE #106, Tracy CA',
   phone: '(209) 752-8013',
   website: 'openmatacademy.com',
-  notes: [
-    'Roll Call classes register on the Band App',
-    'All notifications via Band App',
-    'Boxing Open: 10 AM–8:30 PM (except during class)',
-    'Sat Open Gym: 10 AM–5:30 PM',
-  ],
+  notes: ['Saturday open mat: 10 AM–12 PM'],
 } as const;
 
 const WEEKDAY_TO_JS: Record<OpenMatWeekdayKey, number> = {

@@ -713,6 +713,180 @@ do $$ begin
   end if;
 end $$;
 
+-- 13) Waitlist, undo check-in, private training logs, gym self-signup -------
+reset role;
+insert into auth.users (id, email, aud, role, email_confirmed_at) values
+  ('00000000-0000-0000-0000-0000000000c1', 'first@test.local',  'authenticated', 'authenticated', now()),
+  ('00000000-0000-0000-0000-0000000000c2', 'second@test.local', 'authenticated', 'authenticated', now()),
+  ('00000000-0000-0000-0000-0000000000c3', 'third@test.local',  'authenticated', 'authenticated', now()),
+  ('00000000-0000-0000-0000-0000000000c4', 'gymowner@test.local', 'authenticated', 'authenticated', now()),
+  ('00000000-0000-0000-0000-0000000000c5', 'unconfirmed@test.local', 'authenticated', 'authenticated', null);
+insert into public.academy_memberships (academy_id, user_id, role, status) values
+  ('academy-test-a', '00000000-0000-0000-0000-0000000000c1', 'member', 'active'),
+  ('academy-test-a', '00000000-0000-0000-0000-0000000000c2', 'member', 'active'),
+  ('academy-test-a', '00000000-0000-0000-0000-0000000000c3', 'member', 'active');
+insert into public.coach_classes (
+  id, academy_id, title, date, start_time, end_time, instructor_id, instructor_name,
+  gi_type, level, audience, capacity
+) values (
+  '00000000-0000-0000-0000-00000000c301', 'academy-test-a', 'One spot class', current_date + 5, '18:00', '19:00',
+  '00000000-0000-0000-0000-0000000000a2', 'Coach Test', 'gi', 'adult_bjj', 'adults', 1);
+set local role authenticated;
+
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c1');
+select public.member_reserve_class('00000000-0000-0000-0000-00000000c301');
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c2');
+do $$ declare v text; begin
+  begin
+    perform public.member_reserve_class('00000000-0000-0000-0000-00000000c301');
+    raise exception 'FAIL: overbooked a full class';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+  select status into v from public.member_join_waitlist('00000000-0000-0000-0000-00000000c301');
+  if v <> 'waitlist' then raise exception 'FAIL: waitlist status %', v; end if;
+  -- Tapping twice doesn't take two places in line.
+  perform public.member_join_waitlist('00000000-0000-0000-0000-00000000c301');
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c3');
+select public.member_join_waitlist('00000000-0000-0000-0000-00000000c301');
+
+-- The first person cancels: only the next in line moves up.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c1');
+select public.member_cancel_reservation('00000000-0000-0000-0000-00000000c301');
+reset role;
+do $$ declare a text; b text; n int; begin
+  select status into a from public.attendance where class_id = '00000000-0000-0000-0000-00000000c301' and member_id = '00000000-0000-0000-0000-0000000000c2';
+  select status into b from public.attendance where class_id = '00000000-0000-0000-0000-00000000c301' and member_id = '00000000-0000-0000-0000-0000000000c3';
+  select count(*) into n from public.attendance where class_id = '00000000-0000-0000-0000-00000000c301';
+  if a <> 'reserved' or b <> 'waitlist' or n <> 2 then raise exception 'FAIL: waitlist order % % %', a, b, n; end if;
+  select reserved_count into n from public.coach_classes where id = '00000000-0000-0000-0000-00000000c301';
+  if n <> 1 then raise exception 'FAIL: reserved count after waitlist move is %', n; end if;
+end $$;
+-- Deleting the whole class still works with a waitlist on it.
+delete from public.coach_classes where id = '00000000-0000-0000-0000-00000000c301';
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000b9');
+do $$ begin
+  begin
+    perform public.member_join_waitlist('00000000-0000-0000-0000-00000000c201');
+    raise exception 'FAIL: outsider joined a waitlist';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+-- Undo check-in: a walk-in is removed, a reservation comes back. (c201 is open now.)
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c1');
+do $$ declare n int; begin
+  perform public.member_check_in('00000000-0000-0000-0000-00000000c201');
+  perform public.member_undo_check_in('00000000-0000-0000-0000-00000000c201');
+  select count(*) into n from public.attendance
+  where class_id = '00000000-0000-0000-0000-00000000c201' and member_id = auth.uid();
+  if n <> 0 then raise exception 'FAIL: walk-in check-in was not undone'; end if;
+  begin
+    perform public.member_undo_check_in('00000000-0000-0000-0000-00000000c201');
+    raise exception 'FAIL: undid a check-in that does not exist';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+reset role;
+insert into public.attendance (class_id, member_id, member_name, status, checked_in_at, created_at) values
+  ('00000000-0000-0000-0000-00000000c201', '00000000-0000-0000-0000-0000000000c2', 'Second', 'present', now() - interval '5 minutes', now() - interval '1 day'),
+  ('00000000-0000-0000-0000-00000000c201', '00000000-0000-0000-0000-0000000000c3', 'Third', 'present', now() - interval '2 hours', now() - interval '1 day');
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c2');
+select public.member_undo_check_in('00000000-0000-0000-0000-00000000c201');
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c3');
+do $$ begin
+  begin
+    perform public.member_undo_check_in('00000000-0000-0000-0000-00000000c201');
+    raise exception 'FAIL: undid a two hour old check-in';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+reset role;
+do $$ declare v text; begin
+  select status into v from public.attendance where class_id = '00000000-0000-0000-0000-00000000c201' and member_id = '00000000-0000-0000-0000-0000000000c2';
+  if v is distinct from 'reserved' then raise exception 'FAIL: undo gave status % instead of reserved', v; end if;
+end $$;
+set local role authenticated;
+
+-- Training logs are private, even from the gym's owner and My Gi staff.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c1');
+insert into public.training_logs (id, trained_on, data) values ('w-1', current_date, '{"notes":"private"}');
+insert into public.training_logs (id, trained_on, data) values ('w-1', current_date, '{"notes":"edited"}')
+  on conflict (user_id, id) do update set data = excluded.data;
+do $$ begin
+  begin
+    insert into public.training_logs (user_id, id, trained_on, data)
+    values ('00000000-0000-0000-0000-0000000000c2', 'w-9', current_date, '{}');
+    raise exception 'FAIL: wrote a log into someone else''s account';
+  exception when insufficient_privilege then null; end;
+end $$;
+do $$ declare who text; n int; begin
+  foreach who in array array['00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-0000000000c2'] loop
+    perform pg_temp.act_as(who::uuid);
+    select count(*) into n from public.training_logs;
+    if n <> 0 then raise exception 'FAIL: % can read someone''s training log', who; end if;
+  end loop;
+end $$;
+
+-- A gym owner signs their gym up.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c5');
+do $$ begin
+  begin
+    perform public.register_my_gym('Sneaky Gym');
+    raise exception 'FAIL: unconfirmed email created a gym';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000c4');
+do $$ declare v jsonb; w jsonb; n int; begin
+  v := public.register_my_gym('  Riverbank   Jiu Jitsu ', '1 Main St', 'Riverbank', 'CA', '95367', '209-555-0100', 'Not/AZone');
+  w := public.register_my_gym('Riverbank Jiu Jitsu');
+  if v ->> 'academy_id' <> w ->> 'academy_id' then raise exception 'FAIL: double tap made two gyms'; end if;
+  if length(v ->> 'join_code') < 4 then raise exception 'FAIL: new gym has no join code'; end if;
+  perform set_config('test.new_gym', v ->> 'academy_id', true);
+  if not public.can_manage_academy(v ->> 'academy_id') then raise exception 'FAIL: owner can''t manage their gym'; end if;
+  select count(*) into n from public.search_academies('Riverbank');
+  if n <> 0 then raise exception 'FAIL: unreviewed gym is in public search'; end if;
+  begin
+    perform public.platform_review_gym_listing(v ->> 'academy_id', true);
+    raise exception 'FAIL: owner approved their own listing';
+  exception when insufficient_privilege then null; end;
+  update public.academies set is_listed = true where id = v ->> 'academy_id';
+  select count(*) into n from public.search_academies('Riverbank');
+  if n <> 0 then raise exception 'FAIL: owner listed their own gym'; end if;
+  perform public.register_my_gym('Second Gym'); perform public.register_my_gym('Third Gym');
+  begin
+    perform public.register_my_gym('Fourth Gym');
+    raise exception 'FAIL: no limit on gyms per person';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+reset role;
+do $$ declare s record; begin
+  select status, trial_ends_at into s from public.academy_subscriptions where academy_id = current_setting('test.new_gym');
+  if s.status <> 'trial' or s.trial_ends_at < now() + interval '29 days' then raise exception 'FAIL: new gym trial is wrong: %', s; end if;
+  update public.platform_admins set role = 'superadmin' where user_id = '00000000-0000-0000-0000-0000000000a4';
+end $$;
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a4');
+do $$ declare n int; begin
+  perform public.platform_review_gym_listing(current_setting('test.new_gym'), true);
+  select count(*) into n from public.search_academies('Riverbank');
+  if n <> 1 then raise exception 'FAIL: approved gym is not in search'; end if;
+end $$;
+
+-- 14) Every table with row rules is readable by signed-in users where a rule
+--     says so. Catches "permission denied" bugs that only appear on the live
+--     database, which doesn't grant new tables automatically.
+reset role;
+do $$ declare t record; missing text := ''; begin
+  for t in
+    select distinct tablename from pg_policies
+    where schemaname = 'public' and 'authenticated' = any (roles) and cmd in ('SELECT', 'ALL')
+  loop
+    if not has_table_privilege('authenticated', format('public.%I', t.tablename), 'SELECT') then
+      missing := missing || ' ' || t.tablename;
+    end if;
+  end loop;
+  if missing <> '' then raise exception 'FAIL: signed-in users have no access to:%', missing; end if;
+end $$;
+
 rollback;
 
 \echo 'All security checks passed.'

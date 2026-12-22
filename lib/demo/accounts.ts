@@ -50,47 +50,11 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
   },
 ];
 
-/**
- * Optional owner login from EAS env — only used when Supabase is not configured.
- */
-function getOwnerLoginAccount(): DemoAccount | null {
-  const email = (process.env.EXPO_PUBLIC_OWNER_LOGIN_EMAIL ?? '')
-    .trim()
-    .toLowerCase();
-  const password = process.env.EXPO_PUBLIC_OWNER_LOGIN_PASSWORD ?? '';
-  const fullName =
-    process.env.EXPO_PUBLIC_OWNER_LOGIN_NAME?.trim() || 'Mat Teran';
-
-  if (!email || !password) {
-    return null;
-  }
-
-  return {
-    email,
-    password,
-    label: `Owner — ${fullName}`,
-    app: 'member',
-    user: {
-      id: 'owner-member',
-      email,
-      fullName,
-    },
-  };
-}
-
-export function findDemoAccount(
-  email: string,
-  password: string,
-  options?: { includeOwnerFallback?: boolean },
-): DemoAccount | null {
+export function findDemoAccount(email: string, password: string): DemoAccount | null {
   const normalized = email.trim().toLowerCase();
-  const owner =
-    options?.includeOwnerFallback === true ? getOwnerLoginAccount() : null;
-  const accounts = owner ? [owner, ...DEMO_ACCOUNTS] : DEMO_ACCOUNTS;
   return (
-    accounts.find(
-      (account) =>
-        account.email === normalized && account.password === password,
+    DEMO_ACCOUNTS.find(
+      (account) => account.email === normalized && account.password === password,
     ) ?? null
   );
 }
@@ -103,6 +67,3 @@ export function createDemoSession(userId: string): AuthSession {
     expiresAt: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30,
   };
 }
-
-export const DEMO_HINT_MEMBER =
-  'Use your academy login — or alex@openmat.demo / demo1234 / Guest';

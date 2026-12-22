@@ -74,7 +74,7 @@ export function ForgotPasswordScreen({ navigation }: Props) {
         <>
           <Banner
             tone="info"
-            message="Connect Supabase via .env to enable password reset."
+            message="This version of My Gi can’t reach the server. Please update the app."
           />
           <Spacer size="md" />
         </>

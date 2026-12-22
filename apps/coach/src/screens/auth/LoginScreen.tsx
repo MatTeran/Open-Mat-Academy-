@@ -5,8 +5,6 @@ import { StyleSheet, View } from 'react-native';
 import {
   Banner,
   Button,
-  DEMO_HINT_COACH,
-  DEMO_PASSWORD,
   Input,
   Screen,
   Spacer,
@@ -21,8 +19,8 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export function LoginScreen(_props: Props) {
   const { signIn, continueAsGuest } = useAuth();
-  const [email, setEmail] = useState('coach@openmat.demo');
-  const [password, setPassword] = useState(DEMO_PASSWORD);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [guestLoading, setGuestLoading] = useState(false);
@@ -65,12 +63,6 @@ export function LoginScreen(_props: Props) {
 
       <Spacer size="xl" />
 
-      <Banner
-        tone="info"
-        message="Friend demo ready — Coach Rivera is prefilled. Owner: owner@openmat.demo / demo1234."
-      />
-      <Spacer size="md" />
-
       {error ? (
         <>
           <Banner message={error} />
@@ -84,7 +76,7 @@ export function LoginScreen(_props: Props) {
         keyboardType="email-address"
         value={email}
         onChangeText={setEmail}
-        placeholder="coach@openmat.demo"
+        placeholder="coach@yourgym.com"
       />
       <Spacer size="md" />
       <Input
@@ -92,7 +84,7 @@ export function LoginScreen(_props: Props) {
         secureTextEntry
         value={password}
         onChangeText={setPassword}
-        placeholder="demo1234"
+        placeholder="Your password"
       />
       <Spacer size="lg" />
       <Button
@@ -103,14 +95,14 @@ export function LoginScreen(_props: Props) {
       />
       <Spacer size="sm" />
       <Button
-        label="Continue as Coach Guest"
+        label="Look around with a sample gym"
         variant="secondary"
         loading={guestLoading}
         onPress={onGuest}
       />
       <Spacer size="xs" />
       <Text variant="caption" muted style={styles.hint}>
-        {DEMO_HINT_COACH}
+        Sign in to run your own gym. The sample gym isn’t real.
       </Text>
     </Screen>
   );

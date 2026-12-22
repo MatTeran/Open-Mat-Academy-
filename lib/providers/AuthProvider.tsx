@@ -141,11 +141,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
     async (credentials: AuthCredentials) => {
       await clearGuestMode();
 
-      // Offline @openmat.demo personas always work. Owner env fallback only
-      // when Supabase is not configured — real emails hit Supabase Auth.
-      const demo = findDemoAccount(credentials.email, credentials.password, {
-        includeOwnerFallback: !isConfigured,
-      });
+      // Sample @openmat.demo people work offline. Every real email goes to the
+      // live sign-in; it never falls back to sample data.
+      const demo = findDemoAccount(credentials.email, credentials.password);
       if (demo) {
         setUser(demo.user);
         setSession(createDemoSession(demo.user.id));
@@ -155,7 +153,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
       if (!isConfigured) {
         throw new Error(
-          'Supabase is not connected in this build. Use alex@openmat.demo / demo1234 or Continue as Guest.',
+          'This version of My Gi can’t reach the server. Please update the app and try again.',
         );
       }
 
