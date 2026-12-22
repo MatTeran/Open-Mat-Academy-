@@ -593,7 +593,11 @@ do $$ declare v json; n int; tok text := current_setting('test.qr'); parts text[
 end $$;
 
 -- Someone who isn't a member yet gets the gym's join screen, not a check-in.
-select pg_temp.act_as('00000000-0000-0000-0000-0000000000a6');
+reset role;
+insert into auth.users (id, email, aud, role)
+values ('00000000-0000-0000-0000-0000000000a7', 'visitor@test.local', 'authenticated', 'authenticated');
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a7');
 do $$ declare v json; n int; begin
   v := public.member_qr_check_in(current_setting('test.qr'));
   if v ->> 'status' <> 'join' or v ->> 'academy_id' <> 'academy-test-a' then
@@ -608,8 +612,8 @@ end $$;
 reset role;
 do $$ declare n int; begin
   select count(*) into n from public.attendance
-  where class_id = '00000000-0000-0000-0000-00000000c201' and member_id = '00000000-0000-0000-0000-0000000000a6';
-  if n <> 0 then raise exception 'FAIL: outsider was checked in'; end if;
+  where class_id = '00000000-0000-0000-0000-00000000c201' and member_id = '00000000-0000-0000-0000-0000000000a7';
+  if n <> 0 then raise exception 'FAIL: visitor was checked in'; end if;
 end $$;
 set local role authenticated;
 
