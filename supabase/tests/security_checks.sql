@@ -224,6 +224,170 @@ begin
   end if;
 end $$;
 
+-- 8) Member reservations, check-in, class counts, coach member list ---------
+reset role;
+insert into auth.users (id, email, aud, role, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000a7', 'stranger@test.local', 'authenticated', 'authenticated',
+   '{"full_name": "Stranger"}');
+insert into public.academy_memberships (academy_id, user_id, role) values
+  ('academy-test-b', '00000000-0000-0000-0000-0000000000a7', 'member');
+-- Future class with one spot (academy A), a class starting in 10 minutes
+-- (check-in open), and a class at academy B.
+insert into public.coach_classes (
+  id, academy_id, title, date, start_time, end_time, instructor_id, instructor_name,
+  gi_type, level, audience, capacity
+) values
+  ('00000000-0000-0000-0000-00000000c001', 'academy-test-a', 'Future class',
+   current_date + 3, '18:00', '19:00',
+   '00000000-0000-0000-0000-0000000000a2', 'Coach Test', 'gi', 'adult_bjj', 'adults', 1),
+  ('00000000-0000-0000-0000-00000000c002', 'academy-test-a', 'Starting soon',
+   (timezone('America/Los_Angeles', now()) + interval '10 minutes')::date,
+   to_char(timezone('America/Los_Angeles', now()) + interval '10 minutes', 'HH24:MI'),
+   to_char(timezone('America/Los_Angeles', now()) + interval '70 minutes', 'HH24:MI'),
+   '00000000-0000-0000-0000-0000000000a2', 'Coach Test', 'gi', 'adult_bjj', 'adults', 20),
+  ('00000000-0000-0000-0000-00000000c003', 'academy-test-b', 'Other gym class',
+   current_date + 3, '18:00', '19:00',
+   '00000000-0000-0000-0000-0000000000a7', 'Coach B', 'gi', 'adult_bjj', 'adults', 20);
+insert into public.coach_notes (member_id, academy_id, author_id, author_name, body) values
+  ('00000000-0000-0000-0000-0000000000a3', 'academy-test-a',
+   '00000000-0000-0000-0000-0000000000a2', 'Coach Test', 'Private note');
+set local role authenticated;
+
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a3');
+do $$
+declare v_status text; v_count int;
+begin
+  -- Members can't write attendance rows directly.
+  begin
+    insert into public.attendance (class_id, member_id, member_name, status)
+    values ('00000000-0000-0000-0000-00000000c001', '00000000-0000-0000-0000-0000000000a3', 'Me', 'present');
+    raise exception 'FAIL: member inserted an attendance row directly';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Reserve through the function -> reserved, and the class count follows.
+  select status into v_status from public.member_reserve_class('00000000-0000-0000-0000-00000000c001');
+  if v_status <> 'reserved' then
+    raise exception 'FAIL: reservation gave status %', v_status;
+  end if;
+  select status into v_status from public.member_reserve_class('00000000-0000-0000-0000-00000000c001');
+  select count(*) into v_count from public.attendance
+  where class_id = '00000000-0000-0000-0000-00000000c001'
+    and member_id = '00000000-0000-0000-0000-0000000000a3';
+  if v_count <> 1 then
+    raise exception 'FAIL: reserving twice made % rows', v_count;
+  end if;
+  select reserved_count into v_count from public.coach_classes where id = '00000000-0000-0000-0000-00000000c001';
+  if v_count <> 1 then
+    raise exception 'FAIL: reserved_count is % after reserving', v_count;
+  end if;
+
+  -- Check-in is not open 3 days early.
+  begin
+    perform public.member_check_in('00000000-0000-0000-0000-00000000c001');
+    raise exception 'FAIL: checked in days before class';
+  exception when raise_exception then
+    if sqlerrm like 'FAIL:%' then raise; end if;
+  end;
+
+  -- Can't reserve another academy's class.
+  begin
+    perform public.member_reserve_class('00000000-0000-0000-0000-00000000c003');
+    raise exception 'FAIL: member reserved a class at another academy';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Check-in opens 30 minutes before class.
+  select status into v_status from public.member_check_in('00000000-0000-0000-0000-00000000c002');
+  if v_status <> 'present' then
+    raise exception 'FAIL: check-in gave status %', v_status;
+  end if;
+  select checked_in_count into v_count from public.coach_classes where id = '00000000-0000-0000-0000-00000000c002';
+  if v_count <> 1 then
+    raise exception 'FAIL: checked_in_count is % after check-in', v_count;
+  end if;
+
+  -- Members never see coach notes or the coach member list.
+  select count(*) into v_count from public.coach_notes;
+  if v_count <> 0 then
+    raise exception 'FAIL: member can read % coach notes', v_count;
+  end if;
+  select count(*) into v_count from public.coach_list_academy_members('academy-test-a');
+  if v_count <> 0 then
+    raise exception 'FAIL: member can list academy members';
+  end if;
+end $$;
+
+-- The last spot is taken: another member is turned away.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a5');
+do $$
+declare v_count int;
+begin
+  begin
+    perform public.member_reserve_class('00000000-0000-0000-0000-00000000c001');
+    raise exception 'FAIL: reserved a full class';
+  exception when raise_exception then
+    if sqlerrm like 'FAIL:%' then raise; end if;
+  end;
+  -- ...and can't see or cancel someone else's reservation.
+  perform public.member_cancel_reservation('00000000-0000-0000-0000-00000000c001');
+  select count(*) into v_count from public.attendance
+  where class_id = '00000000-0000-0000-0000-00000000c001';
+  if v_count <> 0 then
+    raise exception 'FAIL: member can see other members'' attendance';
+  end if;
+end $$;
+
+-- A member of another academy sees nothing of academy A.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a7');
+do $$
+declare v_count int;
+begin
+  select count(*) into v_count from public.coach_classes where academy_id = 'academy-test-a';
+  if v_count <> 0 then
+    raise exception 'FAIL: outsider can read another academy''s classes';
+  end if;
+  select count(*) into v_count from public.coach_list_academy_members('academy-test-a');
+  if v_count <> 0 then
+    raise exception 'FAIL: outsider can list another academy''s members';
+  end if;
+end $$;
+
+-- Cancel removes only your own reserved row.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a3');
+do $$
+declare v_count int;
+begin
+  perform public.member_cancel_reservation('00000000-0000-0000-0000-00000000c001');
+  select count(*) into v_count from public.attendance
+  where class_id = '00000000-0000-0000-0000-00000000c001';
+  if v_count <> 0 then
+    raise exception 'FAIL: cancel left % rows', v_count;
+  end if;
+  -- A checked-in visit is history and isn't removed by cancel.
+  perform public.member_cancel_reservation('00000000-0000-0000-0000-00000000c002');
+  select count(*) into v_count from public.attendance
+  where class_id = '00000000-0000-0000-0000-00000000c002';
+  if v_count <> 1 then
+    raise exception 'FAIL: cancel removed a check-in';
+  end if;
+end $$;
+
+-- Coaches see their academy's members with belts.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a2');
+do $$
+declare v_count int;
+begin
+  select count(*) into v_count from public.coach_list_academy_members('academy-test-a');
+  if v_count < 3 then
+    raise exception 'FAIL: coach member list has only % people', v_count;
+  end if;
+  select count(*) into v_count from public.coach_list_academy_members('academy-test-b');
+  if v_count <> 0 then
+    raise exception 'FAIL: coach can list another academy''s members';
+  end if;
+end $$;
+
 rollback;
 
 \echo 'All security checks passed.'
