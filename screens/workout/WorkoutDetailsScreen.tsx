@@ -39,6 +39,7 @@ import type {
   GiType,
   TechniqueCategory,
   TechniqueId,
+  TechniqueOutcome,
   TrainingIntensity,
   WorkoutClassType,
   WorkoutDraft,
@@ -47,6 +48,12 @@ import type {
 import { formatShortDate } from '../../utils';
 
 type Props = NativeStackScreenProps<WorkoutStackParamList, 'WorkoutDetails'>;
+
+const OUTCOME_OPTIONS: Array<{ value: TechniqueOutcome; label: string }> = [
+  { value: 'drilled', label: 'Drilled' },
+  { value: 'tried', label: 'Tried' },
+  { value: 'hit', label: 'Hit it' },
+];
 
 export function WorkoutDetailsScreen({ navigation, route }: Props) {
   const { colors } = useAppTheme();
@@ -153,6 +160,28 @@ export function WorkoutDetailsScreen({ navigation, route }: Props) {
       flexWrap: 'wrap' as const,
       gap: spacing.xs,
     },
+    outcomeRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: spacing.sm,
+      minHeight: 48,
+    },
+    outcomeLabel: {
+      flex: 1,
+    },
+    outcomeChips: {
+      flexDirection: 'row' as const,
+      gap: spacing.xxs,
+    },
+    outcomeChip: {
+      minHeight: 36,
+      minWidth: 58,
+      borderRadius: radii.pill,
+      borderWidth: 1,
+      paddingHorizontal: spacing.sm,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+    },
     quickChip: {
       borderRadius: radii.pill,
       borderWidth: 1,
@@ -196,11 +225,25 @@ export function WorkoutDetailsScreen({ navigation, route }: Props) {
           ? draft.favoriteTechnique
           : draft.techniques[0] ?? null;
 
+      // Keep only tags and links that still match this log.
+      const outcomes = Object.fromEntries(
+        Object.entries(draft.techniqueOutcomes ?? {}).filter(([id]) =>
+          draft.techniques.includes(id as TechniqueId),
+        ),
+      ) as WorkoutDraft['techniqueOutcomes'];
+      const partnerKeys = new Set(draft.partners.map((p) => p.trim().toLowerCase()));
+      const links = (draft.partnerLinks ?? []).filter((link) =>
+        partnerKeys.has(link.name.trim().toLowerCase()),
+      );
+
       saveWorkout(
         {
           ...draft,
           className,
           favoriteTechnique: favorite,
+          techniqueOutcomes:
+            outcomes && Object.keys(outcomes).length > 0 ? outcomes : undefined,
+          partnerLinks: links.length > 0 ? links : undefined,
         },
         existing?.id,
       );
@@ -314,8 +357,11 @@ export function WorkoutDetailsScreen({ navigation, route }: Props) {
       <FormSection title="Partners">
         <PartnerInput
           partners={draft.partners}
+          partnerLinks={draft.partnerLinks}
           recentPartners={recentPartners}
-          onChange={(partners) => update('partners', partners)}
+          onChange={(partners, partnerLinks) =>
+            setDraft((current) => ({ ...current, partners, partnerLinks }))
+          }
         />
       </FormSection>
 
@@ -445,6 +491,69 @@ export function WorkoutDetailsScreen({ navigation, route }: Props) {
         />
         {draft.techniques.length > 0 ? (
           <>
+            <Spacer size="lg" />
+            <Text variant="label">How did it go?</Text>
+            <Spacer size="xs" />
+            <Text variant="caption" muted>
+              Optional · Tap one for each technique, or skip
+            </Text>
+            <Spacer size="sm" />
+            {draft.techniques.map((techniqueId) => {
+              const current = draft.techniqueOutcomes?.[techniqueId];
+              const label = getTechniqueLabel(techniqueId);
+              return (
+                <View key={techniqueId} style={styles.outcomeRow}>
+                  <Text variant="body" style={styles.outcomeLabel} numberOfLines={1}>
+                    {label}
+                  </Text>
+                  <View style={styles.outcomeChips}>
+                    {OUTCOME_OPTIONS.map((option) => {
+                      const active = current === option.value;
+                      return (
+                        <Pressable
+                          key={option.value}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${label}: ${option.label}`}
+                          accessibilityState={{ selected: active }}
+                          hitSlop={4}
+                          onPress={() =>
+                            setDraft((existingDraft) => {
+                              const next = { ...(existingDraft.techniqueOutcomes ?? {}) };
+                              if (active) {
+                                delete next[techniqueId];
+                              } else {
+                                next[techniqueId] = option.value;
+                              }
+                              return { ...existingDraft, techniqueOutcomes: next };
+                            })
+                          }
+                          style={[
+                            styles.outcomeChip,
+                            {
+                              backgroundColor: active
+                                ? colors.goldAccent
+                                : colors.elevatedSurface,
+                              borderColor: active ? colors.goldAccent : colors.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            variant="caption"
+                            style={{
+                              color: active
+                                ? colors.elevatedSurface
+                                : colors.secondaryText,
+                            }}
+                          >
+                            {option.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              );
+            })}
             <Spacer size="lg" />
             <ChipSelect
               label="Favorite Technique"
