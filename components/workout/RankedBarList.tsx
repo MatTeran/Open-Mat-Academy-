@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -17,6 +17,8 @@ export interface RankedBarItem {
   label: string;
   value: number;
   valueLabel: string;
+  /** Optional avatar/icon shown before the label. */
+  leading?: ReactNode;
 }
 
 interface RankedBarListProps {
@@ -66,6 +68,7 @@ function RankedBarRow({
   const content = (
     <View style={styles.row}>
       <View style={styles.meta}>
+        {item.leading ?? null}
         <Text variant="body" style={styles.label} numberOfLines={1}>
           {item.label}
         </Text>
@@ -137,7 +140,7 @@ const styles = StyleSheet.create({
   },
   meta: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },

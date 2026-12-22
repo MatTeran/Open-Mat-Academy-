@@ -48,6 +48,33 @@ export type GiType = 'gi' | 'no_gi';
 
 export type IntensityBand = 'Light' | 'Moderate' | 'Hard' | 'Competition';
 
+/** Optional per-technique result tag. Missing means "not marked". */
+export type TechniqueOutcome = 'drilled' | 'tried' | 'hit';
+
+export type PartnerBelt =
+  | 'white'
+  | 'grey'
+  | 'yellow'
+  | 'orange'
+  | 'green'
+  | 'blue'
+  | 'purple'
+  | 'brown'
+  | 'black';
+
+/**
+ * A logged partner name linked to a real gym-mate on My Gi.
+ * Only public profile bits are kept (no email, nothing from their logs).
+ */
+export interface PartnerLink {
+  /** The partner name exactly as it appears in `partners`. */
+  name: string;
+  userId: string;
+  belt?: PartnerBelt | null;
+  stripes?: number | null;
+  avatarUrl?: string | null;
+}
+
 export interface Workout {
   id: string;
   date: string; // ISO date
@@ -65,7 +92,11 @@ export interface Workout {
    */
   intensityScore?: number | null;
   partners: string[];
+  /** Optional links from partner names to real gym-mates. Older logs have none. */
+  partnerLinks?: PartnerLink[];
   techniques: TechniqueId[];
+  /** Optional "Drilled / Tried / Hit it" tags. Skipping them changes nothing. */
+  techniqueOutcomes?: Partial<Record<TechniqueId, TechniqueOutcome>>;
   favoriteTechnique: TechniqueId | null;
   notes: string;
   rating: number; // 1-5

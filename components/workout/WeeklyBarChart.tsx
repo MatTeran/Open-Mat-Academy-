@@ -1,0 +1,113 @@
+import { StyleSheet, View } from 'react-native';
+
+import { useAppTheme } from '../../lib/providers/ThemeProvider';
+import { fontFamilies, spacing } from '../../lib/theme';
+import { Text } from '../ui/Text';
+
+interface WeeklyBarChartProps {
+  values: number[];
+  /** Axis labels, one per bar. Omit for a mini chart. */
+  labels?: string[];
+  height?: number;
+  /** Highlight the last bar (this week) and print its count above it. */
+  highlightLast?: boolean;
+  /** Spoken summary for screen readers. */
+  accessibilityLabel: string;
+  unit?: string;
+}
+
+/** Simple bar chart drawn with Views (no extra dependencies). */
+export function WeeklyBarChart({
+  values,
+  labels,
+  height = 120,
+  highlightLast = true,
+  accessibilityLabel,
+  unit,
+}: WeeklyBarChartProps) {
+  const { colors } = useAppTheme();
+  const max = Math.max(...values, 1);
+  const mini = !labels;
+  const lastIndex = values.length - 1;
+
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
+      <View style={[styles.bars, { height, gap: mini ? 3 : spacing.xs }]}>
+        {values.map((value, index) => {
+          const isLast = highlightLast && index === lastIndex;
+          const barHeight = value > 0 ? Math.max(4, (value / max) * (height - (mini ? 0 : 22))) : 2;
+          return (
+            <View key={index} style={styles.column}>
+              {isLast && !mini ? (
+                <Text style={[styles.count, { color: colors.goldAccent }]}>
+                  {value}
+                  {unit ? ` ${unit}` : ''}
+                </Text>
+              ) : null}
+              <View
+                style={{
+                  width: '100%',
+                  height: barHeight,
+                  borderRadius: mini ? 2 : 6,
+                  backgroundColor: isLast
+                    ? colors.goldAccent
+                    : value > 0
+                      ? colors.goldMuted
+                      : colors.border,
+                }}
+              />
+            </View>
+          );
+        })}
+      </View>
+      {labels ? (
+        <View style={[styles.labels, { gap: spacing.xs }]}>
+          {labels.map((label, index) => (
+            <Text
+              key={`${label}-${index}`}
+              numberOfLines={1}
+              style={[
+                styles.axis,
+                {
+                  color:
+                    highlightLast && index === lastIndex
+                      ? colors.goldAccent
+                      : colors.secondaryText,
+                },
+              ]}
+            >
+              {highlightLast && index === lastIndex ? 'This wk' : index % 2 === 1 ? label : ''}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bars: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+  },
+  column: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 4,
+  },
+  count: {
+    fontFamily: fontFamilies.bold,
+    fontSize: 13,
+  },
+  labels: {
+    flexDirection: 'row',
+    marginTop: 6,
+  },
+  axis: {
+    flex: 1,
+    textAlign: 'center',
+    fontFamily: fontFamilies.medium,
+    fontSize: 10,
+  },
+});

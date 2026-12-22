@@ -113,6 +113,8 @@ export function WorkoutLogListScreen({ navigation }: Props) {
             <Spacer size="lg" />
             <TrainingInsightsSection
               insights={insights}
+              workouts={workouts}
+              filter={filter}
               onLogTraining={createNewLog}
             />
 

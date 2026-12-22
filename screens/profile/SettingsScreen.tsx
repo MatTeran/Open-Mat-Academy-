@@ -1,4 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -11,7 +12,13 @@ import {
   Text,
 } from '../../components';
 import { useAppTheme } from '../../hooks';
+import { useMembership } from '../../lib/providers/MembershipProvider';
 import { useProfile } from '../../lib/providers/ProfileProvider';
+import { useWorkouts } from '../../lib/providers/WorkoutProvider';
+import {
+  fetchPartnerDiscoverable,
+  setPartnerDiscoverable,
+} from '../../services/supabase/trainingPartners';
 import { radii, spacing } from '../../lib/theme';
 import type { ProfileStackParamList } from '../../types/navigation';
 import type { MeasurementUnits } from '../../types/profile';
@@ -20,10 +27,66 @@ type Props = NativeStackScreenProps<ProfileStackParamList, 'Settings'>;
 
 const UNITS: MeasurementUnits[] = ['imperial', 'metric'];
 
+/**
+ * "Let training partners find me": saved on the member's account so gym-mates
+ * can (or can't) link their logged rolls to them. On by default.
+ */
+function usePartnerDiscoverable() {
+  const { liveUserId } = useMembership();
+  const [value, setValue] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setError(null);
+    if (!liveUserId) {
+      setValue(true);
+      return;
+    }
+    fetchPartnerDiscoverable(liveUserId)
+      .then((next) => {
+        if (active) {
+          setValue(next);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Could not load this setting.');
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [liveUserId]);
+
+  const update = (next: boolean) => {
+    if (!liveUserId) {
+      setValue(next);
+      return;
+    }
+    const previous = value;
+    setValue(next);
+    setSaving(true);
+    setError(null);
+    setPartnerDiscoverable(next)
+      .then(setValue)
+      .catch((err: unknown) => {
+        setValue(previous);
+        setError(err instanceof Error ? err.message : 'Could not save. Please try again.');
+      })
+      .finally(() => setSaving(false));
+  };
+
+  return { value, update, saving, error, live: Boolean(liveUserId) };
+}
+
 export function SettingsScreen({ navigation }: Props) {
   const { hub, updateSettings } = useProfile();
   const { settings } = hub;
   const { colors, preference, setPreference, colorScheme } = useAppTheme();
+  const { showCharts, setShowCharts } = useWorkouts();
+  const discoverable = usePartnerDiscoverable();
 
   return (
     <Screen scroll contentStyle={styles.content}>
@@ -69,6 +132,40 @@ export function SettingsScreen({ navigation }: Props) {
           value={settings.shareActivity}
           onValueChange={(shareActivity) => updateSettings({ shareActivity })}
         />
+      </Card>
+
+      <Spacer size="xl" />
+      <Text variant="subtitle">Training insights</Text>
+      <Spacer size="sm" />
+      <Card>
+        <SettingToggleRow
+          label="Show charts"
+          description="Show Your Game, Training Partners and Intensity as charts instead of lists. Built only from your own logs."
+          value={showCharts}
+          onValueChange={setShowCharts}
+        />
+        <View
+          style={[styles.divider, { backgroundColor: colors.border }]}
+        />
+        <SettingToggleRow
+          label="Let training partners find me"
+          description={
+            discoverable.live
+              ? 'Gym-mates can pick you when they log a roll. They see only your name, photo and belt — never your logs.'
+              : 'Gym-mates can pick you when they log a roll. Saved once you sign in to your gym.'
+          }
+          value={discoverable.value}
+          onValueChange={(next) => {
+            if (!discoverable.saving) {
+              discoverable.update(next);
+            }
+          }}
+        />
+        {discoverable.error ? (
+          <Text variant="caption" style={{ color: colors.error }}>
+            {discoverable.error}
+          </Text>
+        ) : null}
       </Card>
 
       <Spacer size="xl" />

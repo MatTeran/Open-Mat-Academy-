@@ -617,6 +617,91 @@ do $$ declare n int; begin
 end $$;
 set local role authenticated;
 
+-- 11) Training partner search (own gym only, opt-out respected) ------------
+reset role;
+update auth.users set raw_user_meta_data = jsonb_build_object('full_name', 'Olivia Owner')
+  where id = '00000000-0000-0000-0000-0000000000a1';
+update auth.users set raw_user_meta_data = jsonb_build_object('full_name', 'Manny Manager')
+  where id = '00000000-0000-0000-0000-0000000000a2';
+update auth.users set raw_user_meta_data = jsonb_build_object('full_name', 'Mel Member')
+  where id = '00000000-0000-0000-0000-0000000000a3';
+update auth.users set raw_user_meta_data = jsonb_build_object('full_name', 'Nina Newbie')
+  where id = '00000000-0000-0000-0000-0000000000a5';
+update auth.users set raw_user_meta_data = jsonb_build_object('full_name', 'Otto Outsider')
+  where id = '00000000-0000-0000-0000-0000000000a6';
+set local role authenticated;
+
+-- The newbie turns off "Let training partners find me".
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a5');
+do $$ begin
+  if public.member_set_partner_discoverable(false) then
+    raise exception 'FAIL: partner_discoverable did not switch off';
+  end if;
+end $$;
+
+-- A member sees gym-mates, but never themselves or the hidden member.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a3');
+do $$ declare n int; begin
+  select count(*) into n from public.member_list_gym_partners('academy-test-a', '');
+  -- Owner, manager and the approved new member (a6); not the caller or a5.
+  if n <> 3 then raise exception 'FAIL: partner search returned % people (expected 3)', n; end if;
+  if exists (select 1 from public.member_list_gym_partners('academy-test-a', '')
+             where user_id = '00000000-0000-0000-0000-0000000000a3') then
+    raise exception 'FAIL: partner search includes the caller';
+  end if;
+  if exists (select 1 from public.member_list_gym_partners('academy-test-a', 'nina')) then
+    raise exception 'FAIL: non-discoverable member shows in partner search';
+  end if;
+  select count(*) into n from public.member_list_gym_partners('academy-test-a', 'OLIV');
+  if n <> 1 then raise exception 'FAIL: name search returned % rows', n; end if;
+  -- Wildcards are treated as plain text.
+  select count(*) into n from public.member_list_gym_partners('academy-test-a', '%');
+  if n <> 0 then raise exception 'FAIL: wildcard search returned % rows', n; end if;
+  -- Another gym is off limits.
+  begin
+    perform public.member_list_gym_partners('academy-test-b', '');
+    raise exception 'FAIL: member searched partners at another gym';
+  exception when insufficient_privilege then null;
+  end;
+  -- Settings belong to their owner only.
+  begin
+    insert into public.member_settings (user_id, partner_discoverable)
+    values ('00000000-0000-0000-0000-0000000000a6', false);
+    raise exception 'FAIL: member wrote another account''s settings';
+  exception when insufficient_privilege then null;
+  end;
+  select count(*) into n from public.member_settings;
+  if n <> 0 then raise exception 'FAIL: member reads % other settings rows', n; end if;
+end $$;
+
+-- Outsiders (a7 belongs to academy B only) and pending members get an error, not a list.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a7');
+do $$ begin
+  begin
+    perform public.member_list_gym_partners('academy-test-a', '');
+    raise exception 'FAIL: outsider listed gym partners';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a5');
+do $$ begin
+  begin
+    perform public.member_list_gym_partners('academy-test-b', '');
+    raise exception 'FAIL: pending member listed gym partners';
+  exception when insufficient_privilege then null;
+  end;
+  if public.member_set_partner_discoverable(true) is not true then
+    raise exception 'FAIL: partner_discoverable did not switch back on';
+  end if;
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a3');
+do $$ begin
+  if not exists (select 1 from public.member_list_gym_partners('academy-test-a', 'nina')) then
+    raise exception 'FAIL: member is still hidden after opting back in';
+  end if;
+end $$;
+
+
 rollback;
 
 \echo 'All security checks passed.'
