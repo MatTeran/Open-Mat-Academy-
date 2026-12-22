@@ -515,6 +515,9 @@ update public.coach_classes c set
   start_time = to_char((now() + interval '10 minutes') at time zone public.class_timezone(c.id), 'HH24:MI'),
   end_time = to_char((now() + interval '70 minutes') at time zone public.class_timezone(c.id), 'HH24:MI')
 where c.id = '00000000-0000-0000-0000-00000000c201';
+-- Earlier test classes may also be open right now; set them aside.
+update public.coach_classes set status = 'cancelled'
+where academy_id = 'academy-test-a' and id <> '00000000-0000-0000-0000-00000000c201';
 set local role authenticated;
 
 -- An outsider can't open the front-desk screen or read the secrets.
