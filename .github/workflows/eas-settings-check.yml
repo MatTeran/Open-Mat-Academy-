@@ -1,0 +1,34 @@
+name: Build settings check
+
+# Confirms both apps' build settings include the live database. Prints setting
+# NAMES only, never values: this repo's logs are public.
+on:
+  push:
+    paths: ['.github/workflows/eas-settings-check.yml']
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [{ name: Member, dir: . }, { name: Coach, dir: apps/coach }]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: expo/expo-github-action@v8
+        with: { eas-version: latest, token: '${{ secrets.EXPO_TOKEN }}' }
+      - run: npm ci
+      - name: ${{ matrix.app.name }} app settings
+        working-directory: ${{ matrix.app.dir }}
+        run: |
+          eas env:list --environment production --format long --non-interactive > /tmp/env.txt 2>/tmp/err.txt || { echo "Could not read settings"; grep -iE "error|not" /tmp/err.txt | head -5; exit 1; }
+          names=$(grep -oE "EXPO_PUBLIC_[A-Z_]+" /tmp/env.txt | sort -u)
+          echo "Settings found:"; echo "$names"
+          ok=0
+          echo "$names" | grep -qx EXPO_PUBLIC_SUPABASE_URL && echo "PASS database address is set" || { echo "FAIL database address is missing"; ok=1; }
+          echo "$names" | grep -qE "^EXPO_PUBLIC_SUPABASE_(PUBLISHABLE|ANON)_KEY$" && echo "PASS database public key is set" || { echo "FAIL database public key is missing"; ok=1; }
+          grep -q "saaeseerywmcpmnjjgap" /tmp/env.txt && echo "PASS points at the My Gi database" || { echo "FAIL does not point at the My Gi database"; ok=1; }
+          exit $ok

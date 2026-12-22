@@ -135,6 +135,8 @@ await test('Profile: adding a child with a kids belt works', async () => {
   must(/Test Kid/.test(await page.locator('body').innerText()), 'child was not added');
 });
 await test('Community, Journey and dark mode open without problems', async () => {
+  await page.getByRole('button', { name: 'Back' }).filter({ visible: true }).first().click();
+  await page.waitForTimeout(700);
   await tab(/community/i);
   await shot('10-community');
   await page.emulateMedia({ colorScheme: 'dark' });
