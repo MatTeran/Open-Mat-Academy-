@@ -1,0 +1,35 @@
+name: Build status
+
+# Waits for the newest iPhone build of each app to finish and reports it.
+on:
+  push:
+    branches: [claude/build-status]
+    paths: ['.github/workflows/build-status.yml']
+  workflow_dispatch:
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [{ name: Member, dir: . }, { name: Coach, dir: apps/coach }]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: expo/expo-github-action@v8
+        with: { eas-version: latest, token: '${{ secrets.EXPO_TOKEN }}' }
+      - run: npm ci
+      - name: ${{ matrix.app.name }} build
+        working-directory: ${{ matrix.app.dir }}
+        run: |
+          for i in $(seq 1 80); do
+            eas build:list --platform ios --limit 1 --json --non-interactive > /tmp/b.json 2>/dev/null || true
+            s=$(node -e 'const b=JSON.parse(require("fs").readFileSync("/tmp/b.json"))[0];console.log(b.status,"build",b.appBuildVersion,"commit",(b.gitCommitHash||"").slice(0,7),"started",b.createdAt)' 2>/dev/null || echo unreadable)
+            echo "RESULT $s"
+            case "$s" in FINISHED*) exit 0;; ERRORED*|CANCELED*) exit 1;; esac
+            sleep 30
+          done
+          exit 1
