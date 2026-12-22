@@ -65,6 +65,7 @@ export {
   isNavigationReady,
   navigateFromNotificationTarget,
   navigationRef,
+  openLogForClass,
   setNavigationReady,
 } from './navigation';
 

@@ -9,6 +9,7 @@ import {
   Button,
   ClassCard,
   FadeIn,
+  GymContactCard,
   MyClassesStrip,
   ScheduleFilterSheet,
   ScheduleViewToggle,
@@ -18,13 +19,13 @@ import {
   Text,
   WeeklyCalendar,
 } from '../../components';
-import { ACADEMY } from '../../lib/constants';
 import {
   CLASS_LEVEL_LABELS,
   SCHEDULE_FILTERS,
   SCHEDULE_GI_FILTERS,
 } from '../../lib/data/schedule';
 import {
+  CHECK_IN_OPENS_MINUTES,
   occurrenceKey,
   SELF_ATTENDEE_ID,
   useAppTheme,
@@ -34,6 +35,7 @@ import {
   useSchedule,
 } from '../../hooks';
 import { fontFamilies, spacing } from '../../lib/theme';
+import { isSavedFamilyId } from '../../services/supabase/liveData';
 import type {
   ScheduleClass,
   ScheduleFilter,
@@ -42,6 +44,7 @@ import type {
   Weekday,
 } from '../../types/schedule';
 import {
+  getClassDurationMinutes,
   getNextWeekAnchor,
   getThisWeekAnchor,
   getWeekDates,
@@ -81,9 +84,13 @@ export function ScheduleScreen() {
     schedule.startsAtFor(item, dates);
   const academyLabel = schedule.isLive
     ? (activeMembership?.academyName ?? 'Your academy')
-    : `${ACADEMY.brandName} · ${ACADEMY.city.replace(', CA', '')}`;
+    : 'Sample gym';
   const {
     hasAnyReservation,
+    isCheckedIn,
+    isWaitlisted,
+    joinWaitlist,
+    checkIn,
     getAttendees,
     reservingKey,
     reserveClass,
@@ -190,9 +197,10 @@ export function ScheduleScreen() {
     if (typeof item.spotsLeft !== 'number') {
       return undefined;
     }
-    // Live counts already include the member's own spot; family spots are on this phone.
+    // The gym's count already includes the member and any saved family. Only
+    // family kept just on this phone still has to be taken off.
     const mine = getAttendees(item.id, startsAt).filter(
-      (id) => !(item.date && id === SELF_ATTENDEE_ID),
+      (id) => !(item.date && (id === SELF_ATTENDEE_ID || isSavedFamilyId(id))),
     ).length;
     return Math.max(0, item.spotsLeft - mine);
   };
@@ -218,6 +226,45 @@ export function ScheduleScreen() {
     } catch (error) {
       setBanner(error instanceof Error ? error.message : 'Could not reserve that class.', 'error');
     }
+  };
+
+  const handleJoinWaitlist = async (item: ScheduleClass) => {
+    setBanner(null);
+    try {
+      const status = await joinWaitlist(item, classStartsAt(item, weekDates));
+      setBanner(
+        status === 'reserved'
+          ? `A spot just opened. You’re in · ${item.title}`
+          : `You’re on the waitlist · ${item.title}. If a spot opens, it’s yours automatically.`,
+      );
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      setBanner(error instanceof Error ? error.message : 'Could not join the waitlist.', 'error');
+    }
+  };
+
+  const handleCheckIn = async (item: ScheduleClass, startsAt: Date) => {
+    setBanner(null);
+    try {
+      await checkIn(item, startsAt);
+      setBanner(`Checked in · ${item.title}`);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      setBanner(error instanceof Error ? error.message : 'Could not check you in.', 'error');
+    }
+  };
+
+  /** Check-in opens 30 minutes before class and stays open until it ends. */
+  const canCheckIn = (item: ScheduleClass, startsAt: Date): boolean => {
+    const now = Date.now();
+    const opens = startsAt.getTime() - CHECK_IN_OPENS_MINUTES * 60_000;
+    const ends = startsAt.getTime() + getClassDurationMinutes(item.startTime, item.endTime) * 60_000;
+    return (
+      now >= opens &&
+      now <= ends &&
+      getAttendees(item.id, startsAt).includes(SELF_ATTENDEE_ID) &&
+      !isWaitlisted(item.id, startsAt)
+    );
   };
 
   const confirmCancel = (item: ScheduleClass, startsAt: Date) => {
@@ -298,8 +345,9 @@ export function ScheduleScreen() {
           Schedule
         </Text>
         <Text variant="bodyMuted">
-          {weekOffset === 0 ? 'This week' : 'Next week'} ·{' '}
-          {schedule.isLive ? 'Reserve a spot, then check in at the gym' : 'Tracy academy floor'}
+          {schedule.isLive
+            ? 'Reserve a spot, then check in at the gym.'
+            : 'These classes aren’t real. Sign in to see your own gym’s schedule.'}
         </Text>
       </FadeIn>
 
@@ -563,6 +611,11 @@ export function ScheduleScreen() {
                 reservedActionLabel={manageLabel}
                 onReserve={() => undefined}
                 onCancel={() => handleManage(item, startsAt)}
+                waitlisted={isWaitlisted(item.id, startsAt)}
+                checkedIn={isCheckedIn(item.id, startsAt)}
+                onCheckIn={
+                  canCheckIn(item, startsAt) ? () => void handleCheckIn(item, startsAt) : undefined
+                }
               />
             ))}
             <Text
@@ -606,6 +659,12 @@ export function ScheduleScreen() {
                     void handleReserve(item);
                   }}
                   onCancel={() => handleManage(item, startsAt)}
+                  waitlisted={isWaitlisted(item.id, startsAt)}
+                  onJoinWaitlist={() => void handleJoinWaitlist(item)}
+                  checkedIn={isCheckedIn(item.id, startsAt)}
+                  onCheckIn={
+                    canCheckIn(item, startsAt) ? () => void handleCheckIn(item, startsAt) : undefined
+                  }
                 />
               );
             })}
@@ -633,6 +692,9 @@ export function ScheduleScreen() {
 
       <View style={styles.bottomSpace} />
 
+      <Spacer size="lg" />
+      <GymContactCard />
+
       <AttendeePickerSheet
         visible={picker !== null}
         classTitle={picker?.item.title ?? ''}
@@ -650,7 +712,13 @@ export function ScheduleScreen() {
         people={people}
         maxSelectable={
           picker && typeof picker.item.spotsLeft === 'number'
-            ? picker.item.spotsLeft
+            ? // Spots this account already holds stay available to it.
+              picker.item.spotsLeft +
+              (picker.item.date
+                ? getAttendees(picker.item.id, picker.startsAt).filter(
+                    (id) => id === SELF_ATTENDEE_ID || isSavedFamilyId(id),
+                  ).length
+                : 0)
             : undefined
         }
         initialSelected={picker ? getAttendees(picker.item.id, picker.startsAt) : []}

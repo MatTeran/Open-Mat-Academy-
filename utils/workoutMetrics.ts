@@ -136,6 +136,7 @@ function buildPastTwelveWeeks(
   workouts: Workout[],
   filter: WorkoutMetricFilter,
   now: Date,
+  sampleHistory: boolean,
 ): WeeklyMetricPoint[] {
   const currentWeekStart = getWeekStart(now);
   const points: WeeklyMetricPoint[] = [];
@@ -165,9 +166,9 @@ function buildPastTwelveWeeks(
     const baseline = MOCK_WEEKLY_METRIC_BASELINE[11 - i];
     const isCurrentWeek = i === 0;
 
-    // Prefer live logs for the current week; blend mock history for older weeks
-    // when there are no logged sessions so the chart still has presence.
-    const useLive = isCurrentWeek || fromLogs.sessions > 0;
+    // Real accounts only show what they logged. The sample gym fills empty
+    // older weeks so its chart isn't blank.
+    const useLive = !sampleHistory || isCurrentWeek || fromLogs.sessions > 0;
     const sessions = useLive
       ? fromLogs.sessions
       : filter === 'gi'
@@ -275,8 +276,9 @@ export function buildWorkoutProgressMetrics(
   workouts: Workout[],
   filter: WorkoutMetricFilter,
   now = new Date(),
+  sampleHistory = false,
 ): WorkoutProgressMetrics {
-  const pastTwelveWeeks = buildPastTwelveWeeks(workouts, filter, now);
+  const pastTwelveWeeks = buildPastTwelveWeeks(workouts, filter, now, sampleHistory);
   const thisWeekPoint = pastTwelveWeeks[pastTwelveWeeks.length - 1];
   const thisWeek: WorkoutWeekSummary = {
     sessions: thisWeekPoint.sessions,

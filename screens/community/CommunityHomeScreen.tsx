@@ -23,6 +23,7 @@ type Props = NativeStackScreenProps<CommunityStackParamList, 'CommunityHome'>;
 
 export function CommunityHomeScreen({ navigation }: Props) {
   const {
+    isSample,
     announcements,
     announcementsStatus,
     refreshAnnouncements,
@@ -65,7 +66,9 @@ export function CommunityHomeScreen({ navigation }: Props) {
         <Text variant="hero">Community</Text>
         <Spacer size="sm" />
         <Text variant="bodyMuted">
-          Announcements, birthdays, seminars, and team chat.
+          {isSample
+            ? 'Announcements, birthdays, seminars, and team chat.'
+            : 'News from your coaches. Chat, groups and events are coming soon.'}
         </Text>
       </FadeIn>
 
@@ -108,6 +111,8 @@ export function CommunityHomeScreen({ navigation }: Props) {
         </View>
       </FadeIn>
 
+      {isSample ? (
+        <>
       <Spacer size="xl" />
 
       <FadeIn delay={100}>
@@ -172,6 +177,8 @@ export function CommunityHomeScreen({ navigation }: Props) {
           </View>
         </Card>
       </FadeIn>
+        </>
+      ) : null}
 
       <View style={styles.bottomSpace} />
     </Screen>

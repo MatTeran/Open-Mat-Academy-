@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { View } from 'react-native';
 
-import { Button, Card, Screen, Spacer, Text } from '../../components';
+import { Button, Card, GymContactCard, Screen, Spacer, Text } from '../../components';
 import {
   formatMembershipPlan,
   formatMembershipStatus,
@@ -15,7 +15,7 @@ import { formatShortDate } from '../../utils';
 type Props = NativeStackScreenProps<ProfileStackParamList, 'Membership'>;
 
 export function MembershipScreen({ navigation }: Props) {
-  const { hub } = useProfile();
+  const { hub, isLive } = useProfile();
   const { membership } = hub;
 
   const styles = useThemedStyles((colors) => ({
@@ -48,6 +48,24 @@ export function MembershipScreen({ navigation }: Props) {
 
       <Spacer size="xl" />
 
+      {isLive ? (
+        <>
+          <Card>
+            <Text variant="caption" gold>
+              YOUR GYM
+            </Text>
+            <Spacer size="xs" />
+            <Text variant="title">{membership.academyName}</Text>
+            <Spacer size="sm" />
+            <Text variant="bodyMuted">
+              You’re an active member. Plans and payments are handled by your gym.
+            </Text>
+          </Card>
+          <Spacer size="lg" />
+          <GymContactCard />
+        </>
+      ) : (
+      <>
       <Card>
         <Text variant="caption" gold>
           {membership.academyName}
@@ -77,9 +95,10 @@ export function MembershipScreen({ navigation }: Props) {
 
       <Spacer size="lg" />
       <Text variant="caption">
-        Billing changes and plan upgrades will connect to Stripe in a later
-        release.
+        Sample membership. Sign in to see your own gym.
       </Text>
+      </>
+      )}
     </Screen>
   );
 }

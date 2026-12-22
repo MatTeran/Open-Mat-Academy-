@@ -9,6 +9,17 @@ import {
 } from 'react';
 
 import { cloneJourneyMocks } from '../mocks/journey';
+import { fetchMyRecentVisits } from '../../services/supabase/liveData';
+import {
+  buildLiveBadges,
+  buildLiveChallenges,
+  buildLiveStreak,
+  recentFrom,
+  XP_PER_CLASS,
+  type JourneyVisit,
+} from '../../utils/liveJourney';
+import { useMembership } from './MembershipProvider';
+import { useWorkouts } from './WorkoutProvider';
 import type {
   AchievementBadge,
   Challenge,
@@ -43,6 +54,9 @@ async function wait(ms: number) {
 }
 
 export function JourneyProvider({ children }: PropsWithChildren) {
+  const { liveUserId } = useMembership();
+  const { workouts } = useWorkouts();
+  const [visits, setVisits] = useState<JourneyVisit[]>([]);
   const initial = cloneJourneyMocks();
   const [profile, setProfile] = useState(initial.profile);
   const [streak, setStreak] = useState(initial.streak);
@@ -97,16 +111,92 @@ export function JourneyProvider({ children }: PropsWithChildren) {
     };
   }, [hydrate]);
 
+  // Real members: everything below comes from their own check-ins and logs.
+  const loadVisits = useCallback(async () => {
+    if (!liveUserId) {
+      setVisits([]);
+      return;
+    }
+    try {
+      const rows = await fetchMyRecentVisits(liveUserId, 1000);
+      setVisits(
+        rows.flatMap((row) =>
+          row.class
+            ? [
+                {
+                  date: row.class.date,
+                  startTime: row.class.start_time.slice(0, 5).padStart(5, '0'),
+                  isOpenMat: Boolean(row.class.is_open_mat),
+                },
+              ]
+            : [],
+        ),
+      );
+    } catch {
+      // Offline: keep what we have.
+    }
+  }, [liveUserId]);
+
+  useEffect(() => {
+    void loadVisits();
+  }, [loadVisits]);
+
   const refresh = useCallback(async () => {
     setRefreshing(true);
+    if (liveUserId) {
+      await loadVisits();
+      setRefreshing(false);
+      return;
+    }
     await wait(700);
     await hydrate();
     setRefreshing(false);
-  }, [hydrate]);
+  }, [hydrate, liveUserId, loadVisits]);
 
+  const live = useMemo(() => {
+    if (!liveUserId) {
+      return null;
+    }
+    const now = new Date();
+    const catalog = cloneJourneyMocks();
+    const facts = {
+      visits,
+      techniques: workouts.flatMap((log) =>
+        log.techniques.map((id) => ({ id, date: log.date.slice(0, 10) })),
+      ),
+    };
+    const level = getLevelProgress(visits.length * XP_PER_CLASS);
+    const liveBadges = buildLiveBadges(catalog.badges, facts);
+    const liveStreak = buildLiveStreak(visits, now);
+    const weekly = buildLiveChallenges(catalog.weeklyChallenges, facts, now);
+    const monthly = buildLiveChallenges(catalog.monthlyChallenges, facts, now);
+    return {
+      profile: {
+        ...catalog.profile,
+        userId: liveUserId,
+        level: level.level,
+        totalXP: level.totalXP,
+        currentLevelXP: level.currentLevelXP,
+        nextLevelXP: level.nextLevelXP,
+        currentStreak: liveStreak.currentStreak,
+        bestStreak: liveStreak.bestStreak,
+        weeklyTrainingDays: liveStreak.weeklyTrainingDays,
+        unlockedBadgeIds: liveBadges.filter((badge) => badge.isUnlocked).map((badge) => badge.id),
+        activeChallengeIds: [...weekly, ...monthly].map((challenge) => challenge.id),
+      },
+      streak: liveStreak,
+      weeklyChallenges: weekly,
+      monthlyChallenges: monthly,
+      badges: liveBadges,
+      recentAchievements: recentFrom(liveBadges),
+      xpActivities: [],
+    };
+  }, [liveUserId, visits, workouts]);
+
+  const shownBadges = live?.badges ?? badges;
   const getBadge = useCallback(
-    (id: string) => badges.find((badge) => badge.id === id),
-    [badges],
+    (id: string) => shownBadges.find((badge) => badge.id === id),
+    [shownBadges],
   );
 
   const celebrateChallenge = useCallback((challengeId: string) => {
@@ -117,6 +207,10 @@ export function JourneyProvider({ children }: PropsWithChildren) {
 
   const awardXp = useCallback((amount: number, description = 'XP earned') => {
     if (amount <= 0) {
+      return;
+    }
+    if (liveUserId) {
+      void loadVisits(); // Real XP comes from the check-in itself.
       return;
     }
     setProfile((current) => {
@@ -139,7 +233,7 @@ export function JourneyProvider({ children }: PropsWithChildren) {
       },
       ...current,
     ]);
-  }, []);
+  }, [liveUserId, loadVisits]);
 
   const value = useMemo<JourneyContextValue>(
     () => ({
@@ -151,6 +245,7 @@ export function JourneyProvider({ children }: PropsWithChildren) {
       badges,
       recentAchievements,
       xpActivities,
+      ...(live ?? {}),
       refreshing,
       refresh,
       getBadge,
@@ -159,6 +254,7 @@ export function JourneyProvider({ children }: PropsWithChildren) {
       awardXp,
     }),
     [
+      live,
       isLoading,
       profile,
       streak,

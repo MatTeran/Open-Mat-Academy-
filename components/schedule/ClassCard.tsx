@@ -5,7 +5,7 @@ import {
   CLASS_LEVEL_LABELS,
 } from '../../lib/data/schedule';
 import { useAppTheme } from '../../lib/providers/ThemeProvider';
-import { fontFamilies, spacing, w1Radii, w1Shadow } from '../../lib/theme';
+import { fontFamilies, spacing, w1Shadow } from '../../lib/theme';
 import type { ScheduleClass } from '../../types/schedule';
 import {
   formatGiType,
@@ -28,6 +28,13 @@ interface ClassCardProps {
   reservedActionLabel?: string;
   onReserve: () => void;
   onCancel?: () => void;
+  /** In line for a spot in a full class. */
+  waitlisted?: boolean;
+  /** Offered when the class is full. */
+  onJoinWaitlist?: () => void;
+  /** Set while check-in is open for a reserved class. */
+  onCheckIn?: () => void;
+  checkedIn?: boolean;
 }
 
 function needsDarkLabel(levelColor: string): boolean {
@@ -55,6 +62,10 @@ export function ClassCard({
   reservedActionLabel = 'Cancel',
   onReserve,
   onCancel,
+  waitlisted = false,
+  onJoinWaitlist,
+  onCheckIn,
+  checkedIn = false,
 }: ClassCardProps) {
   const { colors } = useAppTheme();
   const programColor = CLASS_LEVEL_COLORS[item.level];
@@ -62,19 +73,6 @@ export function ClassCard({
   const duration = getClassDurationMinutes(item.startTime, item.endTime);
 
   const full = !reserved && item.spotsLeft === 0;
-  const blocked = !reserved && (ended || full);
-
-  const handlePress = () => {
-    if (blocked) {
-      return;
-    }
-    if (reserved) {
-      onCancel?.();
-      return;
-    }
-    onReserve();
-  };
-
   return (
     <View
       style={[
@@ -112,7 +110,7 @@ export function ClassCard({
                   marginTop: 6,
                 }}
               >
-                Reserved for {reservedFor}
+                {waitlisted ? 'Waiting' : 'Reserved'} for {reservedFor}
               </Text>
             ) : null}
             {item.note ? (
@@ -180,59 +178,119 @@ export function ClassCard({
             ) : null}
           </View>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              reserved
-                ? reservedActionLabel === 'Cancel'
-                  ? 'Cancel reservation'
-                  : `${reservedActionLabel} reservation`
-                : 'Reserve'
-            }
-            accessibilityState={{ busy: reserving, disabled: reserving || blocked }}
-            disabled={reserving || blocked}
-            onPress={handlePress}
-            style={({ pressed }) => [
-              styles.cta,
-              reserved
-                ? {
-                    backgroundColor: 'transparent',
-                    borderColor: 'rgba(154,103,53,0.35)',
-                    borderWidth: 1,
-                  }
-                : { backgroundColor: colors.goldAccent, borderWidth: 0 },
-              blocked
-                ? { backgroundColor: 'transparent', borderColor: colors.border, borderWidth: 1 }
-                : null,
-              { opacity: pressed || reserving ? 0.75 : 1 },
-            ]}
-          >
-            <Text
-              style={[
-                styles.ctaLabel,
-                {
-                  color: blocked
-                    ? colors.secondaryText
-                    : reserved
-                      ? colors.goldAccent
-                      : colors.cardBackground,
-                },
-              ]}
-            >
-              {reserving
-                ? '…'
-                : reserved
-                  ? reservedActionLabel
-                  : ended
-                    ? 'Ended'
-                    : full
-                      ? 'Full'
-                      : 'Reserve'}
+        </View>
+
+        <View style={styles.actions}>
+          {checkedIn ? (
+            <CardStatus label="✓ Checked in" />
+          ) : reserved && onCheckIn ? (
+            <>
+              <CardButton
+                label={reserving ? 'Checking in…' : 'Check in now'}
+                accessibilityLabel={`Check in to ${item.title}`}
+                tone="success"
+                disabled={reserving}
+                onPress={onCheckIn}
+              />
+              <CardButton
+                label={reservedActionLabel}
+                accessibilityLabel={`${reservedActionLabel} reservation for ${item.title}`}
+                tone="quiet"
+                disabled={reserving}
+                onPress={() => onCancel?.()}
+              />
+            </>
+          ) : reserved ? (
+            <>
+              <CardStatus label={waitlisted ? 'On the waitlist' : '✓ Reserved'} waiting={waitlisted} />
+              <CardButton
+                label={reserving ? '…' : reservedActionLabel}
+                accessibilityLabel={`${reservedActionLabel} reservation for ${item.title}`}
+                tone="quiet"
+                disabled={reserving}
+                onPress={() => onCancel?.()}
+              />
+            </>
+          ) : ended ? (
+            <Text variant="caption" style={{ color: colors.secondaryText }}>
+              This class has started or ended
             </Text>
-          </Pressable>
+          ) : full ? (
+            <CardButton
+              label={reserving ? 'Joining…' : onJoinWaitlist ? 'Class full · Join waitlist' : 'Class full'}
+              accessibilityLabel={onJoinWaitlist ? `Join the waitlist for ${item.title}` : `${item.title} is full`}
+              tone="outline"
+              disabled={reserving || !onJoinWaitlist}
+              onPress={() => onJoinWaitlist?.()}
+            />
+          ) : (
+            <CardButton
+              label={reserving ? 'Reserving…' : 'Reserve a spot'}
+              accessibilityLabel={`Reserve a spot in ${item.title}`}
+              tone="primary"
+              disabled={reserving}
+              onPress={onReserve}
+            />
+          )}
         </View>
       </View>
     </View>
+  );
+}
+
+function CardStatus({ label, waiting = false }: { label: string; waiting?: boolean }) {
+  const { colors } = useAppTheme();
+  const color = waiting ? colors.goldAccent : colors.success;
+  return (
+    <View style={[styles.button, styles.grow, { borderWidth: 1, borderColor: color, backgroundColor: `${color}14` }]}>
+      <Text style={[styles.buttonLabel, { color: colors.text }]}>{label}</Text>
+    </View>
+  );
+}
+
+function CardButton({
+  label,
+  accessibilityLabel,
+  tone,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  accessibilityLabel: string;
+  tone: 'primary' | 'success' | 'outline' | 'quiet';
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useAppTheme();
+  const look = {
+    primary: { backgroundColor: colors.goldAccent, borderColor: colors.goldAccent, text: colors.primaryBackground },
+    // Darker than the usual green so white text stays easy to read.
+    success: { backgroundColor: '#15803D', borderColor: '#15803D', text: '#FFFFFF' },
+    outline: { backgroundColor: 'transparent', borderColor: colors.goldAccent, text: colors.goldAccent },
+    quiet: { backgroundColor: 'transparent', borderColor: colors.border, text: colors.text },
+  }[tone];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        tone === 'quiet' ? styles.small : styles.grow,
+        {
+          backgroundColor: look.backgroundColor,
+          borderColor: look.borderColor,
+          borderWidth: 1,
+          opacity: pressed || disabled ? 0.75 : 1,
+        },
+      ]}
+    >
+      <Text style={[styles.buttonLabel, { color: look.text }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -292,13 +350,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
   },
-  cta: {
-    borderRadius: w1Radii.chip,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.xs,
   },
-  ctaLabel: {
+  button: {
+    minHeight: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  grow: {
+    flex: 1,
+  },
+  small: {
+    minWidth: 92,
+  },
+  buttonLabel: {
     fontFamily: fontFamilies.semibold,
-    fontSize: 12,
+    fontSize: 15,
   },
 });

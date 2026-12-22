@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '../../lib/providers/AuthProvider';
+import { openLogForClass } from '../../lib/notifications';
 import { useMembership } from '../../lib/providers/MembershipProvider';
+import { useJourney } from '../../lib/providers/JourneyProvider';
 import { useReservations } from '../../lib/providers/ReservationProvider';
 import { useAppTheme } from '../../lib/providers/ThemeProvider';
 import { fontFamilies, spacing } from '../../lib/theme';
@@ -15,6 +17,7 @@ type State =
   | { kind: 'idle' }
   | { kind: 'working' }
   | { kind: 'done'; result: QrCheckInResult }
+  | { kind: 'undone' }
   | { kind: 'error'; message: string };
 
 function classTime(iso: string): string {
@@ -29,7 +32,9 @@ export function QrCheckInHandler() {
   const { colors } = useAppTheme();
   const { isAuthenticated, isGuest } = useAuth();
   const { liveUserId } = useMembership();
-  const { refreshReservations } = useReservations();
+  const { refreshReservations, undoCheckIn } = useReservations();
+  const { refresh: refreshJourney } = useJourney();
+  const [undoing, setUndoing] = useState(false);
   const [state, setState] = useState<State>({ kind: 'idle' });
   const signedIn = isAuthenticated && !isGuest;
 
@@ -44,6 +49,7 @@ export function QrCheckInHandler() {
         setState({ kind: 'done', result });
         if (result.status === 'checked_in') {
           void refreshReservations();
+          void refreshJourney();
         }
       } catch (error) {
         setState({
@@ -52,7 +58,7 @@ export function QrCheckInHandler() {
         });
       }
     },
-    [refreshReservations],
+    [refreshJourney, refreshReservations],
   );
 
   const receive = useCallback(
@@ -87,6 +93,22 @@ export function QrCheckInHandler() {
 
   const close = () => setState({ kind: 'idle' });
 
+  const undo = async (classId: string) => {
+    setUndoing(true);
+    try {
+      await undoCheckIn(classId);
+      void refreshJourney();
+      setState({ kind: 'undone' });
+    } catch (error) {
+      setState({
+        kind: 'error',
+        message: error instanceof Error && error.message ? error.message : 'Could not undo that check-in.',
+      });
+    } finally {
+      setUndoing(false);
+    }
+  };
+
   const joinGym = (code: string | null) => {
     close();
     if (code) {
@@ -111,9 +133,18 @@ export function QrCheckInHandler() {
           {state.kind === 'error' ? (
             <View style={styles.center}>
               <Ionicons name="alert-circle" size={44} color={colors.error} />
-              <Text style={[styles.title, { color: colors.text }]}>Not checked in</Text>
+              <Text style={[styles.title, { color: colors.text }]}>That didn’t work</Text>
               <Text variant="bodyMuted" style={styles.centerText}>
                 {state.message}
+              </Text>
+            </View>
+          ) : null}
+
+          {state.kind === 'undone' ? (
+            <View style={styles.center}>
+              <Text style={[styles.title, { color: colors.text }]}>Check-in undone</Text>
+              <Text variant="bodyMuted" style={styles.centerText}>
+                Scan the screen again when you’re ready to train.
               </Text>
             </View>
           ) : null}
@@ -161,6 +192,28 @@ export function QrCheckInHandler() {
                 ghost={result?.status === 'join' && Boolean(result.join_code)}
                 onPress={close}
               />
+              {result?.status === 'checked_in' ? (
+                <>
+                  <PrimaryButton
+                    label="Log notes for this class"
+                    ghost
+                    onPress={() => {
+                      close();
+                      openLogForClass(result.class_id);
+                    }}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={undoing}
+                    onPress={() => void undo(result.class_id)}
+                    style={styles.undo}
+                  >
+                    <Text variant="caption" style={{ color: colors.secondaryText }}>
+                      {undoing ? 'Undoing…' : 'Checked in by mistake? Undo'}
+                    </Text>
+                  </Pressable>
+                </>
+              ) : null}
             </View>
           ) : null}
         </View>
@@ -218,5 +271,6 @@ const styles = StyleSheet.create({
   stat: { flex: 1, alignItems: 'center' },
   statValue: { fontFamily: fontFamilies.bold, fontSize: 34 },
   actions: { marginTop: spacing.lg, gap: spacing.sm },
+  undo: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   button: { minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });

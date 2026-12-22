@@ -16,6 +16,7 @@ interface WeeklyStreakCardProps {
 export function WeeklyStreakCard({ streak }: WeeklyStreakCardProps) {
   const { colors } = useAppTheme();
   const status = getStreakStatus(streak);
+  const unit = streak.unit === 'week' ? 'Weeks' : 'Days';
 
   return (
     <Card>
@@ -92,7 +93,7 @@ export function WeeklyStreakCard({ streak }: WeeklyStreakCardProps) {
           <Text variant="caption" muted>
             Current Streak
           </Text>
-          <Text variant="title">{status.currentStreak} Days</Text>
+          <Text variant="title">{status.currentStreak} {unit}</Text>
         </View>
         <View
           style={[styles.divider, { backgroundColor: colors.border }]}
@@ -101,7 +102,7 @@ export function WeeklyStreakCard({ streak }: WeeklyStreakCardProps) {
           <Text variant="caption" muted>
             Best Streak
           </Text>
-          <Text variant="title">{status.bestStreak} Days</Text>
+          <Text variant="title">{status.bestStreak} {unit}</Text>
         </View>
       </View>
     </Card>

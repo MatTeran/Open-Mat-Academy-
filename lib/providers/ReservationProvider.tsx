@@ -21,8 +21,10 @@ import {
   checkInLiveClass,
   fetchMyAttendance,
   isSavedFamilyId,
+  joinClassWaitlist,
   reserveForFamily,
   reserveLiveClass,
+  undoLiveCheckIn,
 } from '../../services/supabase/liveData';
 import type { ScheduleClass } from '../../types/schedule';
 import { useAuth } from './AuthProvider';
@@ -57,6 +59,8 @@ interface ReservationEntry {
   attendeeIds: string[];
   /** The member has checked in to this class. */
   checkedIn?: boolean;
+  /** The member is in line for a spot, not holding one. */
+  waitlisted?: boolean;
 }
 
 type ReservationMap = Record<string, ReservationEntry>;
@@ -83,6 +87,12 @@ interface ReservationContextValue {
   hasAnyReservation: (classId: string, startsAt: Date) => boolean;
   /** True if the member has checked in to this class occurrence. */
   isCheckedIn: (classId: string, startsAt: Date) => boolean;
+  /** True if the member is on the waitlist for this class occurrence. */
+  isWaitlisted: (classId: string, startsAt: Date) => boolean;
+  /** Get in line for a full class. The first in line gets the next open spot. */
+  joinWaitlist: (item: ScheduleClass, startsAt: Date) => Promise<'reserved' | 'waitlist'>;
+  /** Take back a check-in made by mistake. */
+  undoCheckIn: (classId: string) => Promise<void>;
   getAttendees: (classId: string, startsAt: Date) => string[];
   reserveClass: (item: ScheduleClass, startsAt: Date, attendeeId?: string) => Promise<void>;
   /** Replace the full set of attendees for one occurrence (empty set cancels). */
@@ -233,6 +243,7 @@ export function ReservationProvider({ children }: PropsWithChildren) {
             startsAt: startsAt.toISOString(),
             attendeeIds,
             checkedIn: Boolean(row && CHECKED_IN_STATUSES.has(row.status)),
+            waitlisted: row?.status === 'waitlist',
           };
         }
       }
@@ -265,6 +276,76 @@ export function ReservationProvider({ children }: PropsWithChildren) {
     (classId: string, startsAt: Date) =>
       Boolean(reservations[occurrenceKey(classId, startsAt)]?.checkedIn),
     [reservations],
+  );
+
+  const isWaitlisted = useCallback(
+    (classId: string, startsAt: Date) =>
+      Boolean(reservations[occurrenceKey(classId, startsAt)]?.waitlisted),
+    [reservations],
+  );
+
+  const joinWaitlist = useCallback(
+    async (item: ScheduleClass, startsAt: Date): Promise<'reserved' | 'waitlist'> => {
+      const key = occurrenceKey(item.id, startsAt);
+      if (inFlight.current.has(key)) {
+        return 'waitlist';
+      }
+      inFlight.current.add(key);
+      setReservingKey(key);
+      try {
+        let status: 'reserved' | 'waitlist' = 'waitlist';
+        if (isLive && item.date) {
+          try {
+            const row = await joinClassWaitlist(item.id);
+            status = row?.status === 'waitlist' ? 'waitlist' : 'reserved';
+          } catch (error) {
+            throw new ReservationError(messageOf(error, 'Could not join the waitlist.'));
+          }
+        }
+        commit((current) => ({
+          ...current,
+          [key]: {
+            classId: item.id,
+            startsAt: startsAt.toISOString(),
+            attendeeIds: Array.from(new Set([SELF_ATTENDEE_ID, ...(current[key]?.attendeeIds ?? [])])),
+            waitlisted: status === 'waitlist',
+          },
+        }));
+        if (isLive) {
+          void refreshSchedule();
+        }
+        return status;
+      } finally {
+        inFlight.current.delete(key);
+        setReservingKey((current) => (current === key ? null : current));
+      }
+    },
+    [commit, isLive, refreshSchedule],
+  );
+
+  const undoCheckIn = useCallback(
+    async (classId: string) => {
+      if (isLive) {
+        try {
+          await undoLiveCheckIn(classId);
+        } catch (error) {
+          throw new ReservationError(messageOf(error, 'Could not undo that check-in.'));
+        }
+      }
+      commit((current) => {
+        const copy = { ...current };
+        for (const [key, entry] of Object.entries(current)) {
+          if (entry.classId === classId && entry.checkedIn) {
+            copy[key] = { ...entry, checkedIn: false };
+          }
+        }
+        return copy;
+      });
+      if (isLive) {
+        void refreshSchedule(); // Reservations follow from the refreshed classes.
+      }
+    },
+    [commit, isLive, refreshSchedule],
   );
 
   const setClassAttendees = useCallback(
@@ -334,6 +415,7 @@ export function ReservationProvider({ children }: PropsWithChildren) {
               startsAt: startsAt.toISOString(),
               attendeeIds: next,
               checkedIn: current[key]?.checkedIn,
+              waitlisted: Boolean(current[key]?.waitlisted) && next.includes(SELF_ATTENDEE_ID),
             };
           }
           return copy;
@@ -478,6 +560,9 @@ export function ReservationProvider({ children }: PropsWithChildren) {
       isReserved,
       hasAnyReservation,
       isCheckedIn,
+      isWaitlisted,
+      joinWaitlist,
+      undoCheckIn,
       getAttendees,
       reserveClass,
       setClassAttendees,
@@ -494,6 +579,9 @@ export function ReservationProvider({ children }: PropsWithChildren) {
       isReserved,
       hasAnyReservation,
       isCheckedIn,
+      isWaitlisted,
+      joinWaitlist,
+      undoCheckIn,
       getAttendees,
       reserveClass,
       setClassAttendees,

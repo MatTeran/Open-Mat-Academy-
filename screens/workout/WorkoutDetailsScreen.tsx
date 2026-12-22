@@ -31,6 +31,7 @@ import {
   recentPartnersFromWorkouts,
   recentTechniquesFromWorkouts,
 } from '../../lib/mocks/workouts';
+import { useSchedule } from '../../lib/providers/ScheduleProvider';
 import { useWorkouts } from '../../lib/providers/WorkoutProvider';
 import { fontFamilies, radii, spacing } from '../../lib/theme';
 import { useThemedStyles } from '../../lib/theme/useThemedStyles';
@@ -46,6 +47,7 @@ import type {
   WorkoutMood,
 } from '../../types/workout';
 import { formatShortDate } from '../../utils';
+import { getClassDurationMinutes } from '../../utils/schedule';
 
 type Props = NativeStackScreenProps<WorkoutStackParamList, 'WorkoutDetails'>;
 
@@ -57,14 +59,36 @@ const OUTCOME_OPTIONS: Array<{ value: TechniqueOutcome; label: string }> = [
 
 export function WorkoutDetailsScreen({ navigation, route }: Props) {
   const { colors } = useAppTheme();
-  const { workouts, getWorkout, saveWorkout } = useWorkouts();
+  const { workouts, isSample, getWorkout, saveWorkout } = useWorkouts();
+  const { isLive, classes, getClassById, startsAtFor } = useSchedule();
+  // Real gyms offer their own coaches; the sample gym offers sample ones.
+  const instructors = useMemo(
+    () =>
+      isLive
+        ? Array.from(new Set(classes.map((item) => item.instructor).filter(Boolean))).sort()
+        : [...INSTRUCTOR_OPTIONS],
+    [classes, isLive],
+  );
   const existing = route.params?.workoutId
     ? getWorkout(route.params.workoutId)
     : undefined;
 
   const initial = useMemo<WorkoutDraft>(() => {
     if (!existing) {
-      return createEmptyWorkoutDraft();
+      const empty = createEmptyWorkoutDraft();
+      const trained = route.params?.fromClassId ? getClassById(route.params.fromClassId) : undefined;
+      if (trained) {
+        return {
+          ...empty,
+          date: startsAtFor(trained).toISOString(),
+          className: trained.title,
+          classType: trained.level === 'open_mat' ? 'open_mat' : 'fundamentals',
+          instructor: trained.instructor,
+          durationMinutes: getClassDurationMinutes(trained.startTime, trained.endTime),
+          giType: trained.giType === 'no_gi' ? 'no_gi' : 'gi',
+        };
+      }
+      return isSample ? empty : { ...empty, instructor: '' };
     }
     return {
       ...existing,
@@ -73,6 +97,8 @@ export function WorkoutDetailsScreen({ navigation, route }: Props) {
           ? intensityCategoryToScore(existing.intensity)
           : existing.intensityScore,
     };
+    // Only when the screen opens: a schedule refresh must not reset typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existing]);
 
   const [draft, setDraft] = useState<WorkoutDraft>(initial);
@@ -204,10 +230,6 @@ export function WorkoutDetailsScreen({ navigation, route }: Props) {
   const handleSave = () => {
     setError(null);
 
-    if (!draft.instructor.trim()) {
-      setError('Choose an instructor.');
-      return;
-    }
     if (draft.durationMinutes <= 0) {
       setError('Enter a valid duration.');
       return;
@@ -281,12 +303,15 @@ export function WorkoutDetailsScreen({ navigation, route }: Props) {
         />
         <Spacer size="lg" />
         <DropdownField
-          label="Instructor"
-          value={draft.instructor as (typeof INSTRUCTOR_OPTIONS)[number]}
-          options={INSTRUCTOR_OPTIONS.map((name) => ({
-            value: name,
-            label: name,
-          }))}
+          label="Instructor (optional)"
+          value={draft.instructor}
+          options={[
+            { value: '', label: 'Not set' },
+            ...Array.from(new Set([...instructors, draft.instructor].filter(Boolean))).map((name) => ({
+              value: name as string,
+              label: name as string,
+            })),
+          ]}
           onChange={(value) => update('instructor', value)}
         />
         <Spacer size="lg" />

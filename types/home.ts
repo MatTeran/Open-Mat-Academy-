@@ -16,7 +16,8 @@ export type NextClassReservationStatus =
   | 'reserved'
   | 'check_in'
   | 'checked_in'
-  | 'class_full';
+  | 'class_full'
+  | 'waitlisted';
 
 export interface ActivityItem {
   id: string;

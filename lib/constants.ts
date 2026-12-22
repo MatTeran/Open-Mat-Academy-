@@ -13,3 +13,6 @@ export const ACADEMY = {
   phone: '(209) 752-8013',
   website: 'openmatacademy.com',
 } as const;
+
+/** Coach Web address: gym sign-up, calendar files and check-in links. */
+export const COACH_WEB_URL = process.env.EXPO_PUBLIC_COACH_WEB_URL ?? 'https://my-gi-coach.vercel.app';

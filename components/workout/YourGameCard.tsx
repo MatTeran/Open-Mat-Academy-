@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -163,6 +164,7 @@ export function YourGameCard({
       ) : null}
 
       <Spacer size="sm" />
+      <View>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -198,6 +200,14 @@ export function YourGameCard({
           );
         })}
       </ScrollView>
+      <LinearGradient
+        pointerEvents="none"
+        colors={[`${colors.cardBackground}00`, colors.cardBackground]}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={styles.chipFade}
+      />
+      </View>
 
       {noData ? (
         <>
@@ -235,8 +245,21 @@ export function YourGameCard({
                   <Text style={[styles.trendLabel, { color: colors.text }]} numberOfLines={1}>
                     {row.label}
                   </Text>
-                  <Text variant="caption" muted>
-                    {row.count}× ·{' '}
+                  <Text variant="caption" muted numberOfLines={1}>
+                    {TECHNIQUE_FILTER_OPTIONS.find((option) => option.value === row.category)?.label ?? 'Technique'}
+                  </Text>
+                </View>
+                <View style={styles.spark}>
+                  <WeeklyBarChart
+                    values={row.weekly}
+                    height={28}
+                    highlightLast={false}
+                    accessibilityLabel={`${row.label} weekly trend`}
+                  />
+                </View>
+                <View style={styles.trendCount}>
+                  <Text style={[styles.trendValue, { color: colors.text }]}>
+                    {row.count}×{' '}
                     <Text
                       variant="caption"
                       style={{
@@ -251,14 +274,6 @@ export function YourGameCard({
                       {trendSymbol(row.trend)}
                     </Text>
                   </Text>
-                </View>
-                <View style={styles.spark}>
-                  <WeeklyBarChart
-                    values={row.weekly}
-                    height={28}
-                    highlightLast={false}
-                    accessibilityLabel={`${row.label} weekly trend`}
-                  />
                 </View>
                 <Text style={{ color: colors.secondaryText }}>›</Text>
               </Pressable>
@@ -408,7 +423,14 @@ const styles = StyleSheet.create({
   },
   chips: {
     gap: spacing.xs,
-    paddingRight: spacing.sm,
+    paddingRight: 40,
+  },
+  chipFade: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 40,
   },
   chip: {
     borderWidth: 1,
@@ -484,6 +506,14 @@ const styles = StyleSheet.create({
   trendLabel: {
     fontFamily: fontFamilies.medium,
     fontSize: 16,
+  },
+  trendCount: {
+    minWidth: 48,
+    alignItems: 'flex-end',
+  },
+  trendValue: {
+    fontFamily: fontFamilies.bold,
+    fontSize: 15,
   },
   spark: {
     width: 84,

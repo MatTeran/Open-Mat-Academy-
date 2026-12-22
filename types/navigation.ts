@@ -9,7 +9,13 @@ export type AuthStackParamList = {
 
 export type WorkoutStackParamList = {
   WorkoutList: undefined;
-  WorkoutDetails: { workoutId?: string } | undefined;
+  WorkoutDetails:
+    | {
+        workoutId?: string;
+        /** Start a new log from a class the member just trained in. */
+        fromClassId?: string;
+      }
+    | undefined;
 };
 
 export type HomeStackParamList = {

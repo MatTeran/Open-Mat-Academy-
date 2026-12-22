@@ -47,6 +47,8 @@ function mapLiveAnnouncement(row: LiveAnnouncementRow): Announcement {
 }
 
 interface CommunityContextValue {
+  /** True for guests: birthdays, seminars, open mats and chat are samples. */
+  isSample: boolean;
   announcements: Announcement[];
   /** 'demo' shows sample posts; otherwise the academy's published announcements. */
   announcementsStatus: AnnouncementsStatus;
@@ -188,16 +190,19 @@ export function CommunityProvider({ children }: PropsWithChildren) {
       announcements,
       announcementsStatus,
       refreshAnnouncements,
-      birthdays: BIRTHDAYS,
-      seminars,
-      openMats: OPEN_MATS,
-      chatMessages,
+      // Sample birthdays, seminars and chat are for guests only.
+      isSample: !liveAcademyId,
+      birthdays: liveAcademyId ? [] : BIRTHDAYS,
+      seminars: liveAcademyId ? [] : seminars,
+      openMats: liveAcademyId ? [] : OPEN_MATS,
+      chatMessages: liveAcademyId ? [] : chatMessages,
       getAnnouncement,
       addComment,
       toggleSeminarRegistration,
       sendChatMessage,
     }),
     [
+      liveAcademyId,
       addComment,
       announcements,
       announcementsStatus,

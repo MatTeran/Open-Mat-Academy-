@@ -108,3 +108,19 @@ export function navigateFromNotificationTarget(
     }
   }
 }
+
+/** Open a new training log, filled in from the class just trained. */
+export function openLogForClass(classId: string): void {
+  if (!isNavigationReady()) {
+    return;
+  }
+  navigationRef.dispatch(
+    CommonActions.navigate({
+      name: 'Main',
+      params: {
+        screen: 'WorkoutLog',
+        params: { screen: 'WorkoutDetails', params: { fromClassId: classId }, initial: false },
+      },
+    }),
+  );
+}

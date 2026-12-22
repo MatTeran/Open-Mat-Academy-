@@ -116,6 +116,8 @@ export interface TrainingStreak {
   bestStreak: number;
   weeklyTrainingDays: number;
   weekDays: TrainingDayStatus[];
+  /** Real gyms count weeks in a row; the sample counts days. */
+  unit?: 'day' | 'week';
 }
 
 export interface RecentAchievement {

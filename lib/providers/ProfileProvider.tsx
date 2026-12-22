@@ -40,8 +40,9 @@ import type {
   ProfileDataStatus,
   PromotionRecord,
 } from '../../types/profile';
-import type { BeltRank } from '../../types/user';
+import type { BeltRank, FamilyBelt } from '../../types/user';
 import { useAuth } from './AuthProvider';
+import { weekStreaks } from '../../utils/liveJourney';
 import { useMembership } from './MembershipProvider';
 
 const LIVE_CACHE_PREFIX = '@my-gi/profile-live/';
@@ -58,6 +59,12 @@ function toBelt(value: string | null | undefined): BeltRank {
   return (BELTS as string[]).includes(value ?? '') ? (value as BeltRank) : 'white';
 }
 
+const FAMILY_BELTS: FamilyBelt[] = [...BELTS, 'grey', 'yellow', 'orange', 'green'];
+
+function toFamilyBelt(value: string | null | undefined): FamilyBelt {
+  return (FAMILY_BELTS as string[]).includes(value ?? '') ? (value as FamilyBelt) : 'white';
+}
+
 function toStripes(value: number | null | undefined): 0 | 1 | 2 | 3 | 4 {
   const n = Math.max(0, Math.min(4, Math.round(Number(value ?? 0))));
   return n as 0 | 1 | 2 | 3 | 4;
@@ -68,7 +75,7 @@ function familyFromRow(row: LiveFamilyRow): FamilyMember {
     id: row.id,
     fullName: row.full_name,
     relationship: row.relationship,
-    belt: toBelt(row.belt),
+    belt: toFamilyBelt(row.belt),
     stripes: toStripes(row.stripes),
     membershipPlan: row.program ?? 'Kids Program',
   };
@@ -131,12 +138,21 @@ function applyLiveBundle(
     membership: {
       ...current.membership,
       academyName,
+      memberSince: '',
     },
+    paymentMethod: null,
     recentAttendance: recentAttendance.slice(0, 10),
     attendanceSummary: {
       ...current.attendanceSummary,
       monthLabel: now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
       classesAttended: thisMonth.length,
+      // Weeks in a row, from real check-ins.
+      streakDays: weekStreaks(
+        bundle.visits.flatMap((visit) =>
+          visit.class ? [{ date: visit.class.date, startTime: '', isOpenMat: false }] : [],
+        ),
+        now,
+      ).current,
       openMats: thisMonth.filter((visit) => visit.class?.is_open_mat).length,
     },
   };

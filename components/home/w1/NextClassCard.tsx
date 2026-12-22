@@ -25,6 +25,9 @@ interface NextClassCardProps {
   address?: string | null;
   /** Gym name, used when there is no street address. */
   academyName?: string | null;
+  /** Shown once checked in, in place of Calendar and Directions. */
+  onLogNotes?: () => void;
+  onUndoCheckIn?: () => void;
 }
 
 const COACH_WEB_URL =
@@ -91,8 +94,10 @@ function primaryLabel(
       return 'Check In';
     case 'checked_in':
       return 'Checked In';
+    case 'waitlisted':
+      return 'On Waitlist';
     case 'class_full':
-      return 'Waitlist';
+      return 'Join Waitlist';
     default:
       return 'Reserve Spot';
   }
@@ -112,6 +117,8 @@ export function NextClassCard({
   emptyLabel,
   address,
   academyName,
+  onLogNotes,
+  onUndoCheckIn,
 }: NextClassCardProps) {
   const where = address?.trim() || academyName?.trim() || nextClass.location;
   const { colors } = useAppTheme();
@@ -121,6 +128,7 @@ export function NextClassCard({
     ? !onOpenDetails
     : actionLoading ||
       reservationStatus === 'reserved' ||
+      reservationStatus === 'waitlisted' ||
       reservationStatus === 'checked_in';
 
   return (
@@ -184,7 +192,9 @@ export function NextClassCard({
               {
                 backgroundColor: checkedIn
                   ? colors.goldMuted
-                  : colors.goldTintSurface,
+                  : disabled
+                    ? colors.goldTintSurface
+                    : colors.goldAccent,
                 borderColor: colors.goldAccent,
                 opacity: pressed || actionLoading ? 0.85 : 1,
               },
@@ -204,7 +214,7 @@ export function NextClassCard({
                 />
               </View>
             ) : null}
-            <Text style={[tileType.cta, { color: colors.goldAccent }]}>
+            <Text style={[tileType.cta, { color: disabled || checkedIn ? colors.goldAccent : colors.primaryBackground }]}>
               {empty ? 'View Schedule' : primaryLabel(reservationStatus, actionLoading)}
             </Text>
             {xpEarnedLabel ? (
@@ -214,7 +224,22 @@ export function NextClassCard({
             ) : null}
           </Pressable>
 
-          {empty ? null : (
+          {empty ? null : checkedIn && onLogNotes && onUndoCheckIn ? (
+            <View style={styles.secondaryRow}>
+              <SecondaryAction
+                icon="create-outline"
+                label="Log notes"
+                accessibilityLabel={`Log notes for ${nextClass.title}`}
+                onPress={onLogNotes}
+              />
+              <SecondaryAction
+                icon="arrow-undo-outline"
+                label="Undo"
+                accessibilityLabel={`Undo check-in to ${nextClass.title}`}
+                onPress={onUndoCheckIn}
+              />
+            </View>
+          ) : (
             <View style={styles.secondaryRow}>
               <SecondaryAction
                 icon="calendar-outline"

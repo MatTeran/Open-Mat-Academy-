@@ -39,8 +39,9 @@ import {
   HOME_USER_SUMMARY,
 } from '../../lib/mocks/home';
 import { useCommunity } from '../../lib/providers/CommunityProvider';
-import { fetchAcademyAddress } from '../../services/supabase/liveData';
+import { fetchGymContact, type GymContact } from '../../services/supabase/liveData';
 import { useJourney } from '../../lib/providers/JourneyProvider';
+import { takeParentFlag } from '../../lib/onboardingIntent';
 import { spacing, w1Spacing } from '../../lib/theme';
 import type { HomeStackParamList, MainTabParamList } from '../../types';
 import type {
@@ -99,19 +100,19 @@ export function HomeScreen() {
     openSettings,
     unreadCount,
   } = useNotifications();
-  const { isReserved, isCheckedIn, reserveClass, checkIn } = useReservations();
+  const { isReserved, isCheckedIn, isWaitlisted, reserveClass, joinWaitlist, checkIn, undoCheckIn } = useReservations();
   const schedule = useSchedule();
   const { activeMembership, liveAcademyId } = useMembership();
-  const [academyAddress, setAcademyAddress] = useState<string | null>(null);
+  const [gym, setGym] = useState<GymContact | null>(null);
   useEffect(() => {
     let cancelled = false;
     if (!liveAcademyId) {
-      setAcademyAddress(null);
+      setGym(null);
       return;
     }
-    fetchAcademyAddress(liveAcademyId)
-      .then((address) => {
-        if (!cancelled) setAcademyAddress(address);
+    fetchGymContact(liveAcademyId)
+      .then((contact) => {
+        if (!cancelled) setGym(contact);
       })
       .catch(() => undefined);
     return () => {
@@ -165,6 +166,8 @@ export function HomeScreen() {
     [NEXT_CLASS_SUMMARY.startsAt],
   );
   const nextReserved = isReserved(NEXT_CLASS_SUMMARY.id, nextStartsAt);
+  const nextWaitlisted = isWaitlisted(NEXT_CLASS_SUMMARY.id, nextStartsAt);
+  const nextFull = schedule.isLive && schedule.getClassById(NEXT_CLASS_SUMMARY.id)?.spotsLeft === 0;
   const nextCheckedIn = isCheckedIn(NEXT_CLASS_SUMMARY.id, nextStartsAt);
   const checkInOpen = schedule.isLive
     ? Boolean(liveNext) &&
@@ -178,6 +181,18 @@ export function HomeScreen() {
         : 'No upcoming classes'
     : null;
   const navigation = useNavigation<HomeNavigation>();
+
+  // Parents said so while signing up: take them straight to adding their kids.
+  useEffect(() => {
+    if (!liveAcademyId) {
+      return;
+    }
+    void takeParentFlag().then((isParent) => {
+      if (isParent) {
+        navigation.navigate('Profile', { screen: 'LinkedFamily', initial: false });
+      }
+    });
+  }, [liveAcademyId, navigation]);
 
   const [checkInPhase, setCheckInPhase] = useState<
     'idle' | 'check_in' | 'checked_in'
@@ -199,12 +214,15 @@ export function HomeScreen() {
     if (checkInPhase === 'check_in') {
       return 'check_in';
     }
+    if (nextWaitlisted) {
+      return 'waitlisted';
+    }
     if (nextReserved) {
       // Check-in only opens shortly before class.
       return checkInOpen ? 'check_in' : 'reserved';
     }
-    return 'available';
-  }, [checkInOpen, checkInPhase, nextCheckedIn, nextReserved]);
+    return nextFull ? 'class_full' : 'available';
+  }, [checkInOpen, checkInPhase, nextCheckedIn, nextFull, nextReserved, nextWaitlisted]);
 
   // A new next class starts fresh.
   useEffect(() => {
@@ -221,24 +239,29 @@ export function HomeScreen() {
   const showBlockedCard = permissionPromptStatus === 'blocked';
 
   const { academyName, locationLabel } = useMemo(
-    () => parseAcademy(hub.membership.academyName),
-    [hub.membership.academyName],
+    () =>
+      schedule.isLive
+        ? { academyName: liveAcademyName.toUpperCase(), locationLabel: (gym?.place ?? '').toUpperCase() }
+        : parseAcademy(hub.membership.academyName),
+    [gym?.place, hub.membership.academyName, liveAcademyName, schedule.isLive],
   );
 
+  const classesThisWeek = schedule.isLive ? streak.weeklyTrainingDays : weeklyClassesCompleted;
   const journeySummary: HomeUserSummary = useMemo(
     () => ({
       firstName: getFirstName(user?.fullName),
       level: profile.level,
       currentXP: profile.currentLevelXP,
       nextLevelXP: profile.nextLevelXP,
-      weeklyClassesCompleted,
+      weeklyClassesCompleted: classesThisWeek,
       weeklyClassGoal: HOME_USER_SUMMARY.weeklyClassGoal,
-      weeklyTrainingDays:
-        streak.weeklyTrainingDays || HOME_USER_SUMMARY.weeklyTrainingDays,
-      currentStreak: streak.currentStreak || HOME_USER_SUMMARY.currentStreak,
-      bestStreak: streak.bestStreak || HOME_USER_SUMMARY.bestStreak,
+      // Real members see their own numbers, even when that's zero.
+      weeklyTrainingDays: streak.weeklyTrainingDays,
+      currentStreak: streak.currentStreak,
+      bestStreak: streak.bestStreak,
     }),
     [
+      classesThisWeek,
       profile.currentLevelXP,
       profile.level,
       profile.nextLevelXP,
@@ -246,14 +269,13 @@ export function HomeScreen() {
       streak.currentStreak,
       streak.weeklyTrainingDays,
       user?.fullName,
-      weeklyClassesCompleted,
     ],
   );
 
   const greeting = getGreeting();
   const firstName = getFirstName(user?.fullName);
   const motivationalMessage = getMotivationalMessage({
-    weeklyClassesCompleted,
+    weeklyClassesCompleted: classesThisWeek,
     weeklyClassGoal: HOME_USER_SUMMARY.weeklyClassGoal,
     currentStreak: journeySummary.currentStreak,
   });
@@ -298,6 +320,7 @@ export function HomeScreen() {
     }
     if (
       reservationStatus === 'reserved' ||
+      reservationStatus === 'waitlisted' ||
       reservationStatus === 'checked_in'
     ) {
       return;
@@ -350,7 +373,9 @@ export function HomeScreen() {
       }
 
       if (reservationStatus === 'class_full') {
-        await wait(450);
+        if (scheduleClass) {
+          await joinWaitlist(scheduleClass, nextStartsAt);
+        }
         AccessibilityInfo.announceForAccessibility?.(
           `Joined waitlist for ${NEXT_CLASS_SUMMARY.title}.`,
         );
@@ -370,7 +395,7 @@ export function HomeScreen() {
     <Screen scroll padded={false} flushTop contentStyle={styles.content}>
       <AcademyHero
         academyName={academyName}
-        locationLabel={withCalifornia(locationLabel)}
+        locationLabel={schedule.isLive ? locationLabel : withCalifornia(locationLabel)}
         unreadCount={unreadCount}
         onPressNotifications={() =>
           navigation.navigate('Profile', { screen: 'Notifications' })
@@ -405,7 +430,7 @@ export function HomeScreen() {
             left={
               <W1NextClassCard
                 nextClass={NEXT_CLASS_SUMMARY}
-                address={academyAddress}
+                address={gym?.address ?? null}
                 academyName={activeMembership?.academyName ?? null}
                 reservationStatus={reservationStatus}
                 actionLoading={actionLoading}
@@ -415,6 +440,26 @@ export function HomeScreen() {
                 }}
                 onOpenDetails={() => navigation.navigate('Schedule')}
                 emptyLabel={nextClassEmptyLabel}
+                onLogNotes={() =>
+                  navigation.navigate('WorkoutLog', {
+                    screen: 'WorkoutDetails',
+                    params: { fromClassId: NEXT_CLASS_SUMMARY.id },
+                    initial: false,
+                  })
+                }
+                onUndoCheckIn={() => {
+                  undoCheckIn(NEXT_CLASS_SUMMARY.id)
+                    .then(() => {
+                      setCheckInPhase('idle');
+                      awardXp(1, 'Refresh');
+                    })
+                    .catch((error: unknown) =>
+                      Alert.alert(
+                        'Undo check-in',
+                        error instanceof Error ? error.message : 'Could not undo that check-in.',
+                      ),
+                    );
+                }}
               />
             }
             right={
@@ -463,6 +508,7 @@ export function HomeScreen() {
             <TrainingStreakCard
               currentStreak={journeySummary.currentStreak}
               weekDays={streak.weekDays}
+              unit={streak.unit}
               onPress={() => navigation.navigate('Journey')}
             />
           </View>
@@ -496,6 +542,7 @@ export function HomeScreen() {
 
         <Spacer size="md" />
 
+        {schedule.isLive ? null : (
         <FadeIn delay={200}>
           <View style={styles.inset}>
             <LocalEventsCard
@@ -503,6 +550,7 @@ export function HomeScreen() {
             />
           </View>
         </FadeIn>
+        )}
 
         <View style={styles.bottomSpace} />
       </View>

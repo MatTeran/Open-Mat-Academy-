@@ -11,18 +11,19 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { formatBeltRank } from '../../lib/mocks/profile';
 import { useAppTheme } from '../../lib/providers/ThemeProvider';
 import { fontFamilies, spacing, w1Radii, w1Shadow } from '../../lib/theme';
 import type { FamilyMember } from '../../types/profile';
-import type { BeltRank } from '../../types/user';
+import type { FamilyBelt } from '../../types/user';
 import { Input } from '../ui/Input';
 import { Text } from '../ui/Text';
 
 export type FamilyMemberDraft = Omit<FamilyMember, 'id'>;
 
 const RELATIONSHIPS = ['Son', 'Daughter', 'Spouse', 'Sibling', 'Other'];
-const BELTS: BeltRank[] = ['white', 'blue', 'purple', 'brown', 'black'];
+const KIDS_BELTS: FamilyBelt[] = ['white', 'grey', 'yellow', 'orange', 'green'];
+const ADULT_BELTS: FamilyBelt[] = ['blue', 'purple', 'brown', 'black'];
+const beltName = (belt: FamilyBelt) => belt.charAt(0).toUpperCase() + belt.slice(1);
 const STRIPES: FamilyMember['stripes'][] = [0, 1, 2, 3, 4];
 const PROGRAMS = ['Kids Program', 'Teens Program', 'Fundamentals', 'Unlimited'];
 
@@ -233,10 +234,17 @@ export function FamilyMemberSheet({
               onChange={(relationship) => update({ relationship })}
             />
             <ChipRow
-              label="Belt"
-              options={BELTS}
+              label="Belt (kids)"
+              options={KIDS_BELTS}
               value={draft.belt}
-              format={(belt) => formatBeltRank(belt).replace(' Belt', '')}
+              format={beltName}
+              onChange={(belt) => update({ belt })}
+            />
+            <ChipRow
+              label="Belt (16 and up)"
+              options={ADULT_BELTS}
+              value={draft.belt}
+              format={beltName}
               onChange={(belt) => update({ belt })}
             />
             <ChipRow

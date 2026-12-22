@@ -22,11 +22,6 @@ export const SCHEDULE_FILTERS: { key: ScheduleFilter; label: string }[] = [
   { key: 'youth_bjj', label: 'Youth BJJ' },
   { key: 'pee_wee_bjj', label: 'Pee Wee' },
   { key: 'womens_bjj', label: "Women's BJJ" },
-  { key: 'boxing', label: 'Boxing' },
-  { key: 'muay_thai', label: 'Muay Thai' },
-  { key: 'wrestling', label: 'Wrestling' },
-  { key: 'peak_performance', label: 'Peak Perf.' },
-  { key: 'taekwondo', label: 'TKD' },
   { key: 'open_mat', label: 'Open Mat' },
 ];
 

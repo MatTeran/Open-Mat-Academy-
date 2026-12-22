@@ -1,3 +1,4 @@
+import type { Workout } from '../../types/workout';
 import { getSupabaseClient } from './client';
 
 /**
@@ -29,7 +30,7 @@ function friendly(error: { message?: string; code?: string } | null): LiveDataEr
   }
   if (error?.code === 'PGRST202' || error?.code === '42883') {
     // The academy's database hasn't been updated for this feature yet.
-    return new LiveDataError('Online reservations are not turned on for your academy yet.');
+    return new LiveDataError('This isn’t turned on for your gym yet.');
   }
   if (error?.code === 'P0001' && message) {
     // Messages raised by our own functions are already written for members.
@@ -270,12 +271,22 @@ export async function fetchPublishedAnnouncements(
   return (data ?? []) as LiveAnnouncementRow[];
 }
 
-/** The gym's main street address ("1209 Sample Ave, Modesto, CA 95354"), or null. */
-export async function fetchAcademyAddress(academyId: string): Promise<string | null> {
+export interface GymContact {
+  name: string;
+  /** "1209 Sample Ave, Modesto, CA 95354" */
+  address: string | null;
+  /** "Modesto, CA" */
+  place: string | null;
+  phone: string | null;
+  email: string | null;
+}
+
+/** How to reach the gym (its main location), or null. */
+export async function fetchGymContact(academyId: string): Promise<GymContact | null> {
   const supabase = requireClient();
   const { data, error } = await supabase
     .from('locations')
-    .select('name,address_line_1,city,state,postal_code,is_active')
+    .select('name,address_line_1,city,state,postal_code,phone,email,is_active')
     .eq('academy_id', academyId)
     .order('is_active', { ascending: false })
     .limit(1)
@@ -283,17 +294,96 @@ export async function fetchAcademyAddress(academyId: string): Promise<string | n
   if (error || !data) {
     return null;
   }
-  const row = data as {
-    address_line_1: string | null;
-    city: string | null;
-    state: string | null;
-    postal_code: string | null;
+  const row = data as Record<string, string | null>;
+  const text = (value: string | null | undefined) => value?.trim() || null;
+  const join = (parts: (string | null)[], by: string) => parts.filter(Boolean).join(by) || null;
+  const cityLine = join([text(row.city), join([text(row.state), text(row.postal_code)], ' ')], ', ');
+  return {
+    name: text(row.name) ?? 'Your gym',
+    address: join([text(row.address_line_1), cityLine], ', '),
+    place: join([text(row.city), text(row.state)], ', '),
+    phone: text(row.phone),
+    email: text(row.email),
   };
-  const cityLine = [row.city, [row.state, row.postal_code].filter(Boolean).join(' ')]
-    .filter((part) => part && part.trim())
-    .join(', ');
-  const full = [row.address_line_1, cityLine].filter((part) => part && part.trim()).join(', ');
-  return full || null;
+}
+
+// ---------------------------------------------------------------------------
+// Waitlist, undo check-in, training logs.
+
+export async function joinClassWaitlist(classId: string): Promise<LiveAttendanceRow | null> {
+  const supabase = requireClient();
+  const { data, error } = await supabase.rpc('member_join_waitlist', { p_class_id: classId });
+  if (error) {
+    throw friendly(error);
+  }
+  const rows = (Array.isArray(data) ? data : data ? [data] : []) as LiveAttendanceRow[];
+  return rows[0] ?? null;
+}
+
+export async function undoLiveCheckIn(classId: string): Promise<void> {
+  const supabase = requireClient();
+  const { error } = await supabase.rpc('member_undo_check_in', { p_class_id: classId });
+  if (error) {
+    throw friendly(error);
+  }
+}
+
+export async function fetchTrainingLogs(userId: string): Promise<Workout[]> {
+  const supabase = requireClient();
+  const logs: Workout[] = [];
+  const page = 500;
+  for (let from = 0; ; from += page) {
+    const { data, error } = await supabase
+      .from('training_logs')
+      .select('id,data')
+      .eq('user_id', userId)
+      .order('trained_on', { ascending: false })
+      .order('id')
+      .range(from, from + page - 1);
+    if (error) {
+      throw friendly(error);
+    }
+    const rows = (data ?? []) as { id: string; data: Workout }[];
+    logs.push(...rows.map((row) => ({ ...row.data, id: row.id })));
+    if (rows.length < page) {
+      return logs;
+    }
+  }
+}
+
+export async function saveTrainingLogs(userId: string, logs: Workout[]): Promise<void> {
+  if (logs.length === 0) {
+    return;
+  }
+  const supabase = requireClient();
+  const { error } = await supabase.from('training_logs').upsert(
+    logs.map((log) => {
+      const day = new Date(log.date);
+      const pad = (value: number) => String(value).padStart(2, '0');
+      return {
+        user_id: userId,
+        id: log.id,
+        trained_on: `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`,
+        data: log,
+        updated_at: new Date().toISOString(),
+      };
+    }),
+    { onConflict: 'user_id,id' },
+  );
+  if (error) {
+    throw friendly(error);
+  }
+}
+
+export async function deleteTrainingLogs(userId: string, ids: string[]): Promise<void> {
+  if (ids.length === 0) {
+    return;
+  }
+  const supabase = requireClient();
+  const { error } = await supabase.from('training_logs').delete().eq('user_id', userId).in('id', ids);
+  if (error) {
+    throw friendly(error);
+  }
 }
 
 // ---------------------------------------------------------------------------

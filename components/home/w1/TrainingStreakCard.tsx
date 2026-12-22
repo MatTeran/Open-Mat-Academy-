@@ -10,12 +10,14 @@ import { SurfaceCard } from './SurfaceCard';
 interface TrainingStreakCardProps {
   currentStreak: number;
   weekDays: TrainingDayStatus[];
+  unit?: 'day' | 'week';
   onPress?: () => void;
 }
 
 export function TrainingStreakCard({
   currentStreak,
   weekDays,
+  unit = 'day',
   onPress,
 }: TrainingStreakCardProps) {
   const { colors } = useAppTheme();
@@ -23,9 +25,9 @@ export function TrainingStreakCard({
   return (
     <SurfaceCard
       onPress={onPress}
-      accessibilityLabel={`${currentStreak} day streak`}
+      accessibilityLabel={`${currentStreak} ${unit} streak`}
     >
-      <SectionLabel tone="accent">{`${currentStreak} Day Streak`}</SectionLabel>
+      <SectionLabel tone="accent">{`${currentStreak} ${unit === 'week' ? 'Week' : 'Day'} Streak`}</SectionLabel>
 
       <View style={styles.body}>
         <View style={styles.days}>
@@ -47,7 +49,7 @@ export function TrainingStreakCard({
             {currentStreak}
           </Text>
           <Text style={[styles.strongLabel, { color: colors.secondaryText }]}>
-            Days
+            {unit === 'week' ? 'Weeks' : 'Days'}
           </Text>
           <Text style={[styles.strongLabel, { color: colors.secondaryText }]}>
             Strong

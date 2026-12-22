@@ -74,6 +74,7 @@ export function ProfileHomeScreen({ navigation }: Props) {
   const { user, signOut, isGuest } = useAuth();
   const {
     hub,
+    isLive,
     beltLabel,
     stripesLabel,
     paymentLabel,
@@ -213,7 +214,7 @@ export function ProfileHomeScreen({ navigation }: Props) {
             },
             {
               value: `${hub.attendanceSummary.streakDays}`,
-              label: 'Day streak',
+              label: isLive ? 'Week streak' : 'Day streak',
             },
             {
               value: `${hub.attendanceSummary.openMats}`,
@@ -312,13 +313,15 @@ export function ProfileHomeScreen({ navigation }: Props) {
       <FadeIn delay={160}>
         <ProfileSectionHeader title="Account" />
         <ProfileMenuGroup>
-          <ProfileMenuRow
-            icon="wallet-outline"
-            label="Payment Method"
-            value={paymentLabel}
-            onPress={() => navigation.navigate('PaymentMethod')}
-            showDivider
-          />
+          {isLive ? null : (
+            <ProfileMenuRow
+              icon="wallet-outline"
+              label="Payment Method"
+              value={paymentLabel}
+              onPress={() => navigation.navigate('PaymentMethod')}
+              showDivider
+            />
+          )}
           <ProfileMenuRow
             icon="people-outline"
             label="Linked Family"

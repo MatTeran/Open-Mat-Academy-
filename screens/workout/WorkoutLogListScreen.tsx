@@ -38,14 +38,14 @@ type LogNavigation = CompositeNavigationProp<
 
 export function WorkoutLogListScreen({ navigation }: Props) {
   const tabNavigation = navigation as LogNavigation;
-  const { workouts } = useWorkouts();
+  const { workouts, isSample, unsavedCount } = useWorkouts();
   const { badges } = useJourney();
   const [segment, setSegment] = useState<LogTabSegment>('progress');
   const [filter, setFilter] = useState<WorkoutMetricFilter>('all');
 
   const metrics = useMemo(
-    () => buildWorkoutProgressMetrics(workouts, filter),
-    [workouts, filter],
+    () => buildWorkoutProgressMetrics(workouts, filter, new Date(), isSample),
+    [workouts, filter, isSample],
   );
 
   const insights = useMemo(
@@ -78,7 +78,11 @@ export function WorkoutLogListScreen({ navigation }: Props) {
               <Text variant="hero">Workout Log</Text>
               <Spacer size="sm" />
               <Text variant="bodyMuted">
-                Track mat time, rounds, and every session.
+                {isSample
+                  ? 'Sample logs. Sign in to keep your own.'
+                  : unsavedCount > 0
+                    ? 'Saved on this phone. We’ll save it to your account when you’re online.'
+                    : 'Track mat time, rounds, and every session.'}
               </Text>
             </View>
             <Button

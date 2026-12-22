@@ -3,7 +3,9 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Pressable,
+  Share,
   StyleSheet,
   View,
 } from 'react-native';
@@ -12,6 +14,8 @@ import { AuthScreen, Banner, Button, Input, Spacer, Text } from '../../component
 import { useAuth } from '../../hooks';
 import { useMembership } from '../../lib/providers/MembershipProvider';
 import { useAppTheme } from '../../lib/providers/ThemeProvider';
+import { COACH_WEB_URL } from '../../lib/constants';
+import { setParentFlag } from '../../lib/onboardingIntent';
 import { fontFamilies, spacing } from '../../lib/theme';
 import {
   previewAcademyJoin,
@@ -20,6 +24,19 @@ import {
 } from '../../services/supabase/academies';
 
 type Mode = 'search' | 'code';
+type Intent = 'train' | 'parent' | 'owner';
+
+const INTENTS: { key: Intent; icon: keyof typeof Ionicons.glyphMap; title: string; body: string }[] = [
+  { key: 'train', icon: 'body', title: 'I train', body: 'Reserve classes, check in and track your progress.' },
+  { key: 'parent', icon: 'people', title: 'I’m a parent', body: 'Book classes for your kids and follow their belts.' },
+  { key: 'owner', icon: 'business', title: 'I run a gym', body: 'Set up your gym on My Gi. Free for 30 days.' },
+];
+
+/** Web page where a gym owner signs up, with the gym's name filled in. */
+function gymSignupLink(name?: string): string {
+  const gym = name?.trim();
+  return `${COACH_WEB_URL}/start${gym ? `?gym=${encodeURIComponent(gym.slice(0, 80))}` : ''}`;
+}
 
 function placeLabel(listing: AcademyListing): string {
   return [listing.city, listing.state].filter(Boolean).join(', ');
@@ -41,6 +58,7 @@ export function JoinAcademyScreen() {
   const { signOut } = useAuth();
   const { gate, pendingLink, join, dismissPendingLink } = useMembership();
 
+  const [intent, setIntent] = useState<Intent | null>(null);
   const [mode, setMode] = useState<Mode>('search');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<AcademyListing[]>([]);
@@ -131,6 +149,19 @@ export function JoinAcademyScreen() {
     }
   };
 
+  const inviteMyGym = async () => {
+    const gym = query.trim();
+    try {
+      await Share.share({
+        message: `Hi coach! I’d love to use My Gi at ${gym || 'our gym'} to reserve classes, check in and track my progress. Setting up the gym takes a few minutes and is free for 30 days: ${gymSignupLink(gym)}`,
+      });
+    } catch {
+      // Closed the share sheet.
+    }
+  };
+
+  const choosing = !alreadyMember && !pendingLink && intent === null;
+
   const linkCard = pendingLink ? (
     <View
       style={[styles.card, { borderColor: colors.goldAccent, backgroundColor: colors.goldTintSurface }]}
@@ -173,11 +204,15 @@ export function JoinAcademyScreen() {
 
   return (
     <AuthScreen
-      title={alreadyMember ? 'Join another gym' : 'Find your gym'}
+      title={alreadyMember ? 'Join another gym' : choosing ? 'What brings you here?' : 'Find your gym'}
       subtitle={
         alreadyMember
           ? 'You opened a join link for another academy.'
-          : 'Join your academy to see its schedule, reserve classes and track your progress.'
+          : choosing
+            ? 'We’ll take you to the right place.'
+            : intent === 'parent'
+              ? 'Join your kids’ gym. You’ll add your kids right after.'
+              : 'Join your gym to see its schedule, reserve classes and track your progress.'
       }
       footer={
         alreadyMember ? null : (
@@ -194,7 +229,40 @@ export function JoinAcademyScreen() {
 
       {linkCard}
 
-      {!pendingLink ? (
+      {choosing ? (
+        <View style={styles.list}>
+          {INTENTS.map((item) => (
+            <Pressable
+              key={item.key}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.title}. ${item.body}`}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                if (item.key === 'owner') {
+                  void Linking.openURL(gymSignupLink());
+                  return;
+                }
+                void setParentFlag(item.key === 'parent');
+                setIntent(item.key);
+              }}
+              style={[styles.row, styles.intent, { borderColor: colors.border, backgroundColor: colors.secondaryBackground }]}
+            >
+              <Ionicons name={item.icon} size={26} color={colors.goldAccent} />
+              <View style={styles.rowCopy}>
+                <Text style={{ color: colors.text, fontFamily: fontFamilies.semibold, fontSize: 17 }}>
+                  {item.title}
+                </Text>
+                <Text variant="caption" style={{ color: colors.secondaryText }}>
+                  {item.body}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.secondaryText} />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      {!pendingLink && !choosing ? (
         <>
           <View style={styles.segment}>
             {(['search', 'code'] as Mode[]).map((value) => {
@@ -294,6 +362,22 @@ export function JoinAcademyScreen() {
                   })}
                 </View>
               )}
+              {!searching && query.trim().length >= 2 && !selected ? (
+                <>
+                  <Spacer size="lg" />
+                  <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.secondaryBackground }]}>
+                    <Text style={{ color: colors.text, fontFamily: fontFamilies.semibold, fontSize: 16 }}>
+                      Don’t see your gym?
+                    </Text>
+                    <Spacer size="xs" />
+                    <Text variant="caption" style={{ color: colors.secondaryText }}>
+                      It may not be on My Gi yet. Send your coach a link. Setting up takes a few minutes.
+                    </Text>
+                    <Spacer size="md" />
+                    <Button label="Invite my gym" variant="outlineGold" onPress={() => void inviteMyGym()} />
+                  </View>
+                </>
+              ) : null}
               {selected ? (
                 <>
                   <Spacer size="lg" />
@@ -370,6 +454,9 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingHorizontal: spacing.md,
     paddingVertical: 12,
+  },
+  intent: {
+    minHeight: 76,
   },
   rowCopy: {
     flex: 1,

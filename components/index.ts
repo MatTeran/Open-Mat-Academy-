@@ -85,6 +85,7 @@ export { NotificationPreferenceRow } from './notifications/NotificationPreferenc
 export { AttendeePickerSheet } from './schedule/AttendeePickerSheet';
 export type { AttendeeOption } from './schedule/AttendeePickerSheet';
 export { ClassCard } from './schedule/ClassCard';
+export { GymContactCard } from './schedule/GymContactCard';
 export { MyClassesStrip } from './schedule/MyClassesStrip';
 export type { MyClassItem } from './schedule/MyClassesStrip';
 export { ScheduleFilterSheet } from './schedule/ScheduleFilterSheet';

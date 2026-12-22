@@ -2,11 +2,15 @@ import { StyleSheet, View, ViewStyle } from 'react-native';
 
 import { useAppTheme } from '../../lib/providers/ThemeProvider';
 import { radii, spacing } from '../../lib/theme';
-import type { BeltRank } from '../../types/user';
+import type { FamilyBelt } from '../../types/user';
 import { Text } from '../ui/Text';
 
-const BELT_COLORS: Record<BeltRank, string> = {
+const BELT_COLORS: Record<FamilyBelt, string> = {
   white: '#F5F5F5',
+  grey: '#8A8F98',
+  yellow: '#EAB308',
+  orange: '#EA580C',
+  green: '#15803D',
   blue: '#1D4ED8',
   purple: '#7C3AED',
   brown: '#78350F',
@@ -14,7 +18,7 @@ const BELT_COLORS: Record<BeltRank, string> = {
 };
 
 interface BeltBadgeProps {
-  belt: BeltRank;
+  belt: FamilyBelt;
   stripes: 0 | 1 | 2 | 3 | 4;
   size?: 'md' | 'lg';
   /** Center the belt + caption (profile hero). */

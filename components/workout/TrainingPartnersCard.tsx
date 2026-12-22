@@ -87,6 +87,12 @@ export function TrainingPartnersCard({
           <View style={styles.partnerList}>
             {visible.map((partner) => {
               const link = partnerLinks.get(partner.key) ?? null;
+              const share = Math.max(0.04, partner.rounds / Math.max(1, listItems[0]?.rounds ?? 1));
+              const belt = link?.belt
+                ? `${link.belt.charAt(0).toUpperCase()}${link.belt.slice(1)} belt${
+                    link.stripes ? ` · ${link.stripes} stripe${link.stripes === 1 ? '' : 's'}` : ''
+                  }`
+                : 'Not linked';
               return (
                 <Pressable
                   key={partner.key}
@@ -101,12 +107,28 @@ export function TrainingPartnersCard({
                   ]}
                 >
                   <PartnerAvatar name={partner.name} link={link} size={36} />
-                  <Text style={[styles.partnerName, { color: colors.text }]} numberOfLines={1}>
-                    {partner.name}
-                  </Text>
-                  <Text variant="caption" muted>
-                    {partner.rounds} round{partner.rounds === 1 ? '' : 's'}
-                  </Text>
+                  <View style={styles.partnerCopy}>
+                    <Text style={[styles.partnerName, { color: colors.text }]} numberOfLines={1}>
+                      {partner.name}
+                    </Text>
+                    <Text variant="caption" muted numberOfLines={1}>
+                      {belt}
+                    </Text>
+                    <View style={[styles.shareTrack, { backgroundColor: colors.border }]}>
+                      <View
+                        style={[
+                          styles.shareFill,
+                          { width: `${Math.round(share * 100)}%`, backgroundColor: colors.goldAccent },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                  <View style={styles.rounds}>
+                    <Text style={[styles.roundsValue, { color: colors.text }]}>{partner.rounds}</Text>
+                    <Text variant="caption" muted>
+                      round{partner.rounds === 1 ? '' : 's'}
+                    </Text>
+                  </View>
                   <Text style={{ color: colors.secondaryText }}>›</Text>
                 </Pressable>
               );
@@ -204,12 +226,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: 52,
+    minHeight: 64,
     borderBottomWidth: StyleSheet.hairlineWidth,
     paddingVertical: spacing.xxs,
   },
-  partnerName: {
+  partnerCopy: {
     flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  shareTrack: {
+    height: 5,
+    borderRadius: 3,
+    marginTop: 3,
+    overflow: 'hidden',
+  },
+  shareFill: {
+    height: 5,
+    borderRadius: 3,
+  },
+  rounds: {
+    alignItems: 'flex-end',
+    minWidth: 50,
+  },
+  roundsValue: {
+    fontFamily: fontFamilies.bold,
+    fontSize: 17,
+  },
+  partnerName: {
     fontFamily: fontFamilies.medium,
     fontSize: 16,
   },

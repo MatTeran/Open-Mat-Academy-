@@ -11,7 +11,7 @@ import { formatShortDate } from '../../utils';
 type Props = NativeStackScreenProps<ProfileStackParamList, 'Attendance'>;
 
 export function AttendanceScreen({ navigation }: Props) {
-  const { hub } = useProfile();
+  const { hub, isLive } = useProfile();
   const { attendanceSummary, recentAttendance } = hub;
   const { colors } = useAppTheme();
   const progress = Math.min(
@@ -38,7 +38,7 @@ export function AttendanceScreen({ navigation }: Props) {
             value={`${attendanceSummary.classesAttended}`}
           />
           <Stat label="Open mats" value={`${attendanceSummary.openMats}`} />
-          <Stat label="Streak" value={`${attendanceSummary.streakDays}d`} />
+          <Stat label="Streak" value={`${attendanceSummary.streakDays}${isLive ? ' wk' : 'd'}`} />
         </View>
         <Spacer size="lg" />
         <Text variant="caption">

@@ -54,9 +54,10 @@ begin
 
   -- A spot opened while they were tapping: just give it to them.
   return query
-  insert into public.attendance (class_id, member_id, member_name, member_email, status)
+  insert into public.attendance (class_id, member_id, member_name, member_email, status, created_at)
   values (p_class_id, v_uid, coalesce(v_name, 'Member'), v_email,
-          case when v_taken < v_class.capacity then 'reserved' else 'waitlist' end)
+          case when v_taken < v_class.capacity then 'reserved' else 'waitlist' end,
+          clock_timestamp()) -- exact moment, so the line keeps its order
   returning *;
 end;
 $$;

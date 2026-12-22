@@ -9,7 +9,7 @@ interface WeeklyBarChartProps {
   /** Axis labels, one per bar. Omit for a mini chart. */
   labels?: string[];
   height?: number;
-  /** Highlight the last bar (this week) and print its count above it. */
+  /** Highlight the last bar (this week). Every bar shows its count. */
   highlightLast?: boolean;
   /** Spoken summary for screen readers. */
   accessibilityLabel: string;
@@ -38,8 +38,8 @@ export function WeeklyBarChart({
           const barHeight = value > 0 ? Math.max(4, (value / max) * (height - (mini ? 0 : 22))) : 2;
           return (
             <View key={index} style={styles.column}>
-              {isLast && !mini ? (
-                <Text style={[styles.count, { color: colors.goldAccent }]}>
+              {!mini ? (
+                <Text style={[styles.count, { color: isLast ? colors.goldAccent : colors.secondaryText }]}>
                   {value}
                   {unit ? ` ${unit}` : ''}
                 </Text>
@@ -49,11 +49,9 @@ export function WeeklyBarChart({
                   width: '100%',
                   height: barHeight,
                   borderRadius: mini ? 2 : 6,
-                  backgroundColor: isLast
-                    ? colors.goldAccent
-                    : value > 0
-                      ? colors.goldMuted
-                      : colors.border,
+                  // Empty weeks are a flat grey baseline.
+                  backgroundColor: value > 0 ? colors.goldAccent : colors.border,
+                  opacity: isLast || mini || value === 0 ? 1 : 0.45,
                 }}
               />
             </View>

@@ -1,4 +1,4 @@
-import type { BeltRank } from './user';
+import type { BeltRank, FamilyBelt } from './user';
 
 export type MembershipPlan =
   | 'unlimited'
@@ -61,7 +61,7 @@ export interface FamilyMember {
   id: string;
   fullName: string;
   relationship: string;
-  belt: BeltRank;
+  belt: FamilyBelt;
   stripes: 0 | 1 | 2 | 3 | 4;
   membershipPlan: string;
 }
