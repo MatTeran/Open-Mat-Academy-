@@ -38,8 +38,11 @@ function client() {
   return supabase;
 }
 
-function friendly(error: { message?: string } | null, fallback: string): Error {
+function friendly(error: { message?: string; code?: string } | null, fallback: string): Error {
   const message = error?.message ?? '';
+  if (error?.code === 'PGRST202' || error?.code === '42883') {
+    return new Error('This needs a database update before it works. Ask your platform admin.');
+  }
   if (/failed to fetch|network|timed out/i.test(message)) {
     return new Error('No connection. Check your internet and try again.');
   }

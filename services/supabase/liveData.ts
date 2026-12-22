@@ -27,6 +27,10 @@ function friendly(error: { message?: string; code?: string } | null): LiveDataEr
   if (/failed to fetch|network|timed out/i.test(message)) {
     return new LiveDataError('No connection. Check your internet and try again.');
   }
+  if (error?.code === 'PGRST202' || error?.code === '42883') {
+    // The academy's database hasn't been updated for this feature yet.
+    return new LiveDataError('Online reservations are not turned on for your academy yet.');
+  }
   if (error?.code === 'P0001' && message) {
     // Messages raised by our own functions are already written for members.
     return new LiveDataError(message);
