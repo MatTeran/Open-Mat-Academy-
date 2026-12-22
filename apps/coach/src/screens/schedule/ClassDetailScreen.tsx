@@ -1,4 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useEffect } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import {
@@ -22,9 +23,14 @@ export function ClassDetailScreen({ navigation, route }: Props) {
   const {
     getClass,
     getAttendanceForClass,
+    loadAttendanceForClass,
     cancelClass,
     duplicateClass,
   } = useCoachData();
+
+  useEffect(() => {
+    void loadAttendanceForClass(route.params.classId);
+  }, [loadAttendanceForClass, route.params.classId]);
 
   const classItem = getClass(route.params.classId);
   const roster = getAttendanceForClass(route.params.classId);

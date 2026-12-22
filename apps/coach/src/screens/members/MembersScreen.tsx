@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
+  Button,
   Card,
   IconBadge,
   Input,
@@ -37,7 +38,7 @@ const STATUSES: MembershipStatus[] = [
 
 export function MembersScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
-  const { members } = useCoachData();
+  const { members, isLive, isLoadingData, loadError, refresh } = useCoachData();
   const [query, setQuery] = useState('');
   const [belt, setBelt] = useState<BeltRank | null>(null);
   const [status, setStatus] = useState<MembershipStatus | null>(null);
@@ -156,7 +157,24 @@ export function MembersScreen({ navigation }: Props) {
       <Spacer size="lg" />
 
       {filtered.length === 0 ? (
-        <EmptyState title="No members" subtitle="Try a different search or filter." />
+        isLive && isLoadingData && members.length === 0 ? (
+          <EmptyState title="Loading members…" subtitle="Getting your academy roster." />
+        ) : isLive && loadError && members.length === 0 ? (
+          <>
+            <EmptyState title="Couldn't load members" subtitle={loadError} />
+            <Spacer size="sm" />
+            <Button label="Try again" variant="secondary" onPress={() => void refresh()} />
+          </>
+        ) : (
+          <EmptyState
+            title="No members"
+            subtitle={
+              members.length === 0
+                ? 'Members appear here after they join your academy in the My Gi app.'
+                : 'Try a different search or filter.'
+            }
+          />
+        )
       ) : (
         <View style={styles.list}>
           {filtered.map((member, index) => (

@@ -8,8 +8,9 @@ import {
 } from 'react';
 
 import {
-  createCoachNotesRepository,
-  createMemberDevelopmentRepository,
+  createMemoryCoachNotesRepository,
+  createMemoryMemberDevelopmentRepository,
+  createSupabaseCoachNotesRepository,
   useAuth,
   type AddStripeInput,
   type CoachNote,
@@ -20,7 +21,9 @@ import {
   type UpdateCompetitionProfileInput,
 } from '@openmat/shared';
 
+import { createLiveMemberDevelopmentRepository } from '../live/coachLive';
 import { COACH_ACADEMY_ID } from '../mocks/coachData';
+import { useCoachData } from './CoachDataProvider';
 import {
   MOCK_ACADEMY_ROLES,
   MOCK_COMPETITION_PROFILES,
@@ -51,19 +54,25 @@ const MemberDevelopmentContext =
 
 export function MemberDevelopmentProvider({ children }: PropsWithChildren) {
   const { user } = useAuth();
+  const { isLive, liveAcademy } = useCoachData();
+  const liveAcademyId = isLive ? (liveAcademy?.academyId ?? null) : null;
   const [revision, setRevision] = useState(0);
 
   const notesRepo = useMemo(
     () =>
-      createCoachNotesRepository(
-        MOCK_MEMBERS.flatMap((member) => member.coachNotes),
-      ),
-    [],
+      liveAcademyId
+        ? createSupabaseCoachNotesRepository()
+        : createMemoryCoachNotesRepository(
+            MOCK_MEMBERS.flatMap((member) => member.coachNotes),
+          ),
+    [liveAcademyId],
   );
 
   const developmentRepo = useMemo(
     () =>
-      createMemberDevelopmentRepository(
+      liveAcademyId
+        ? createLiveMemberDevelopmentRepository(liveAcademyId, notesRepo)
+        : createMemoryMemberDevelopmentRepository(
         {
           development: MOCK_MEMBER_DEVELOPMENT,
           history: MOCK_PROMOTION_HISTORY,
@@ -73,16 +82,16 @@ export function MemberDevelopmentProvider({ children }: PropsWithChildren) {
         },
         notesRepo,
       ),
-    [notesRepo],
+    [liveAcademyId, notesRepo],
   );
 
   const author = useMemo(
     () => ({
       id: user?.id ?? 'guest-coach-user',
       name: user?.fullName ?? 'Coach Rivera',
-      academyId: COACH_ACADEMY_ID,
+      academyId: liveAcademyId ?? COACH_ACADEMY_ID,
     }),
-    [user?.fullName, user?.id],
+    [liveAcademyId, user?.fullName, user?.id],
   );
 
   const bump = useCallback(() => {
