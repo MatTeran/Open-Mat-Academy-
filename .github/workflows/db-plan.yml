@@ -1,0 +1,69 @@
+name: "Database: practice run against live snapshot"
+
+# SAFE: never changes the live database. Takes a snapshot of the live schema,
+# restores it into a throwaway local database, then tries each migration in
+# this repo on top of it and reports which ones apply cleanly.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/db-launch]
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Check secrets are present
+        run: |
+          missing=0
+          for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD PROJECT_REF; do
+            if [ -z "${!v}" ]; then echo "MISSING SECRET: $v"; missing=1; fi
+          done
+          exit $missing
+
+      - name: Snapshot live database (read-only)
+        run: |
+          supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+          supabase db dump --linked -f live_schema.sql
+          supabase db dump --linked --data-only -f live_data.sql
+          echo "Live schema: $(wc -l < live_schema.sql) lines; data: $(wc -l < live_data.sql) lines"
+          echo "== Tables with data in the live database =="
+          grep -oE '^COPY "public"\."[a-z_]+"|^INSERT INTO "public"\."[a-z_]+"' live_data.sql | sort | uniq -c || true
+          echo "== Migration history recorded on live =="
+          grep -A3 'schema_migrations' live_data.sql | head -20 || true
+
+      - name: Restore snapshot into a throwaway local database
+        run: |
+          mkdir -p /tmp/repo-migrations && mv supabase/migrations/*.sql /tmp/repo-migrations/
+          supabase db start
+          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          psql "$DB" -q -v ON_ERROR_STOP=0 -f live_schema.sql > restore.log 2>&1 || true
+          echo "Restore warnings/errors: $(grep -c ERROR restore.log || true)"
+          grep ERROR restore.log | head -20 || true
+
+      - name: Try every repo migration on top of the live snapshot
+        run: |
+          DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          ok=0; bad=0
+          for f in $(ls /tmp/repo-migrations/*.sql | sort); do
+            name=$(basename "$f")
+            if psql "$DB" -q -v ON_ERROR_STOP=1 -1 -f "$f" > "/tmp/$name.log" 2>&1; then
+              echo "PASS  $name"; ok=$((ok+1))
+            else
+              echo "FAIL  $name"; bad=$((bad+1))
+              grep -E "ERROR|DETAIL|HINT|LINE" "/tmp/$name.log" | head -6 | sed 's/^/        /'
+            fi
+          done
+          echo "SUMMARY: $ok applied cleanly, $bad failed (on a copy; live untouched)"
+
+      - name: Run security and signup checks on the result
+        run: |
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f supabase/tests/security_checks.sql || echo "SECURITY CHECKS FAILED"

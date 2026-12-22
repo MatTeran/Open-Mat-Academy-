@@ -65,18 +65,26 @@ create index if not exists member_development_member_idx
 
 alter table public.member_development enable row level security;
 
+drop policy if exists "Members can read own development" on public.member_development;
+
 create policy "Members can read own development"
   on public.member_development for select to authenticated
   using (member_id = auth.uid() or public.is_coach_role());
+
+drop policy if exists "Coaches can insert development" on public.member_development;
 
 create policy "Coaches can insert development"
   on public.member_development for insert to authenticated
   with check (public.is_coach_role());
 
+drop policy if exists "Coaches can update development" on public.member_development;
+
 create policy "Coaches can update development"
   on public.member_development for update to authenticated
   using (public.is_coach_role())
   with check (public.is_coach_role());
+
+drop policy if exists "Managers can delete development" on public.member_development;
 
 create policy "Managers can delete development"
   on public.member_development for delete to authenticated
@@ -106,18 +114,26 @@ create index if not exists promotion_history_coach_idx
 
 alter table public.promotion_history enable row level security;
 
+drop policy if exists "Members can read own promotion history" on public.promotion_history;
+
 create policy "Members can read own promotion history"
   on public.promotion_history for select to authenticated
   using (member_id = auth.uid() or public.is_coach_role());
+
+drop policy if exists "Coaches can insert promotion history" on public.promotion_history;
 
 create policy "Coaches can insert promotion history"
   on public.promotion_history for insert to authenticated
   with check (public.is_coach_role() and coach_id = auth.uid());
 
+drop policy if exists "Managers can update promotion history" on public.promotion_history;
+
 create policy "Managers can update promotion history"
   on public.promotion_history for update to authenticated
   using (public.is_manager_role())
   with check (public.is_manager_role());
+
+drop policy if exists "Managers can delete promotion history" on public.promotion_history;
 
 create policy "Managers can delete promotion history"
   on public.promotion_history for delete to authenticated
@@ -152,9 +168,13 @@ create index if not exists competition_profiles_team_idx
 
 alter table public.competition_profiles enable row level security;
 
+drop policy if exists "Members can read own competition profile" on public.competition_profiles;
+
 create policy "Members can read own competition profile"
   on public.competition_profiles for select to authenticated
   using (member_id = auth.uid() or public.is_coach_role());
+
+drop policy if exists "Coaches can manage competition profiles" on public.competition_profiles;
 
 create policy "Coaches can manage competition profiles"
   on public.competition_profiles for all to authenticated
@@ -191,9 +211,13 @@ create index if not exists academy_roles_role_idx
 
 alter table public.academy_roles enable row level security;
 
+drop policy if exists "Members can read own academy roles" on public.academy_roles;
+
 create policy "Members can read own academy roles"
   on public.academy_roles for select to authenticated
   using (member_id = auth.uid() or public.is_coach_role());
+
+drop policy if exists "Coaches can manage academy roles" on public.academy_roles;
 
 create policy "Coaches can manage academy roles"
   on public.academy_roles for all to authenticated

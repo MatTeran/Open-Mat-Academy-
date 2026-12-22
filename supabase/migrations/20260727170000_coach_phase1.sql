@@ -61,17 +61,23 @@ create index if not exists announcements_status_idx
 
 alter table public.announcements enable row level security;
 
+drop policy if exists "Published announcements are readable by authenticated users" on public.announcements;
+
 create policy "Published announcements are readable by authenticated users"
   on public.announcements
   for select
   to authenticated
   using (status = 'published' or author_id = auth.uid() or public.is_coach_role());
 
+drop policy if exists "Coaches can insert announcements" on public.announcements;
+
 create policy "Coaches can insert announcements"
   on public.announcements
   for insert
   to authenticated
   with check (public.is_coach_role() and author_id = auth.uid());
+
+drop policy if exists "Coaches can update announcements" on public.announcements;
 
 create policy "Coaches can update announcements"
   on public.announcements
@@ -136,11 +142,15 @@ create index if not exists coach_classes_academy_idx
 
 alter table public.coach_classes enable row level security;
 
+drop policy if exists "Authenticated users can read classes" on public.coach_classes;
+
 create policy "Authenticated users can read classes"
   on public.coach_classes
   for select
   to authenticated
   using (true);
+
+drop policy if exists "Coaches can manage classes" on public.coach_classes;
 
 create policy "Coaches can manage classes"
   on public.coach_classes
@@ -176,11 +186,15 @@ create index if not exists attendance_member_idx
 
 alter table public.attendance enable row level security;
 
+drop policy if exists "Coaches can read attendance" on public.attendance;
+
 create policy "Coaches can read attendance"
   on public.attendance
   for select
   to authenticated
   using (public.is_coach_role() or member_id = auth.uid());
+
+drop policy if exists "Coaches can write attendance" on public.attendance;
 
 create policy "Coaches can write attendance"
   on public.attendance
@@ -208,11 +222,15 @@ create index if not exists coach_notes_member_idx
 
 alter table public.coach_notes enable row level security;
 
+drop policy if exists "Only coaches can read private notes" on public.coach_notes;
+
 create policy "Only coaches can read private notes"
   on public.coach_notes
   for select
   to authenticated
   using (public.is_coach_role());
+
+drop policy if exists "Only coaches can write private notes" on public.coach_notes;
 
 create policy "Only coaches can write private notes"
   on public.coach_notes

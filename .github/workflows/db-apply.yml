@@ -1,0 +1,31 @@
+name: "Database: apply updates to LIVE"
+
+# Changes the live database. Run manually only, typing APPLY.
+# Backups: Supabase Pro keeps daily backups (Database > Backups).
+# Nothing from the database is uploaded or printed by this workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type APPLY to change the live database'
+        required: true
+
+jobs:
+  apply:
+    if: ${{ github.event.inputs.confirm == 'APPLY' }}
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Link project
+        run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+      - name: Apply migrations
+        run: yes | supabase db push --linked --include-all --password "$SUPABASE_DB_PASSWORD"
+      - name: Show migration history now on live
+        run: supabase migration list --linked --password "$SUPABASE_DB_PASSWORD"
