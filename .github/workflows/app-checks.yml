@@ -1,0 +1,49 @@
+name: App checks
+
+# Builds the real app bundles and clicks through the Member app in a browser,
+# so problems that only show up in a finished build are caught before TestFlight.
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+jobs:
+  bundles:
+    name: iOS bundles are connected to the live database
+    runs-on: ubuntu-latest
+    env:
+      # Placeholder values: we only check that build settings reach the bundle.
+      EXPO_PUBLIC_SUPABASE_URL: https://bundle-check.example
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_bundlecheck
+      EXPO_PUBLIC_OWNER_LOGIN_PASSWORD: owner-password-must-not-ship
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Build Member bundle
+        run: npx expo export --platform ios --no-bytecode --output-dir /tmp/member
+      - name: Build Coach bundle
+        if: always()
+        working-directory: apps/coach
+        run: npx expo export --platform ios --no-bytecode --output-dir /tmp/coach
+      - name: Check both bundles
+        if: always()
+        run: node qa/check-bundles.mjs /tmp/member /tmp/coach
+
+  screens:
+    name: Member app screens (browser)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save --no-audit --no-fund react-native-web@0.21.2 playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: npx expo export --platform web --output-dir /tmp/web
+      - name: Click through the app
+        run: node qa/screens.mjs /tmp/web /tmp/shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: member-app-screens, path: /tmp/shots, retention-days: 7 }

@@ -1,0 +1,138 @@
+// Clicks through the exported Member app (sample data, guest mode) in a phone-sized browser.
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import { chromium } from 'playwright';
+
+const [webDir, shotDir] = process.argv.slice(2);
+mkdirSync(shotDir, { recursive: true });
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ttf': 'font/ttf', '.jpg': 'image/jpeg' };
+const server = createServer((req, res) => {
+  const path = join(webDir, decodeURIComponent(req.url.split('?')[0]));
+  const file = existsSync(path) && statSync(path).isFile() ? path : join(webDir, 'index.html');
+  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
+  res.end(readFileSync(file));
+}).listen(4173);
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, colorScheme: 'light' });
+const errors = [];
+page.on('pageerror', (error) => errors.push(error.message));
+
+let failed = 0;
+async function test(name, run) {
+  try {
+    await run();
+    console.log(`PASS  ${name}`);
+  } catch (error) {
+    failed += 1;
+    console.log(`FAIL  ${name} — ${String(error.message).split('\n')[0]}`);
+  }
+}
+const shot = (name) => page.screenshot({ path: join(shotDir, `${name}.png`) });
+const must = (ok, message) => { if (!ok) throw new Error(message); };
+const tab = async (name) => { await page.getByRole('tab', { name }).or(page.getByRole('button', { name })).or(page.getByRole('link', { name })).first().click(); await page.waitForTimeout(900); };
+
+/** WCAG contrast between an element's text and the first solid background behind it. */
+const contrast = (locator) => locator.evaluate((el) => {
+  const parse = (c) => (c.match(/[\d.]+/g) ?? []).map(Number);
+  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const leaf = [...el.querySelectorAll('*'), el].find((n) => [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim())) ?? el;
+  const fg = parse(getComputedStyle(leaf).color);
+  let node = leaf, bg = [255, 255, 255];
+  while (node) { const c = parse(getComputedStyle(node).backgroundColor); if (c.length && (c[3] ?? 1) > 0.9) { bg = c; break; } node = node.parentElement; }
+  const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+  return (a + 0.05) / (b + 0.05);
+});
+
+await page.goto('http://localhost:4173/');
+await page.waitForTimeout(3500);
+await shot('01-sign-in');
+
+await test('Sign-in screen has no pre-filled email or password', async () => {
+  for (const input of await page.locator('input').all()) must((await input.inputValue()) === '', 'a sign-in box is pre-filled');
+});
+await test('Sign-in screen has no developer text', async () => {
+  must(!/supabase|\.env|prefilled/i.test(await page.locator('body').innerText()), 'developer wording is showing');
+});
+await test('Guest can open the app', async () => {
+  await page.getByRole('button', { name: /guest|sample|look around/i }).first().click();
+  await page.waitForTimeout(2500);
+  await shot('02-home');
+});
+
+await test('Schedule: Reserve button is readable and big enough to tap', async () => {
+  await tab(/schedule/i);
+  // Next week, so classes are never in the past.
+  await page.getByRole('button', { name: 'Show next week' }).click();
+  await page.waitForTimeout(700);
+  await shot('03-schedule');
+  const button = page.getByRole('button', { name: /^reserve/i }).first();
+  await button.scrollIntoViewIfNeeded();
+  const box = await button.boundingBox();
+  must(box.height >= 44, `button is only ${Math.round(box.height)} px tall`);
+  must(box.width >= 200, `button is only ${Math.round(box.width)} px wide`);
+  const ratio = await contrast(button);
+  must(ratio >= 4.5, `text contrast is only ${ratio.toFixed(1)}:1`);
+});
+await test('Schedule: only Jiu Jitsu classes and no Band App notes', async () => {
+  const text = await page.locator('body').innerText();
+  must(!/band app/i.test(text), 'Band App note is showing');
+  must(!/boxing|muay thai|tae kwon|peak performance|wrestling/i.test(text), 'a non Jiu Jitsu class is showing');
+});
+await test('Schedule: reserving a class shows it as reserved', async () => {
+  await page.getByRole('button', { name: /^reserve/i }).first().click();
+  await page.waitForTimeout(900);
+  const confirm = page.getByRole('button', { name: /reserve \d+ spot/i });
+  if (!(await confirm.count())) {
+    const you = page.getByText('You', { exact: true }).last();
+    if (await you.count()) { await you.click(); await page.waitForTimeout(300); }
+  }
+  if (await confirm.count()) await confirm.first().click();
+  await page.waitForTimeout(1500);
+  await shot('04-reserved');
+  must(/reserved/i.test(await page.locator('body').innerText()), 'class did not change to reserved');
+});
+
+await test('Log: each training partner is one row', async () => {
+  await tab(/^log/i);
+  await page.waitForTimeout(800);
+  await page.getByRole('radio', { name: 'Show charts' }).first().click();
+  await page.waitForTimeout(700);
+  const row = page.getByRole('button', { name: /rounds?\. open details/i }).first();
+  await row.scrollIntoViewIfNeeded();
+  await shot('05-partners');
+  const box = await row.boundingBox();
+  must(box.height < 90, `row is ${Math.round(box.height)} px tall, so it is stacking`);
+});
+await test('Log: each technique is one row', async () => {
+  const row = page.getByRole('button', { name: /in 8 weeks.*open details/i }).first();
+  await row.scrollIntoViewIfNeeded();
+  await shot('06-techniques');
+  const box = await row.boundingBox();
+  must(box.height < 90, `row is ${Math.round(box.height)} px tall, so it is stacking`);
+});
+
+await test('Profile: adding a child with a kids belt works', async () => {
+  await tab(/^profile/i);
+  await page.getByText('Linked Family').first().click();
+  await page.waitForTimeout(700);
+  await page.getByRole('button', { name: 'Add family member' }).first().click();
+  await page.waitForTimeout(700);
+  await page.getByPlaceholder(/mia/i).fill('Test Kid');
+  await page.getByText('Grey', { exact: true }).last().click();
+  await shot('07-add-child');
+  const save = page.getByRole('button', { name: 'Add family member' }).last();
+  const box = await save.boundingBox();
+  must(box.y + box.height <= 852, 'Save button is off the screen');
+  await save.click();
+  await page.waitForTimeout(900);
+  await shot('08-child-saved');
+  must(/Test Kid/.test(await page.locator('body').innerText()), 'child was not added');
+});
+await test('No crashes while clicking through', async () => must(errors.length === 0, errors[0]));
+
+console.log(`\nSUMMARY ${failed} failed`);
+await browser.close();
+server.close();
+process.exit(failed ? 1 : 0);
