@@ -110,6 +110,8 @@ const styles = StyleSheet.create({
   axis: {
     // Wider than its bar: the labels either side are blank.
     width: 64,
+    maxWidth: 64,
+    flexShrink: 0,
     textAlign: 'center',
     fontFamily: fontFamilies.medium,
     fontSize: 10,

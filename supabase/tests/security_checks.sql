@@ -848,7 +848,15 @@ do $$ declare v jsonb; w jsonb; n int; begin
     perform public.platform_review_gym_listing(v ->> 'academy_id', true);
     raise exception 'FAIL: owner approved their own listing';
   exception when insufficient_privilege then null; end;
-  update public.academies set is_listed = true where id = v ->> 'academy_id';
+  begin
+    update public.academies set is_listed = true where id = v ->> 'academy_id';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.academies set listing_review = 'approved' where id = v ->> 'academy_id';
+  exception when insufficient_privilege then null; end;
+  begin
+    update public.academies set is_listed = true where id = v ->> 'academy_id';
+  exception when insufficient_privilege then null; end;
   select count(*) into n from public.search_academies('Riverbank');
   if n <> 0 then raise exception 'FAIL: owner listed their own gym'; end if;
   perform public.register_my_gym('Second Gym'); perform public.register_my_gym('Third Gym');

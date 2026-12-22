@@ -117,7 +117,7 @@ await test('Log: each technique is one row', async () => {
 });
 
 await test('Profile: adding a child with a kids belt works', async () => {
-  await tab(/^profile/i);
+  await tab(/profile/i);
   await shot('07-profile');
   await page.getByText('Linked Family').filter({ visible: true }).first().click();
   await page.waitForTimeout(700);
@@ -135,10 +135,10 @@ await test('Profile: adding a child with a kids belt works', async () => {
   must(/Test Kid/.test(await page.locator('body').innerText()), 'child was not added');
 });
 await test('Community, Journey and dark mode open without problems', async () => {
-  await tab(/^community/i);
+  await tab(/community/i);
   await shot('10-community');
   await page.emulateMedia({ colorScheme: 'dark' });
-  await tab(/^schedule/i);
+  await tab(/schedule/i);
   await shot('11-schedule-dark');
   const ratio = await contrast(page.getByRole('button', { name: /^reserve a spot/i }).filter({ visible: true }).first());
   must(ratio >= 4.5, `dark mode button contrast is only ${ratio.toFixed(1)}:1`);

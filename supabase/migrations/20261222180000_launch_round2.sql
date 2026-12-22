@@ -333,6 +333,39 @@ $$;
 revoke all on function public.register_my_gym(text, text, text, text, text, text, text) from public, anon;
 grant execute on function public.register_my_gym(text, text, text, text, text, text, text) to authenticated;
 
+-- Gym owners and managers can edit their gym, but not the fields My Gi
+-- controls. (Before this, an owner could list their own gym or lift a
+-- suspension by editing the row directly.)
+create or replace function public.academies_guard_platform_fields()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or public.can_write_platform() then
+    return new;
+  end if;
+  if new.status is distinct from old.status
+     or new.organization_id is distinct from old.organization_id
+     or new.signup_source is distinct from old.signup_source
+     or new.listing_review is distinct from old.listing_review then
+    raise exception 'Only My Gi can change that.' using errcode = '42501';
+  end if;
+  -- A gym may always hide itself. Showing it again needs an approved review
+  -- (gyms My Gi set up by hand have no review and may choose freely).
+  if new.is_listed and not old.is_listed and coalesce(old.listing_review, 'approved') <> 'approved' then
+    raise exception 'My Gi checks new gyms before they show in search.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.academies_guard_platform_fields() from public, anon, authenticated;
+drop trigger if exists academies_guard_platform_fields on public.academies;
+create trigger academies_guard_platform_fields
+  before update on public.academies
+  for each row execute function public.academies_guard_platform_fields();
+
 -- My Gi staff check a new gym, then list it in the app's search (or not).
 create or replace function public.platform_review_gym_listing(p_academy_id text, p_approve boolean)
 returns void
