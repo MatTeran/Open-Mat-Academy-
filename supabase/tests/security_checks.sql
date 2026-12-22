@@ -702,6 +702,17 @@ do $$ begin
 end $$;
 
 
+-- 12) Signed-in users have table access to family_members (rows still RLS) --
+reset role;
+do $$ begin
+  if not has_table_privilege('authenticated', 'public.family_members', 'SELECT') then
+    raise exception 'FAIL: authenticated cannot select family_members (attendance reads would break)';
+  end if;
+  if has_table_privilege('anon', 'public.family_members', 'SELECT') then
+    raise exception 'FAIL: anon can select family_members';
+  end if;
+end $$;
+
 rollback;
 
 \echo 'All security checks passed.'
