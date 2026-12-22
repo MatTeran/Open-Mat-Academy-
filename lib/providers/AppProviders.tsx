@@ -11,6 +11,7 @@ import { MembershipProvider } from './MembershipProvider';
 import { NotificationProvider } from './NotificationProvider';
 import { ProfileProvider } from './ProfileProvider';
 import { ReservationProvider } from './ReservationProvider';
+import { ScheduleProvider } from './ScheduleProvider';
 import { ThemeProvider, useAppTheme } from './ThemeProvider';
 import { WorkoutProvider } from './WorkoutProvider';
 
@@ -27,11 +28,13 @@ function ThemedRoot({ children }: PropsWithChildren) {
             <NotificationProvider>
               <CommunityProvider>
                 <WorkoutProvider>
-                  <ReservationProvider>
-                    <ProfileProvider>
-                      <JourneyProvider>{children}</JourneyProvider>
-                    </ProfileProvider>
-                  </ReservationProvider>
+                  <ScheduleProvider>
+                    <ReservationProvider>
+                      <ProfileProvider>
+                        <JourneyProvider>{children}</JourneyProvider>
+                      </ProfileProvider>
+                    </ReservationProvider>
+                  </ScheduleProvider>
                 </WorkoutProvider>
               </CommunityProvider>
             </NotificationProvider>

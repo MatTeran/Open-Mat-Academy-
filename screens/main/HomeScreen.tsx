@@ -7,7 +7,7 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Alert, StyleSheet, View } from 'react-native';
 
 import {
   AcademyHero,
@@ -25,7 +25,15 @@ import {
   TrainingStreakCard,
   W1NextClassCard,
 } from '../../components';
-import { useAuth, useNotifications, useProfile, useReservations } from '../../hooks';
+import {
+  CHECK_IN_OPENS_MINUTES,
+  useAuth,
+  useMembership,
+  useNotifications,
+  useProfile,
+  useReservations,
+  useSchedule,
+} from '../../hooks';
 import {
   buildNextClassSummary,
   HOME_USER_SUMMARY,
@@ -38,14 +46,15 @@ import type {
   HomeUserSummary,
   NextClassReservationStatus,
 } from '../../types/home';
+import type { ScheduleClass } from '../../types/schedule';
 import {
   formatClock,
-  getClassesForDay,
+  getClassDurationMinutes,
   getFirstName,
   getGreeting,
   getMotivationalMessage,
-  getScheduleClassById,
-  getWeekdayFromDate,
+  nextClassCardModelFor,
+  sortByStart,
 } from '../../utils';
 
 type HomeNavigation = CompositeNavigationProp<
@@ -89,7 +98,9 @@ export function HomeScreen() {
     openSettings,
     unreadCount,
   } = useNotifications();
-  const { isReserved, reserveClass } = useReservations();
+  const { isReserved, isCheckedIn, reserveClass, checkIn } = useReservations();
+  const schedule = useSchedule();
+  const { activeMembership } = useMembership();
 
   // Recompute the next class as time passes and whenever Home regains focus.
   const [clock, setClock] = useState(() => Date.now());
@@ -100,13 +111,55 @@ export function HomeScreen() {
       return () => clearInterval(timer);
     }, []),
   );
-  const NEXT_CLASS_SUMMARY = useMemo(() => buildNextClassSummary(new Date(clock)), [clock]);
+  // Live academy: a reserved class whose check-in is open comes first, then the next class.
+  const liveNext = useMemo((): { classItem: ScheduleClass; startsAt: Date } | null => {
+    if (!schedule.isLive) {
+      return null;
+    }
+    const now = new Date(clock);
+    const openReserved = schedule.classes.find((item) => {
+      const startsAt = schedule.startsAtFor(item);
+      const endsAt =
+        startsAt.getTime() + getClassDurationMinutes(item.startTime, item.endTime) * 60_000;
+      return (
+        isReserved(item.id, startsAt) &&
+        now.getTime() >= startsAt.getTime() - CHECK_IN_OPENS_MINUTES * 60_000 &&
+        now.getTime() <= endsAt
+      );
+    });
+    if (openReserved) {
+      return { classItem: openReserved, startsAt: schedule.startsAtFor(openReserved) };
+    }
+    return schedule.nextClass(now);
+  }, [clock, isReserved, schedule]);
+  const liveAcademyName = activeMembership?.academyName ?? 'Your academy';
+  const NEXT_CLASS_SUMMARY = useMemo(
+    () =>
+      buildNextClassSummary(
+        new Date(clock),
+        schedule.isLive
+          ? { next: nextClassCardModelFor(liveNext, liveAcademyName), location: liveAcademyName }
+          : undefined,
+      ),
+    [clock, liveAcademyName, liveNext, schedule.isLive],
+  );
   const nextStartsAt = useMemo(
     () => new Date(NEXT_CLASS_SUMMARY.startsAt),
     [NEXT_CLASS_SUMMARY.startsAt],
   );
   const nextReserved = isReserved(NEXT_CLASS_SUMMARY.id, nextStartsAt);
-  const checkInOpen = NEXT_CLASS_SUMMARY.status === 'soon';
+  const nextCheckedIn = isCheckedIn(NEXT_CLASS_SUMMARY.id, nextStartsAt);
+  const checkInOpen = schedule.isLive
+    ? Boolean(liveNext) &&
+      clock >= nextStartsAt.getTime() - CHECK_IN_OPENS_MINUTES * 60_000
+    : NEXT_CLASS_SUMMARY.status === 'soon';
+  const nextClassEmptyLabel = schedule.isLive && !liveNext
+    ? schedule.status === 'loading'
+      ? 'Loading classes…'
+      : schedule.status === 'error'
+        ? "Couldn't load classes"
+        : 'No upcoming classes'
+    : null;
   const navigation = useNavigation<HomeNavigation>();
 
   const [checkInPhase, setCheckInPhase] = useState<
@@ -123,7 +176,7 @@ export function HomeScreen() {
   );
 
   const reservationStatus: NextClassReservationStatus = useMemo(() => {
-    if (checkInPhase === 'checked_in') {
+    if (checkInPhase === 'checked_in' || nextCheckedIn) {
       return 'checked_in';
     }
     if (checkInPhase === 'check_in') {
@@ -134,7 +187,7 @@ export function HomeScreen() {
       return checkInOpen ? 'check_in' : 'reserved';
     }
     return 'available';
-  }, [checkInOpen, checkInPhase, nextReserved]);
+  }, [checkInOpen, checkInPhase, nextCheckedIn, nextReserved]);
 
   // A new next class starts fresh.
   useEffect(() => {
@@ -199,9 +252,7 @@ export function HomeScreen() {
     return ageMs < 1000 * 60 * 60 * 36;
   }, [featuredAnnouncement]);
 
-  const todayClasses = useMemo(() => {
-    return getClassesForDay(getWeekdayFromDate(new Date()), 'all');
-  }, []);
+  const todayClasses = useMemo(() => sortByStart(schedule.classesOn(new Date())), [schedule]);
 
   const todayPeekNextLabel = useMemo(() => {
     if (todayClasses.length === 0) {
@@ -235,10 +286,14 @@ export function HomeScreen() {
       return;
     }
 
+    if (nextClassEmptyLabel) {
+      return;
+    }
+    const scheduleClass = schedule.getClassById(NEXT_CLASS_SUMMARY.id);
+
     setActionLoading(true);
     try {
       if (reservationStatus === 'available') {
-        const scheduleClass = getScheduleClassById(NEXT_CLASS_SUMMARY.id);
         if (scheduleClass) {
           await reserveClass(scheduleClass, nextStartsAt);
         }
@@ -257,7 +312,11 @@ export function HomeScreen() {
       }
 
       if (reservationStatus === 'check_in') {
-        await wait(450);
+        if (scheduleClass) {
+          await checkIn(scheduleClass, nextStartsAt);
+        } else {
+          await wait(450);
+        }
         setCheckInPhase('checked_in');
         setWeeklyClassesCompleted((current) =>
           Math.min(current + 1, HOME_USER_SUMMARY.weeklyClassGoal),
@@ -280,6 +339,11 @@ export function HomeScreen() {
         );
         await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       }
+    } catch (error) {
+      Alert.alert(
+        reservationStatus === 'check_in' ? 'Check-in' : 'Reservation',
+        error instanceof Error ? error.message : 'Something went wrong. Please try again.',
+      );
     } finally {
       setActionLoading(false);
     }
@@ -331,6 +395,7 @@ export function HomeScreen() {
                   void handlePrimaryClassAction();
                 }}
                 onOpenDetails={() => navigation.navigate('Schedule')}
+                emptyLabel={nextClassEmptyLabel}
               />
             }
             right={

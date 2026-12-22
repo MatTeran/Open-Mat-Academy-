@@ -1,11 +1,19 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   createContext,
   PropsWithChildren,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
+
+import {
+  fetchPublishedAnnouncements,
+  type LiveAnnouncementRow,
+} from '../../services/supabase/liveData';
+import { useMembership } from './MembershipProvider';
 
 import {
   ANNOUNCEMENTS,
@@ -22,8 +30,27 @@ import type {
   Seminar,
 } from '../../types/community';
 
+const ANNOUNCEMENT_CACHE_PREFIX = '@my-gi/announcements/';
+
+export type AnnouncementsStatus = 'demo' | 'loading' | 'ready' | 'error';
+
+function mapLiveAnnouncement(row: LiveAnnouncementRow): Announcement {
+  return {
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    authorName: row.author_name,
+    createdAt: row.published_at ?? row.created_at,
+    pinned: row.category === 'urgent',
+    comments: [],
+  };
+}
+
 interface CommunityContextValue {
   announcements: Announcement[];
+  /** 'demo' shows sample posts; otherwise the academy's published announcements. */
+  announcementsStatus: AnnouncementsStatus;
+  refreshAnnouncements: () => Promise<void>;
   birthdays: MemberBirthday[];
   seminars: Seminar[];
   openMats: OpenMatSession[];
@@ -37,7 +64,52 @@ interface CommunityContextValue {
 const CommunityContext = createContext<CommunityContextValue | null>(null);
 
 export function CommunityProvider({ children }: PropsWithChildren) {
+  const { liveAcademyId } = useMembership();
   const [announcements, setAnnouncements] = useState(ANNOUNCEMENTS);
+  const [announcementsStatus, setAnnouncementsStatus] = useState<AnnouncementsStatus>('demo');
+
+  const refreshAnnouncements = useCallback(async () => {
+    if (!liveAcademyId) {
+      return;
+    }
+    const cacheKey = `${ANNOUNCEMENT_CACHE_PREFIX}${liveAcademyId}`;
+    try {
+      const rows = await fetchPublishedAnnouncements(liveAcademyId);
+      const mapped = rows.map(mapLiveAnnouncement);
+      // Keep comments typed on this phone during the session.
+      setAnnouncements((current) =>
+        mapped.map((item) => ({
+          ...item,
+          comments: current.find((existing) => existing.id === item.id)?.comments ?? [],
+        })),
+      );
+      setAnnouncementsStatus('ready');
+      AsyncStorage.setItem(cacheKey, JSON.stringify(mapped)).catch(() => undefined);
+    } catch {
+      try {
+        const raw = await AsyncStorage.getItem(cacheKey);
+        if (raw) {
+          setAnnouncements(JSON.parse(raw) as Announcement[]);
+          setAnnouncementsStatus('ready');
+          return;
+        }
+      } catch {
+        // ignore
+      }
+      setAnnouncementsStatus('error');
+    }
+  }, [liveAcademyId]);
+
+  useEffect(() => {
+    if (!liveAcademyId) {
+      setAnnouncements(ANNOUNCEMENTS);
+      setAnnouncementsStatus('demo');
+      return;
+    }
+    setAnnouncements([]);
+    setAnnouncementsStatus('loading');
+    void refreshAnnouncements();
+  }, [liveAcademyId, refreshAnnouncements]);
   const [seminars, setSeminars] = useState(SEMINARS);
   const [chatMessages, setChatMessages] = useState(TEAM_CHAT_MESSAGES);
 
@@ -114,6 +186,8 @@ export function CommunityProvider({ children }: PropsWithChildren) {
   const value = useMemo(
     () => ({
       announcements,
+      announcementsStatus,
+      refreshAnnouncements,
       birthdays: BIRTHDAYS,
       seminars,
       openMats: OPEN_MATS,
@@ -126,6 +200,8 @@ export function CommunityProvider({ children }: PropsWithChildren) {
     [
       addComment,
       announcements,
+      announcementsStatus,
+      refreshAnnouncements,
       chatMessages,
       getAnnouncement,
       seminars,

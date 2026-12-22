@@ -6,6 +6,7 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import {
   AttendeePickerSheet,
   Banner,
+  Button,
   ClassCard,
   FadeIn,
   MyClassesStrip,
@@ -28,7 +29,9 @@ import {
   SELF_ATTENDEE_ID,
   useAppTheme,
   useProfile,
+  useMembership,
   useReservations,
+  useSchedule,
 } from '../../hooks';
 import { fontFamilies, spacing } from '../../lib/theme';
 import type {
@@ -39,8 +42,6 @@ import type {
   Weekday,
 } from '../../types/schedule';
 import {
-  getClassesForDay,
-  getClassesForWeek,
   getNextWeekAnchor,
   getThisWeekAnchor,
   getWeekDates,
@@ -49,16 +50,6 @@ import {
 } from '../../utils/schedule';
 
 type ListFocus = 'all' | 'mine';
-
-function classStartsAt(
-  item: ScheduleClass,
-  weekDates: Record<Weekday, Date>,
-): Date {
-  const dayDate = new Date(weekDates[item.day]);
-  const [hours, minutes] = item.startTime.split(':').map(Number);
-  dayDate.setHours(hours, minutes, 0, 0);
-  return dayDate;
-}
 
 function filterSummary(
   program: ScheduleFilter,
@@ -84,6 +75,13 @@ function filterSummary(
 
 export function ScheduleScreen() {
   const { colors } = useAppTheme();
+  const schedule = useSchedule();
+  const { activeMembership } = useMembership();
+  const classStartsAt = (item: ScheduleClass, dates: Record<Weekday, Date>) =>
+    schedule.startsAtFor(item, dates);
+  const academyLabel = schedule.isLive
+    ? (activeMembership?.academyName ?? 'Your academy')
+    : `${ACADEMY.brandName} · ${ACADEMY.city.replace(', CA', '')}`;
   const {
     hasAnyReservation,
     getAttendees,
@@ -135,7 +133,12 @@ export function ScheduleScreen() {
   const [giFilter, setGiFilter] = useState<ScheduleGiFilter>('all');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [listFocus, setListFocus] = useState<ListFocus>('all');
-  const [banner, setBanner] = useState<string | null>(null);
+  const [banner, setBannerMessage] = useState<string | null>(null);
+  const [bannerTone, setBannerTone] = useState<'success' | 'error'>('success');
+  const setBanner = (message: string | null, tone: 'success' | 'error' = 'success') => {
+    setBannerTone(tone);
+    setBannerMessage(message);
+  };
 
   const weekAnchor = useMemo(
     () => (weekOffset === 0 ? getThisWeekAnchor() : getNextWeekAnchor()),
@@ -157,14 +160,17 @@ export function ScheduleScreen() {
   }, [weekDates]);
 
   const dayClasses = useMemo(
-    () => getClassesForDay(selectedDay, filter, giFilter),
-    [filter, giFilter, selectedDay],
+    () => schedule.classesForDay(selectedDay, weekDates, filter, giFilter),
+    [filter, giFilter, schedule, selectedDay, weekDates],
   );
 
   const weekClasses = useMemo(
-    () => getClassesForWeek(filter, giFilter),
-    [filter, giFilter],
+    () => schedule.classesForWeek(weekDates, filter, giFilter),
+    [filter, giFilter, schedule, weekDates],
   );
+
+  const liveLoading = schedule.isLive && schedule.status === 'loading';
+  const liveError = schedule.isLive && schedule.status === 'error';
 
   const summary = filterSummary(filter, giFilter);
 
@@ -180,10 +186,16 @@ export function ScheduleScreen() {
   const isPast = (startsAt: Date) => startsAt.getTime() <= Date.now();
 
   /** Spots left for this occurrence after counting this account's reservations. */
-  const spotsLeftFor = (item: ScheduleClass, startsAt: Date): number | undefined =>
-    typeof item.spotsLeft === 'number'
-      ? Math.max(0, item.spotsLeft - getAttendees(item.id, startsAt).length)
-      : undefined;
+  const spotsLeftFor = (item: ScheduleClass, startsAt: Date): number | undefined => {
+    if (typeof item.spotsLeft !== 'number') {
+      return undefined;
+    }
+    // Live counts already include the member's own spot; family spots are on this phone.
+    const mine = getAttendees(item.id, startsAt).filter(
+      (id) => !(item.date && id === SELF_ATTENDEE_ID),
+    ).length;
+    return Math.max(0, item.spotsLeft - mine);
+  };
 
   const handleReserve = async (item: ScheduleClass) => {
     const startsAt = classStartsAt(item, weekDates);
@@ -204,7 +216,7 @@ export function ScheduleScreen() {
       setBanner(`Reserved · ${item.title}`);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (error) {
-      setBanner(error instanceof Error ? error.message : 'Could not reserve that class.');
+      setBanner(error instanceof Error ? error.message : 'Could not reserve that class.', 'error');
     }
   };
 
@@ -215,9 +227,17 @@ export function ScheduleScreen() {
         text: 'Cancel spot',
         style: 'destructive',
         onPress: () => {
-          void cancelReservation(item.id, startsAt);
-          setBanner(`Canceled · ${item.title}`);
-          void Haptics.selectionAsync();
+          cancelReservation(item.id, startsAt)
+            .then(() => {
+              setBanner(`Canceled · ${item.title}`);
+              void Haptics.selectionAsync();
+            })
+            .catch((error: unknown) => {
+              setBanner(
+                error instanceof Error ? error.message : 'Could not cancel that reservation.',
+                'error',
+              );
+            });
         },
       },
     ]);
@@ -243,7 +263,10 @@ export function ScheduleScreen() {
     try {
       await setClassAttendees(item, startsAt, attendeeIds);
     } catch (error) {
-      setBanner(error instanceof Error ? error.message : 'Could not update that reservation.');
+      setBanner(
+        error instanceof Error ? error.message : 'Could not update that reservation.',
+        'error',
+      );
       return;
     }
     if (attendeeIds.length === 0) {
@@ -269,14 +292,14 @@ export function ScheduleScreen() {
     <Screen scroll contentStyle={styles.content}>
       <FadeIn>
         <Text style={[styles.brand, { color: colors.goldAccent }]}>
-          {ACADEMY.brandName.toUpperCase()} ·{' '}
-          {ACADEMY.city.replace(', CA', '').toUpperCase()}
+          {academyLabel.toUpperCase()}
         </Text>
         <Text variant="hero" style={styles.hero}>
           Schedule
         </Text>
         <Text variant="bodyMuted">
-          {weekOffset === 0 ? 'This week' : 'Next week'} · Tracy academy floor
+          {weekOffset === 0 ? 'This week' : 'Next week'} ·{' '}
+          {schedule.isLive ? 'Reserve a spot, then check in at the gym' : 'Tracy academy floor'}
         </Text>
       </FadeIn>
 
@@ -466,13 +489,38 @@ export function ScheduleScreen() {
       {banner ? (
         <>
           <Spacer size="md" />
-          <Banner tone="success" message={banner} />
+          <Banner tone={bannerTone} message={banner} />
         </>
       ) : null}
 
       <Spacer size="md" />
 
-      {listFocus === 'mine' ? (
+      {schedule.isLive && schedule.isOffline && !liveError ? (
+        <>
+          <Banner
+            tone="info"
+            message="Showing your saved schedule. We'll update it when you're back online."
+          />
+          <Spacer size="md" />
+        </>
+      ) : null}
+
+      {listFocus === 'all' && liveLoading ? (
+        <View style={styles.empty}>
+          <Text variant="bodyMuted">Loading this week's classes…</Text>
+        </View>
+      ) : listFocus === 'all' && liveError ? (
+        <View style={styles.empty}>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>
+            Couldn't load the schedule
+          </Text>
+          <Text variant="bodyMuted">
+            {schedule.errorMessage ?? 'Check your connection and try again.'}
+          </Text>
+          <Spacer size="md" />
+          <Button label="Try again" variant="secondary" onPress={() => void schedule.refresh()} />
+        </View>
+      ) : listFocus === 'mine' ? (
         upcomingReserved.length === 0 ? (
           <View style={styles.empty}>
             <Text style={[styles.emptyTitle, { color: colors.text }]}>
@@ -533,7 +581,9 @@ export function ScheduleScreen() {
         dayClasses.length === 0 ? (
           <View style={styles.empty}>
             <Text variant="bodyMuted">
-              No classes match this filter for {getWeekdayLabel(selectedDay)}.
+              {schedule.isLive && filter === 'all' && giFilter === 'all'
+                ? `No classes on ${getWeekdayLabel(selectedDay)}.`
+                : `No classes match this filter for ${getWeekdayLabel(selectedDay)}.`}
             </Text>
           </View>
         ) : (

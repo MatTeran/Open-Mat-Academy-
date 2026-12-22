@@ -5,6 +5,7 @@ import type {
   QuickAction,
   UpcomingEvent,
 } from '../../types/home';
+import type { NextClass } from '../../types/home';
 import { toNextClassCardModel } from '../../utils/schedule';
 
 export const HOME_USER_SUMMARY: HomeUserSummary = {
@@ -26,20 +27,25 @@ export const CHECK_IN_WINDOW_MINUTES = 30;
  * Next class for Home, computed from the clock (call again as time passes).
  * Demo location: Central Valley (not room/format as location).
  */
-export function buildNextClassSummary(now = new Date()): NextClassSummary {
-  const scheduleNext = toNextClassCardModel(now);
+export function buildNextClassSummary(
+  now = new Date(),
+  /** Live academy class to show instead of the demo flyer (null: none coming up). */
+  live?: { next: NextClass | null; location: string },
+): NextClassSummary {
+  const scheduleNext = live ? live.next : toNextClassCardModel(now);
   const startsAt = scheduleNext?.startsAt ?? now.toISOString();
   const minutesUntil = (new Date(startsAt).getTime() - now.getTime()) / 60_000;
+  const location = live?.location ?? 'Central Valley';
   return {
-    id: scheduleNext?.id ?? 'next-competition-positional',
-    title: scheduleNext?.title ?? 'Competition Positional',
-    coach: scheduleNext?.coach ?? 'Coach Mendes',
+    id: scheduleNext?.id ?? (live ? '' : 'next-competition-positional'),
+    title: scheduleNext?.title ?? (live ? 'No upcoming classes' : 'Competition Positional'),
+    coach: scheduleNext?.coach ?? (live ? '' : 'Coach Mendes'),
     startsAt,
-    room: 'Central Valley',
+    room: location,
     durationMinutes: scheduleNext?.durationMinutes ?? 60,
     format: 'Gi',
-    location: 'Central Valley',
-    status: minutesUntil <= CHECK_IN_WINDOW_MINUTES ? 'soon' : 'upcoming',
+    location,
+    status: minutesUntil <= CHECK_IN_WINDOW_MINUTES ? (minutesUntil <= 0 ? 'live' : 'soon') : 'upcoming',
     reservationStatus: 'available',
   };
 }

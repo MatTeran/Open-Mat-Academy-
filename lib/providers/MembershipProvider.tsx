@@ -48,6 +48,18 @@ interface MembershipContextValue {
     inviteToken?: string;
   }) => Promise<JoinResult>;
   dismissPendingLink: () => Promise<void>;
+  /**
+   * Set when the app should read and write live academy data: a real signed-in
+   * account (not guest / offline demo) with an active academy membership.
+   * Null means demo data.
+   */
+  liveAcademyId: string | null;
+  liveUserId: string | null;
+}
+
+/** Offline demo personas get a local session that Supabase doesn't know. */
+export function isLocalDemoSession(accessToken: string | null | undefined): boolean {
+  return Boolean(accessToken && (accessToken.startsWith('demo-access-') || accessToken.startsWith('guest-demo')));
 }
 
 const MembershipContext = createContext<MembershipContextValue | null>(null);
@@ -79,12 +91,13 @@ export function parseJoinLink(url: string | null | undefined): PendingJoinLink |
 }
 
 export function MembershipProvider({ children }: PropsWithChildren) {
-  const { isAuthenticated, isGuest, isConfigured, user } = useAuth();
+  const { isAuthenticated, isGuest, isConfigured, user, session } = useAuth();
   const [memberships, setMemberships] = useState<MyMembership[]>([]);
   const [loadState, setLoadState] = useState<'idle' | 'loading' | 'loaded' | 'error' | 'skipped'>('idle');
   const [pendingLink, setPendingLink] = useState<PendingJoinLink | null>(null);
 
-  const liveMode = isAuthenticated && !isGuest && isConfigured;
+  const liveMode =
+    isAuthenticated && !isGuest && isConfigured && !isLocalDemoSession(session?.accessToken);
 
   // Remember join links even if they arrive before sign-up finishes.
   const storeLink = useCallback(async (link: PendingJoinLink | null) => {
@@ -187,8 +200,13 @@ export function MembershipProvider({ children }: PropsWithChildren) {
     gate = 'needsAcademy';
   }
 
+  const liveAcademyId = liveMode && activeMembership ? activeMembership.academyId : null;
+  const liveUserId = liveAcademyId ? (user?.id ?? null) : null;
+
   const value = useMemo<MembershipContextValue>(
     () => ({
+      liveAcademyId,
+      liveUserId,
       gate,
       memberships,
       activeMembership,
@@ -208,6 +226,8 @@ export function MembershipProvider({ children }: PropsWithChildren) {
       refresh,
       join,
       dismissPendingLink,
+      liveAcademyId,
+      liveUserId,
     ],
   );
 

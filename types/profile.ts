@@ -84,3 +84,17 @@ export interface AthleteHub {
   settings: AppSettings;
   familyMembers: FamilyMember[];
 }
+
+/** A coach-recorded stripe or belt promotion (live academy data). */
+export interface PromotionRecord {
+  id: string;
+  type: 'stripe' | 'belt';
+  belt: BeltRank;
+  stripes: 0 | 1 | 2 | 3 | 4;
+  date: string;
+  coachName: string;
+  notes: string | null;
+}
+
+/** Where profile belt/attendance data comes from. */
+export type ProfileDataStatus = 'demo' | 'loading' | 'ready' | 'error';

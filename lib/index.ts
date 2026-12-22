@@ -21,6 +21,7 @@ export {
 } from './providers/ThemeProvider';
 export type { AppearancePreference } from './providers/ThemeProvider';
 export { WorkoutProvider, useWorkouts } from './providers/WorkoutProvider';
+export { ScheduleProvider, useSchedule } from './providers/ScheduleProvider';
 export {
   occurrenceKey,
   ReservationProvider,
