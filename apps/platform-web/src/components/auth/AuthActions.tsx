@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 import { demoSignIn, liveSignIn, signOut } from '@/lib/auth/actions';
 
 export function BrandMark() {
@@ -32,7 +34,9 @@ export function LiveSignInForm({ error }: { error?: string | null }) {
         ? 'Signed in, but this account is not in platform_admins.'
         : error === 'missing'
           ? 'Email and password are required.'
-          : null;
+          : error === 'link_expired'
+            ? 'That link has expired. Request a new one below.'
+            : null;
 
   return (
     <form action={liveSignIn} className="space-y-3">
@@ -59,6 +63,14 @@ export function LiveSignInForm({ error }: { error?: string | null }) {
       >
         Sign in to Command Center
       </button>
+      <p className="pt-1 text-center text-sm">
+        <Link
+          href="/forgot-password"
+          className="text-mute underline-offset-4 hover:text-ink hover:underline"
+        >
+          Forgot password?
+        </Link>
+      </p>
     </form>
   );
 }
