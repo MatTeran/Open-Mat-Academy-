@@ -435,18 +435,25 @@ create policy "Users can read academies they belong to"
 -- locations
 drop policy if exists "Members can read academy locations" on public.locations;
 drop policy if exists "Managers can manage academy locations" on public.locations;
+drop policy if exists "Members can read academy locations" on public.locations;
 create policy "Members can read academy locations"
   on public.locations for select to authenticated
   using (public.is_academy_member(academy_id));
+
+drop policy if exists "Managers can insert academy locations" on public.locations;
 
 create policy "Managers can insert academy locations"
   on public.locations for insert to authenticated
   with check (public.can_manage_academy(academy_id));
 
+drop policy if exists "Managers can update academy locations" on public.locations;
+
 create policy "Managers can update academy locations"
   on public.locations for update to authenticated
   using (public.can_manage_academy(academy_id))
   with check (public.can_manage_academy(academy_id));
+
+drop policy if exists "Managers can delete academy locations" on public.locations;
 
 create policy "Managers can delete academy locations"
   on public.locations for delete to authenticated
@@ -456,6 +463,7 @@ create policy "Managers can delete academy locations"
 -- Coaches/managers may read the roster for academies they coach at; members see self only.
 drop policy if exists "Users can read own academy memberships" on public.academy_memberships;
 drop policy if exists "Users can read relevant academy memberships" on public.academy_memberships;
+drop policy if exists "Users can read academy memberships in scope" on public.academy_memberships;
 create policy "Users can read academy memberships in scope"
   on public.academy_memberships for select to authenticated
   using (
@@ -463,14 +471,20 @@ create policy "Users can read academy memberships in scope"
     or public.can_coach_at_academy(academy_id)
   );
 
+drop policy if exists "Managers can insert academy memberships" on public.academy_memberships;
+
 create policy "Managers can insert academy memberships"
   on public.academy_memberships for insert to authenticated
   with check (public.can_manage_academy(academy_id));
+
+drop policy if exists "Managers can update academy memberships" on public.academy_memberships;
 
 create policy "Managers can update academy memberships"
   on public.academy_memberships for update to authenticated
   using (public.can_manage_academy(academy_id))
   with check (public.can_manage_academy(academy_id));
+
+drop policy if exists "Managers can delete academy memberships" on public.academy_memberships;
 
 create policy "Managers can delete academy memberships"
   on public.academy_memberships for delete to authenticated
@@ -480,6 +494,8 @@ create policy "Managers can delete academy memberships"
 drop policy if exists "Published announcements are readable by authenticated users" on public.announcements;
 drop policy if exists "Coaches can insert announcements" on public.announcements;
 drop policy if exists "Coaches can update announcements" on public.announcements;
+
+drop policy if exists "Members can read published or own announcements" on public.announcements;
 
 create policy "Members can read published or own announcements"
   on public.announcements for select to authenticated
@@ -492,6 +508,8 @@ create policy "Members can read published or own announcements"
     )
   );
 
+drop policy if exists "Coaches can insert announcements" on public.announcements;
+
 create policy "Coaches can insert announcements"
   on public.announcements for insert to authenticated
   with check (
@@ -499,10 +517,14 @@ create policy "Coaches can insert announcements"
     and author_id = auth.uid()
   );
 
+drop policy if exists "Coaches can update announcements" on public.announcements;
+
 create policy "Coaches can update announcements"
   on public.announcements for update to authenticated
   using (public.can_coach_at_academy(academy_id))
   with check (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Managers can delete announcements" on public.announcements;
 
 create policy "Managers can delete announcements"
   on public.announcements for delete to authenticated
@@ -512,18 +534,26 @@ create policy "Managers can delete announcements"
 drop policy if exists "Authenticated users can read classes" on public.coach_classes;
 drop policy if exists "Coaches can manage classes" on public.coach_classes;
 
+drop policy if exists "Members can read academy classes" on public.coach_classes;
+
 create policy "Members can read academy classes"
   on public.coach_classes for select to authenticated
   using (public.is_academy_member(academy_id));
+
+drop policy if exists "Coaches can insert classes" on public.coach_classes;
 
 create policy "Coaches can insert classes"
   on public.coach_classes for insert to authenticated
   with check (public.can_coach_at_academy(academy_id));
 
+drop policy if exists "Coaches can update classes" on public.coach_classes;
+
 create policy "Coaches can update classes"
   on public.coach_classes for update to authenticated
   using (public.can_coach_at_academy(academy_id))
   with check (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Managers can delete classes" on public.coach_classes;
 
 create policy "Managers can delete classes"
   on public.coach_classes for delete to authenticated
@@ -533,6 +563,8 @@ create policy "Managers can delete classes"
 drop policy if exists "Coaches can read attendance" on public.attendance;
 drop policy if exists "Coaches can write attendance" on public.attendance;
 
+drop policy if exists "Members can read own attendance; coaches academy roster" on public.attendance;
+
 create policy "Members can read own attendance; coaches academy roster"
   on public.attendance for select to authenticated
   using (
@@ -540,14 +572,20 @@ create policy "Members can read own attendance; coaches academy roster"
     or public.can_coach_at_academy(public.class_academy_id(class_id))
   );
 
+drop policy if exists "Coaches can insert attendance" on public.attendance;
+
 create policy "Coaches can insert attendance"
   on public.attendance for insert to authenticated
   with check (public.can_coach_at_academy(public.class_academy_id(class_id)));
+
+drop policy if exists "Coaches can update attendance" on public.attendance;
 
 create policy "Coaches can update attendance"
   on public.attendance for update to authenticated
   using (public.can_coach_at_academy(public.class_academy_id(class_id)))
   with check (public.can_coach_at_academy(public.class_academy_id(class_id)));
+
+drop policy if exists "Managers can delete attendance" on public.attendance;
 
 create policy "Managers can delete attendance"
   on public.attendance for delete to authenticated
@@ -557,9 +595,13 @@ create policy "Managers can delete attendance"
 drop policy if exists "Only coaches can read private notes" on public.coach_notes;
 drop policy if exists "Only coaches can write private notes" on public.coach_notes;
 
+drop policy if exists "Coaches can read academy private notes" on public.coach_notes;
+
 create policy "Coaches can read academy private notes"
   on public.coach_notes for select to authenticated
   using (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Coaches can insert academy private notes" on public.coach_notes;
 
 create policy "Coaches can insert academy private notes"
   on public.coach_notes for insert to authenticated
@@ -568,10 +610,14 @@ create policy "Coaches can insert academy private notes"
     and author_id = auth.uid()
   );
 
+drop policy if exists "Coaches can update academy private notes" on public.coach_notes;
+
 create policy "Coaches can update academy private notes"
   on public.coach_notes for update to authenticated
   using (public.can_coach_at_academy(academy_id))
   with check (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Managers can delete academy private notes" on public.coach_notes;
 
 create policy "Managers can delete academy private notes"
   on public.coach_notes for delete to authenticated
@@ -581,18 +627,26 @@ create policy "Managers can delete academy private notes"
 drop policy if exists "Authenticated users can read techniques" on public.techniques;
 drop policy if exists "Coaches can manage techniques" on public.techniques;
 
+drop policy if exists "Members can read academy techniques" on public.techniques;
+
 create policy "Members can read academy techniques"
   on public.techniques for select to authenticated
   using (public.is_academy_member(academy_id));
+
+drop policy if exists "Coaches can insert techniques" on public.techniques;
 
 create policy "Coaches can insert techniques"
   on public.techniques for insert to authenticated
   with check (public.can_coach_at_academy(academy_id));
 
+drop policy if exists "Coaches can update techniques" on public.techniques;
+
 create policy "Coaches can update techniques"
   on public.techniques for update to authenticated
   using (public.can_coach_at_academy(academy_id))
   with check (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Managers can delete techniques" on public.techniques;
 
 create policy "Managers can delete techniques"
   on public.techniques for delete to authenticated
@@ -602,18 +656,26 @@ create policy "Managers can delete techniques"
 drop policy if exists "Authenticated users can read challenges" on public.coach_challenges;
 drop policy if exists "Coaches can manage challenges" on public.coach_challenges;
 
+drop policy if exists "Members can read academy challenges" on public.coach_challenges;
+
 create policy "Members can read academy challenges"
   on public.coach_challenges for select to authenticated
   using (public.is_academy_member(academy_id));
+
+drop policy if exists "Coaches can insert challenges" on public.coach_challenges;
 
 create policy "Coaches can insert challenges"
   on public.coach_challenges for insert to authenticated
   with check (public.can_coach_at_academy(academy_id));
 
+drop policy if exists "Coaches can update challenges" on public.coach_challenges;
+
 create policy "Coaches can update challenges"
   on public.coach_challenges for update to authenticated
   using (public.can_coach_at_academy(academy_id))
   with check (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Managers can delete challenges" on public.coach_challenges;
 
 create policy "Managers can delete challenges"
   on public.coach_challenges for delete to authenticated
@@ -623,18 +685,26 @@ create policy "Managers can delete challenges"
 drop policy if exists "Authenticated users can read achievements" on public.coach_achievements;
 drop policy if exists "Coaches can manage achievements" on public.coach_achievements;
 
+drop policy if exists "Members can read academy achievements" on public.coach_achievements;
+
 create policy "Members can read academy achievements"
   on public.coach_achievements for select to authenticated
   using (public.is_academy_member(academy_id));
+
+drop policy if exists "Coaches can insert achievements" on public.coach_achievements;
 
 create policy "Coaches can insert achievements"
   on public.coach_achievements for insert to authenticated
   with check (public.can_coach_at_academy(academy_id));
 
+drop policy if exists "Coaches can update achievements" on public.coach_achievements;
+
 create policy "Coaches can update achievements"
   on public.coach_achievements for update to authenticated
   using (public.can_coach_at_academy(academy_id))
   with check (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Managers can delete achievements" on public.coach_achievements;
 
 create policy "Managers can delete achievements"
   on public.coach_achievements for delete to authenticated
@@ -643,6 +713,8 @@ create policy "Managers can delete achievements"
 -- coach_events
 drop policy if exists "Authenticated users can read events" on public.coach_events;
 drop policy if exists "Coaches can manage events" on public.coach_events;
+
+drop policy if exists "Members can read academy events" on public.coach_events;
 
 create policy "Members can read academy events"
   on public.coach_events for select to authenticated
@@ -654,14 +726,20 @@ create policy "Members can read academy events"
     )
   );
 
+drop policy if exists "Coaches can insert events" on public.coach_events;
+
 create policy "Coaches can insert events"
   on public.coach_events for insert to authenticated
   with check (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Coaches can update events" on public.coach_events;
 
 create policy "Coaches can update events"
   on public.coach_events for update to authenticated
   using (public.can_coach_at_academy(academy_id))
   with check (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Managers can delete events" on public.coach_events;
 
 create policy "Managers can delete events"
   on public.coach_events for delete to authenticated
@@ -672,6 +750,8 @@ drop policy if exists "Users can read own RSVPs or coaches all" on public.event_
 drop policy if exists "Users can upsert own RSVPs" on public.event_rsvps;
 drop policy if exists "Users can update own RSVPs" on public.event_rsvps;
 
+drop policy if exists "Users can read own RSVPs or academy coaches" on public.event_rsvps;
+
 create policy "Users can read own RSVPs or academy coaches"
   on public.event_rsvps for select to authenticated
   using (
@@ -679,12 +759,16 @@ create policy "Users can read own RSVPs or academy coaches"
     or public.can_coach_at_academy(public.event_academy_id(event_id))
   );
 
+drop policy if exists "Members can insert own RSVPs for accessible events" on public.event_rsvps;
+
 create policy "Members can insert own RSVPs for accessible events"
   on public.event_rsvps for insert to authenticated
   with check (
     member_id = auth.uid()
     and public.is_academy_member(public.event_academy_id(event_id))
   );
+
+drop policy if exists "Members can update own RSVPs" on public.event_rsvps;
 
 create policy "Members can update own RSVPs"
   on public.event_rsvps for update to authenticated
@@ -697,6 +781,8 @@ create policy "Members can update own RSVPs"
     and public.is_academy_member(public.event_academy_id(event_id))
   );
 
+drop policy if exists "Managers can delete RSVPs" on public.event_rsvps;
+
 create policy "Managers can delete RSVPs"
   on public.event_rsvps for delete to authenticated
   using (public.can_manage_academy(public.event_academy_id(event_id)));
@@ -705,18 +791,26 @@ create policy "Managers can delete RSVPs"
 drop policy if exists "Authenticated users can read media albums" on public.media_albums;
 drop policy if exists "Coaches can manage media albums" on public.media_albums;
 
+drop policy if exists "Members can read academy media albums" on public.media_albums;
+
 create policy "Members can read academy media albums"
   on public.media_albums for select to authenticated
   using (public.is_academy_member(academy_id));
+
+drop policy if exists "Coaches can insert media albums" on public.media_albums;
 
 create policy "Coaches can insert media albums"
   on public.media_albums for insert to authenticated
   with check (public.can_coach_at_academy(academy_id));
 
+drop policy if exists "Coaches can update media albums" on public.media_albums;
+
 create policy "Coaches can update media albums"
   on public.media_albums for update to authenticated
   using (public.can_coach_at_academy(academy_id))
   with check (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Managers can delete media albums" on public.media_albums;
 
 create policy "Managers can delete media albums"
   on public.media_albums for delete to authenticated
@@ -726,18 +820,26 @@ create policy "Managers can delete media albums"
 drop policy if exists "Authenticated users can read media items" on public.media_items;
 drop policy if exists "Coaches can manage media items" on public.media_items;
 
+drop policy if exists "Members can read academy media items" on public.media_items;
+
 create policy "Members can read academy media items"
   on public.media_items for select to authenticated
   using (public.is_academy_member(academy_id));
+
+drop policy if exists "Coaches can insert media items" on public.media_items;
 
 create policy "Coaches can insert media items"
   on public.media_items for insert to authenticated
   with check (public.can_coach_at_academy(academy_id));
 
+drop policy if exists "Coaches can update media items" on public.media_items;
+
 create policy "Coaches can update media items"
   on public.media_items for update to authenticated
   using (public.can_coach_at_academy(academy_id))
   with check (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Managers can delete media items" on public.media_items;
 
 create policy "Managers can delete media items"
   on public.media_items for delete to authenticated
@@ -746,18 +848,26 @@ create policy "Managers can delete media items"
 -- notification_drafts
 drop policy if exists "Coaches can manage notification drafts" on public.notification_drafts;
 
+drop policy if exists "Coaches can select notification drafts" on public.notification_drafts;
+
 create policy "Coaches can select notification drafts"
   on public.notification_drafts for select to authenticated
   using (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Coaches can insert notification drafts" on public.notification_drafts;
 
 create policy "Coaches can insert notification drafts"
   on public.notification_drafts for insert to authenticated
   with check (public.can_coach_at_academy(academy_id));
 
+drop policy if exists "Coaches can update notification drafts" on public.notification_drafts;
+
 create policy "Coaches can update notification drafts"
   on public.notification_drafts for update to authenticated
   using (public.can_coach_at_academy(academy_id))
   with check (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Managers can delete notification drafts" on public.notification_drafts;
 
 create policy "Managers can delete notification drafts"
   on public.notification_drafts for delete to authenticated
@@ -769,6 +879,8 @@ drop policy if exists "Coaches can insert development" on public.member_developm
 drop policy if exists "Coaches can update development" on public.member_development;
 drop policy if exists "Managers can delete development" on public.member_development;
 
+drop policy if exists "Members can read own development; coaches academy" on public.member_development;
+
 create policy "Members can read own development; coaches academy"
   on public.member_development for select to authenticated
   using (
@@ -776,14 +888,20 @@ create policy "Members can read own development; coaches academy"
     or public.can_coach_at_academy(academy_id)
   );
 
+drop policy if exists "Coaches can insert development" on public.member_development;
+
 create policy "Coaches can insert development"
   on public.member_development for insert to authenticated
   with check (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Coaches can update development" on public.member_development;
 
 create policy "Coaches can update development"
   on public.member_development for update to authenticated
   using (public.can_coach_at_academy(academy_id))
   with check (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Managers can delete development" on public.member_development;
 
 create policy "Managers can delete development"
   on public.member_development for delete to authenticated
@@ -795,12 +913,16 @@ drop policy if exists "Coaches can insert promotion history" on public.promotion
 drop policy if exists "Managers can update promotion history" on public.promotion_history;
 drop policy if exists "Managers can delete promotion history" on public.promotion_history;
 
+drop policy if exists "Members can read own promotion history; coaches academy" on public.promotion_history;
+
 create policy "Members can read own promotion history; coaches academy"
   on public.promotion_history for select to authenticated
   using (
     member_id = auth.uid()
     or public.can_coach_at_academy(academy_id)
   );
+
+drop policy if exists "Coaches can insert promotion history" on public.promotion_history;
 
 create policy "Coaches can insert promotion history"
   on public.promotion_history for insert to authenticated
@@ -809,10 +931,14 @@ create policy "Coaches can insert promotion history"
     and coach_id = auth.uid()
   );
 
+drop policy if exists "Managers can update promotion history" on public.promotion_history;
+
 create policy "Managers can update promotion history"
   on public.promotion_history for update to authenticated
   using (public.can_manage_academy(academy_id))
   with check (public.can_manage_academy(academy_id));
+
+drop policy if exists "Managers can delete promotion history" on public.promotion_history;
 
 create policy "Managers can delete promotion history"
   on public.promotion_history for delete to authenticated
@@ -822,6 +948,8 @@ create policy "Managers can delete promotion history"
 drop policy if exists "Members can read own competition profile" on public.competition_profiles;
 drop policy if exists "Coaches can manage competition profiles" on public.competition_profiles;
 
+drop policy if exists "Members can read own competition profile; shared coaches" on public.competition_profiles;
+
 create policy "Members can read own competition profile; shared coaches"
   on public.competition_profiles for select to authenticated
   using (
@@ -829,12 +957,16 @@ create policy "Members can read own competition profile; shared coaches"
     or public.shares_academy_with(member_id)
   );
 
+drop policy if exists "Coaches can insert competition profiles for shared members" on public.competition_profiles;
+
 create policy "Coaches can insert competition profiles for shared members"
   on public.competition_profiles for insert to authenticated
   with check (
     member_id = auth.uid()
     or public.shares_academy_with(member_id)
   );
+
+drop policy if exists "Coaches can update competition profiles for shared members" on public.competition_profiles;
 
 create policy "Coaches can update competition profiles for shared members"
   on public.competition_profiles for update to authenticated
@@ -846,6 +978,8 @@ create policy "Coaches can update competition profiles for shared members"
     member_id = auth.uid()
     or public.shares_academy_with(member_id)
   );
+
+drop policy if exists "Managers sharing academy can delete competition profiles" on public.competition_profiles;
 
 create policy "Managers sharing academy can delete competition profiles"
   on public.competition_profiles for delete to authenticated
@@ -865,6 +999,8 @@ create policy "Managers sharing academy can delete competition profiles"
 drop policy if exists "Members can read own academy roles" on public.academy_roles;
 drop policy if exists "Coaches can manage academy roles" on public.academy_roles;
 
+drop policy if exists "Members can read own academy roles; coaches academy" on public.academy_roles;
+
 create policy "Members can read own academy roles; coaches academy"
   on public.academy_roles for select to authenticated
   using (
@@ -872,14 +1008,20 @@ create policy "Members can read own academy roles; coaches academy"
     or public.can_coach_at_academy(academy_id)
   );
 
+drop policy if exists "Coaches can insert academy roles" on public.academy_roles;
+
 create policy "Coaches can insert academy roles"
   on public.academy_roles for insert to authenticated
   with check (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Coaches can update academy roles" on public.academy_roles;
 
 create policy "Coaches can update academy roles"
   on public.academy_roles for update to authenticated
   using (public.can_coach_at_academy(academy_id))
   with check (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Managers can delete academy roles" on public.academy_roles;
 
 create policy "Managers can delete academy roles"
   on public.academy_roles for delete to authenticated
@@ -891,9 +1033,13 @@ drop policy if exists "Coaches can insert audit logs" on public.audit_logs;
 drop policy if exists "Managers cannot rewrite audit history" on public.audit_logs;
 drop policy if exists "Managers cannot delete audit history" on public.audit_logs;
 
+drop policy if exists "Coaches can read own academy audit logs" on public.audit_logs;
+
 create policy "Coaches can read own academy audit logs"
   on public.audit_logs for select to authenticated
   using (public.can_coach_at_academy(academy_id));
+
+drop policy if exists "Coaches can insert academy audit logs" on public.audit_logs;
 
 create policy "Coaches can insert academy audit logs"
   on public.audit_logs for insert to authenticated
@@ -902,9 +1048,13 @@ create policy "Coaches can insert academy audit logs"
     and actor_id = auth.uid()
   );
 
+drop policy if exists "Audit logs are immutable" on public.audit_logs;
+
 create policy "Audit logs are immutable"
   on public.audit_logs for update to authenticated
   using (false);
+
+drop policy if exists "Audit logs cannot be deleted" on public.audit_logs;
 
 create policy "Audit logs cannot be deleted"
   on public.audit_logs for delete to authenticated
