@@ -488,4 +488,8 @@ const styles = StyleSheet.create({
   spark: {
     width: 84,
   },
+  more: {
+    minHeight: 32,
+    justifyContent: 'center',
+  },
 });
