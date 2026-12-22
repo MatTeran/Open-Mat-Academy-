@@ -2,7 +2,9 @@ import { notFound } from 'next/navigation';
 
 import { WebBeltBadge } from '@/components/development/WebBeltBadge';
 import { promoteBeltAction } from '@/lib/actions/development';
+import { DataUnavailable } from '@/components/feedback/DataUnavailable';
 import { getCoachWebData } from '@/lib/data';
+import { safeLoad } from '@/lib/data/safe-load';
 
 const BELTS = ['white', 'blue', 'purple', 'brown', 'black'] as const;
 
@@ -12,9 +14,16 @@ export default async function PromoteBeltPage({
   params: Promise<{ memberId: string }>;
 }) {
   const { memberId } = await params;
-  const data = getCoachWebData();
-  const profile = await data.members.getById(memberId);
-  const bundle = await data.development.getByMemberId(memberId);
+  const loaded = await safeLoad('promote-belt', async () => {
+    const data = await getCoachWebData();
+    const profile = await data.members.getById(memberId);
+    const bundle = profile ? await data.development.getByMemberId(memberId) : null;
+    return { profile, bundle };
+  });
+  if (!loaded.ok) {
+    return <DataUnavailable title="Promote Belt" retryHref={`/members/${memberId}/promote-belt`} />;
+  }
+  const { profile, bundle } = loaded.value;
   if (!profile || !bundle) {
     notFound();
   }

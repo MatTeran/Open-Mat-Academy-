@@ -2,6 +2,7 @@ export {
   configureSupabaseAuth,
   getSupabaseClient,
   isSupabaseConfigured,
+  type SupabaseClientGetter,
 } from './supabase/client';
 export {
   createAchievementsRepository,

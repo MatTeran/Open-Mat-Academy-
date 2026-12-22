@@ -1,7 +1,9 @@
 import Link from 'next/link';
 
 import { requireCoachSession } from '@/lib/auth/session';
+import { DataUnavailable } from '@/components/feedback/DataUnavailable';
 import { getCoachWebData } from '@/lib/data';
+import { safeLoad } from '@/lib/data/safe-load';
 import { getGymAccess } from '@/lib/gym-access/service';
 
 function Panel({
@@ -47,10 +49,18 @@ export default async function CommandCenterPage() {
   const waiting = await getGymAccess(session)
     .then((gym) => gym.pending.length)
     .catch(() => 0);
-  const data = getCoachWebData();
-  const center = await data.commandCenter.getCommandCenter();
-  const today = new Date().toISOString().slice(0, 10);
-  const todaysClasses = await data.classes.list({ date: today });
+  const loaded = await safeLoad('command center', async () => {
+    const data = await getCoachWebData();
+    const [center, todaysClasses] = await Promise.all([
+      data.commandCenter.getCommandCenter(),
+      data.classes.list({ date: data.today }),
+    ]);
+    return { center, todaysClasses, live: data.mode === 'live' };
+  });
+  if (!loaded.ok) {
+    return <DataUnavailable title="Command Center" retryHref="/command-center" />;
+  }
+  const { center, todaysClasses, live } = loaded.value;
 
   return (
     <div className="space-y-6">
@@ -108,6 +118,13 @@ export default async function CommandCenterPage() {
       <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <Panel title="Needs Attention">
           <ul className="space-y-3">
+            {center.attention.length === 0 ? (
+              <li className="text-sm text-mute">
+                {live
+                  ? 'Nothing flagged right now. Check today’s classes below.'
+                  : 'Nothing needs attention right now.'}
+              </li>
+            ) : null}
             {center.attention.map((item) => (
               <li
                 key={item.id}
@@ -132,6 +149,7 @@ export default async function CommandCenterPage() {
         </Panel>
 
         <div className="space-y-6">
+          {center.momentum.length > 0 ? (
           <Panel title="Member Momentum">
             <ul className="space-y-3">
               {center.momentum.map((card) => (
@@ -159,6 +177,7 @@ export default async function CommandCenterPage() {
               ))}
             </ul>
           </Panel>
+          ) : null}
 
           <Panel title="Quick Commands">
             <div className="grid grid-cols-2 gap-2">
@@ -211,6 +230,13 @@ export default async function CommandCenterPage() {
                 </tr>
               </thead>
               <tbody>
+                {todaysClasses.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-3 text-mute">
+                      No classes scheduled today.
+                    </td>
+                  </tr>
+                ) : null}
                 {todaysClasses.map((item) => (
                   <tr key={item.id} className="border-t border-line/80">
                     <td className="py-3 pr-4 text-mute">{item.startTime}</td>
@@ -246,6 +272,7 @@ export default async function CommandCenterPage() {
           </div>
         </Panel>
 
+        {center.liveFeed.length > 0 ? (
         <Panel title="Live Activity">
           <ul className="space-y-3">
             {center.liveFeed.map((item) => (
@@ -258,8 +285,10 @@ export default async function CommandCenterPage() {
             ))}
           </ul>
         </Panel>
+        ) : null}
       </div>
 
+      {center.snapshots.length > 0 ? (
       <Panel title="Analytics Snapshots">
         <div className="grid gap-3 md:grid-cols-2">
           {center.snapshots.map((snap) => (
@@ -274,6 +303,7 @@ export default async function CommandCenterPage() {
           ))}
         </div>
       </Panel>
+      ) : null}
     </div>
   );
 }

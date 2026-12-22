@@ -1,5 +1,6 @@
 import { createAnnouncementAction } from '@/lib/actions/announcements';
 import { getCoachWebData } from '@/lib/data';
+import { safeLoad } from '@/lib/data/safe-load';
 
 export default async function NewAnnouncementPage({
   searchParams,
@@ -7,8 +8,14 @@ export default async function NewAnnouncementPage({
   searchParams: Promise<{ duplicate?: string }>;
 }) {
   const { duplicate } = await searchParams;
-  const data = getCoachWebData();
-  const source = duplicate ? await data.announcements.getById(duplicate) : null;
+  // If the original can't be loaded, just start a blank announcement.
+  const loaded = duplicate
+    ? await safeLoad('duplicate announcement', async () => {
+        const data = await getCoachWebData();
+        return data.announcements.getById(duplicate);
+      })
+    : null;
+  const source = loaded?.ok ? loaded.value : null;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">

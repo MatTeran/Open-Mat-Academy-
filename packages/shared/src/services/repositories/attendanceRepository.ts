@@ -3,7 +3,11 @@ import type {
   CheckInInput,
   ClassRosterSummary,
 } from '../../types';
-import { getSupabaseClient, isSupabaseConfigured } from '../supabase/client';
+import {
+  getSupabaseClient,
+  isSupabaseConfigured,
+  type SupabaseClientGetter,
+} from '../supabase/client';
 
 export interface AttendanceRepository {
   listByClass(classId: string): Promise<AttendanceRecord[]>;
@@ -178,10 +182,12 @@ function mapRow(row: Record<string, unknown>): AttendanceRecord {
   };
 }
 
-export function createSupabaseAttendanceRepository(): AttendanceRepository {
+export function createSupabaseAttendanceRepository(
+  getClient: SupabaseClientGetter = getSupabaseClient,
+): AttendanceRepository {
   return {
     async listByClass(classId) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         return [];
       }
@@ -200,7 +206,7 @@ export function createSupabaseAttendanceRepository(): AttendanceRepository {
       return toRoster(classId, records);
     },
     async checkIn(input) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         throw new Error('Supabase is not configured.');
       }
@@ -227,7 +233,7 @@ export function createSupabaseAttendanceRepository(): AttendanceRepository {
       return mapRow(data as Record<string, unknown>);
     },
     async markAbsent(classId, memberId) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         return null;
       }
@@ -248,7 +254,7 @@ export function createSupabaseAttendanceRepository(): AttendanceRepository {
       return data ? mapRow(data as Record<string, unknown>) : null;
     },
     async updateStatus(id, status) {
-      const client = getSupabaseClient();
+      const client = getClient();
       if (!client) {
         return null;
       }

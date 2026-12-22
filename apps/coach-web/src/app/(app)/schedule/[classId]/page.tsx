@@ -5,7 +5,9 @@ import {
   cancelClassAction,
   updateAttendanceStatusAction,
 } from '@/lib/actions/schedule';
+import { DataUnavailable } from '@/components/feedback/DataUnavailable';
 import { getCoachWebData } from '@/lib/data';
+import { safeLoad } from '@/lib/data/safe-load';
 
 export default async function ClassRosterPage({
   params,
@@ -13,13 +15,23 @@ export default async function ClassRosterPage({
   params: Promise<{ classId: string }>;
 }) {
   const { classId } = await params;
-  const data = getCoachWebData();
-  const classItem = await data.classes.getById(classId);
-  if (!classItem) {
+  const loaded = await safeLoad('class roster', async () => {
+    const data = await getCoachWebData();
+    const classItem = await data.classes.getById(classId);
+    if (!classItem) {
+      return null;
+    }
+    const all = await data.attendance.listByClass(classId);
+    const roster = await data.attendance.getRoster(classId);
+    return { classItem, roster, all };
+  });
+  if (!loaded.ok) {
+    return <DataUnavailable title="Class roster" retryHref={`/schedule/${classId}`} />;
+  }
+  if (!loaded.value) {
     notFound();
   }
-  const roster = await data.attendance.getRoster(classId);
-  const all = await data.attendance.listByClass(classId);
+  const { classItem, roster, all } = loaded.value;
 
   return (
     <div className="space-y-6">

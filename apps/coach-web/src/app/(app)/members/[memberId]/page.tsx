@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { WebBeltBadge } from '@/components/development/WebBeltBadge';
+import { DataUnavailable } from '@/components/feedback/DataUnavailable';
 import { getCoachWebData } from '@/lib/data';
+import { safeLoad } from '@/lib/data/safe-load';
 
 const TABS = [
   'overview',
@@ -26,12 +28,22 @@ export default async function MemberProfilePage({
     ? (rawTab as (typeof TABS)[number])
     : 'overview';
 
-  const data = getCoachWebData();
-  const profile = await data.members.getById(memberId);
-  if (!profile) {
+  const loaded = await safeLoad('member profile', async () => {
+    const data = await getCoachWebData();
+    const profile = await data.members.getById(memberId);
+    if (!profile) {
+      return null;
+    }
+    const development = await data.development.getByMemberId(memberId);
+    return { profile, development, live: data.mode === 'live' };
+  });
+  if (!loaded.ok) {
+    return <DataUnavailable title="Member" retryHref={`/members/${memberId}`} />;
+  }
+  if (!loaded.value) {
     notFound();
   }
-  const development = await data.development.getByMemberId(memberId);
+  const { profile, development, live } = loaded.value;
 
   return (
     <div className="space-y-6">
@@ -44,7 +56,7 @@ export default async function MemberProfilePage({
             {profile.phone ? ` · ${profile.phone}` : ''}
           </p>
           <p className="mt-2 text-sm capitalize text-mute">
-            {profile.membershipPlan} · {profile.membershipStatus}
+            {live ? profile.membershipStatus : `${profile.membershipPlan} · ${profile.membershipStatus}`}
           </p>
         </div>
         {development ? (
@@ -75,6 +87,14 @@ export default async function MemberProfilePage({
         <section className="space-y-4">
           {tab === 'overview' ? (
             <Card title="Overview">
+              {live ? (
+                <p className="text-sm text-mute">
+                  {profile.journey.totalClasses} classes attended · Member since{' '}
+                  {profile.journey.memberSince} · Last class{' '}
+                  {profile.recentClasses[0]?.date ?? '—'}
+                </p>
+              ) : (
+              <>
               <p className="text-sm text-mute">
                 Journey {profile.journey.levelLabel} · {profile.journey.totalClasses}{' '}
                 classes · Member since {profile.journey.memberSince}
@@ -94,12 +114,17 @@ export default async function MemberProfilePage({
                   }
                 />
               </div>
+              </>
+              )}
             </Card>
           ) : null}
 
           {tab === 'attendance' ? (
             <Card title="Recent Classes">
               <ul className="space-y-2 text-sm">
+                {profile.recentClasses.length === 0 ? (
+                  <li className="text-mute">No classes yet.</li>
+                ) : null}
                 {profile.recentClasses.map((item) => (
                   <li key={`${item.id}-${item.date}`} className="text-mute">
                     {item.title} · {item.date} · {item.status}
@@ -185,6 +210,9 @@ export default async function MemberProfilePage({
                 Never visible in the Member app.
               </p>
               <ul className="space-y-3">
+                {(development?.notes ?? profile.coachNotes).length === 0 ? (
+                  <li className="text-sm text-mute">No notes yet.</li>
+                ) : null}
                 {(development?.notes ?? profile.coachNotes).map((note) => (
                   <li key={note.id} className="rounded-xl border border-line bg-elevated p-3">
                     <p className="text-sm text-white">{note.body}</p>
@@ -200,6 +228,7 @@ export default async function MemberProfilePage({
           {tab === 'activity' ? (
             <Card title="Achievements">
               <ul className="space-y-2 text-sm text-mute">
+                {profile.achievements.length === 0 ? <li>Nothing yet.</li> : null}
                 {profile.achievements.map((item) => (
                   <li key={item.id}>
                     {item.title} · {item.earnedAt}
