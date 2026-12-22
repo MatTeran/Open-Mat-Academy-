@@ -8,7 +8,7 @@ import { fontFamilies } from '../../../lib/theme';
  */
 export const TILE = {
   /** Locked equal card height */
-  height: 220,
+  height: 236,
   pad: 14,
   headerHeight: 20,
   /** Primary headline (class name / level) */
@@ -21,9 +21,9 @@ export const TILE = {
   metaLineHeight: 14,
   metaGap: 4,
   /** Footer block (CTA + links | metrics) */
-  footerHeight: 74,
+  footerHeight: 90,
   btnHeight: 34,
-  secondaryHeight: 24,
+  secondaryHeight: 40,
   metricsHeight: 62,
   bodyGap: 6,
 } as const;
@@ -65,9 +65,8 @@ export const tileType = StyleSheet.create({
   },
   secondary: {
     fontFamily: fontFamilies.medium,
-    fontSize: 9,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    fontSize: 11,
+    letterSpacing: 0,
   },
   metricValue: {
     fontFamily: fontFamilies.bold,

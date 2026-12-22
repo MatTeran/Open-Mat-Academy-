@@ -1,5 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useMemo, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -20,7 +21,6 @@ import {
   EmptyState,
   FadeInItem,
   SectionHeader,
-  StatusPill,
 } from '../../components/ui/Motion';
 import { localDateKey } from '../../lib/live/coachLive';
 import { useCoachData } from '../../lib/providers/CoachDataProvider';
@@ -40,6 +40,19 @@ const STATUS_COLOR: Record<string, string> = {
   reserved: '#B8B8B8',
   waitlist: '#F5F5F5',
 };
+
+const STATUS_LABEL: Record<string, string> = {
+  present: 'Checked in',
+  late: 'Late ·',
+  visitor: 'Visitor ·',
+  walk_in: 'Walk-in ·',
+};
+
+function formatClock(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
 
 export function CheckInScreen({ route }: Props) {
   const { colors } = useAppTheme();
@@ -99,13 +112,16 @@ export function CheckInScreen({ route }: Props) {
   }, [members, query]);
 
   const groups: { title: string; status: AttendanceStatus[] }[] = [
-    { title: 'Reserved', status: ['reserved'] },
-    { title: 'Present', status: ['present'] },
-    { title: 'Late', status: ['late'] },
-    { title: 'Visitor', status: ['visitor'] },
-    { title: 'Walk-in', status: ['walk_in'] },
+    { title: 'Reserved · not here yet', status: ['reserved', 'waitlist'] },
+    { title: 'Here', status: ['present', 'late', 'visitor', 'walk_in'] },
     { title: 'Absent', status: ['absent'] },
   ];
+
+  const setStatus = (id: string, status: AttendanceStatus) => {
+    updateAttendanceStatus(id, status).catch((err: unknown) =>
+      setMessage(err instanceof Error ? err.message : 'Could not update attendance.', 'error'),
+    );
+  };
 
   const onCheckInMember = async (
     memberId: string,
@@ -206,21 +222,6 @@ export function CheckInScreen({ route }: Props) {
         </>
       ) : null}
 
-      <Spacer size="lg" />
-      <Card elevated style={styles.qrCard}>
-        <Text variant="subtitle">QR Check-In</Text>
-        <Spacer size="xs" />
-        <View
-          style={[
-            styles.qrPlaceholder,
-            { borderColor: colors.border, backgroundColor: colors.cardBackground },
-          ]}
-        >
-          <Text variant="caption" muted>
-            QR scanner placeholder — Phase 2
-          </Text>
-        </View>
-      </Card>
 
       <Spacer size="lg" />
       {message ? (
@@ -342,48 +343,71 @@ export function CheckInScreen({ route }: Props) {
             <View key={group.title} style={styles.group}>
               <Text variant="label">{group.title}</Text>
               <Spacer size="xs" />
-              {rows.map((item) => (
-                <Card key={item.id} style={styles.attCard}>
-                  <View style={styles.memberRow}>
-                    <View style={styles.copy}>
-                      <Text variant="subtitle">{item.memberName}</Text>
-                      <StatusPill
-                        label={item.status}
-                        color={STATUS_COLOR[item.status] ?? colors.secondaryText}
-                      />
+              {rows.map((item) => {
+                const here = ['present', 'late', 'visitor', 'walk_in'].includes(item.status);
+                const absent = item.status === 'absent';
+                const statusLabel = here
+                  ? `${STATUS_LABEL[item.status] ?? 'Checked in'}${
+                      item.checkedInAt ? ` ${formatClock(item.checkedInAt)}` : ''
+                    }`
+                  : absent
+                    ? 'Marked absent'
+                    : item.status === 'waitlist'
+                      ? 'Waitlist'
+                      : 'Reserved';
+                return (
+                  <Card key={item.id} style={styles.attCard}>
+                    <View style={styles.memberRow}>
+                      {here ? (
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={24}
+                          color={STATUS_COLOR[item.status] ?? STATUS_COLOR.present}
+                          accessibilityLabel="Here"
+                        />
+                      ) : null}
+                      <View style={styles.copy}>
+                        <Text
+                          variant="subtitle"
+                          style={absent ? { color: colors.secondaryText } : undefined}
+                        >
+                          {item.memberName}
+                        </Text>
+                        <Text
+                          variant="caption"
+                          style={{
+                            color: absent ? STATUS_COLOR.absent : colors.secondaryText,
+                          }}
+                        >
+                          {statusLabel}
+                        </Text>
+                      </View>
+                      {!here && !absent ? (
+                        <Button
+                          label="Check in"
+                          fullWidth={false}
+                          onPress={() => setStatus(item.id, 'present')}
+                        />
+                      ) : null}
+                      {absent ? (
+                        <Button
+                          label="Mark present"
+                          variant="ghost"
+                          fullWidth={false}
+                          onPress={() => setStatus(item.id, 'present')}
+                        />
+                      ) : (
+                        <Button
+                          label="Mark absent"
+                          variant="ghost"
+                          fullWidth={false}
+                          onPress={() => setStatus(item.id, 'absent')}
+                        />
+                      )}
                     </View>
-                    {item.status === 'reserved' || item.status === 'absent' ? (
-                      <Button
-                        label="Present"
-                        fullWidth={false}
-                        onPress={() => {
-                          updateAttendanceStatus(item.id, 'present').catch((err: unknown) =>
-                            setMessage(
-                              err instanceof Error ? err.message : 'Could not update attendance.',
-                              'error',
-                            ),
-                          );
-                        }}
-                      />
-                    ) : null}
-                    {item.status !== 'absent' ? (
-                      <Button
-                        label="Absent"
-                        variant="ghost"
-                        fullWidth={false}
-                        onPress={() => {
-                          updateAttendanceStatus(item.id, 'absent').catch((err: unknown) =>
-                            setMessage(
-                              err instanceof Error ? err.message : 'Could not update attendance.',
-                              'error',
-                            ),
-                          );
-                        }}
-                      />
-                    ) : null}
-                  </View>
-                </Card>
-              ))}
+                  </Card>
+                );
+              })}
             </View>
           );
         })

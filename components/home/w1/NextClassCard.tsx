@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAppTheme } from '../../../lib/providers/ThemeProvider';
 import { w1Radii } from '../../../lib/theme';
@@ -21,6 +21,37 @@ interface NextClassCardProps {
   onOpenDetails?: () => void;
   /** Shown instead of a class when the academy has nothing coming up. */
   emptyLabel?: string | null;
+  /** Street address of the gym, for Directions and the calendar event. */
+  address?: string | null;
+  /** Gym name, used when there is no street address. */
+  academyName?: string | null;
+}
+
+const COACH_WEB_URL =
+  process.env.EXPO_PUBLIC_COACH_WEB_URL ?? 'https://my-gi-coach.vercel.app';
+
+/** Link that opens the phone's calendar with this class filled in. */
+export function calendarLinkFor(
+  nextClass: NextClassSummary,
+  where: string,
+): string {
+  const start = new Date(nextClass.startsAt);
+  const end = new Date(start.getTime() + (nextClass.durationMinutes || 60) * 60_000);
+  const params = new URLSearchParams({
+    title: nextClass.title,
+    start: start.toISOString(),
+    end: end.toISOString(),
+    location: where,
+  });
+  return `${COACH_WEB_URL}/api/calendar?${params.toString()}`;
+}
+
+/** Apple Maps on iPhone, Google Maps elsewhere, pointed at the gym. */
+export function directionsLinkFor(where: string): string {
+  const destination = encodeURIComponent(where);
+  return Platform.OS === 'ios'
+    ? `https://maps.apple.com/?daddr=${destination}`
+    : `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
 }
 
 function formatClassWhen(iso: string): string {
@@ -79,7 +110,10 @@ export function NextClassCard({
   onPrimaryAction,
   onOpenDetails,
   emptyLabel,
+  address,
+  academyName,
 }: NextClassCardProps) {
+  const where = address?.trim() || academyName?.trim() || nextClass.location;
   const { colors } = useAppTheme();
   const empty = Boolean(emptyLabel);
   const checkedIn = !empty && reservationStatus === 'checked_in';
@@ -180,26 +214,30 @@ export function NextClassCard({
             ) : null}
           </Pressable>
 
-          <View style={styles.secondaryRow}>
-            <SecondaryAction
-              icon="calendar-outline"
-              label="Calendar"
-              onPress={() => {
-                void Linking.openURL(
-                  `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(nextClass.title)}`,
-                ).catch(() => onOpenDetails?.());
-              }}
-            />
-            <SecondaryAction
-              icon="navigate-outline"
-              label="Directions"
-              onPress={() => {
-                void Linking.openURL(
-                  `https://maps.apple.com/?q=Open+Mat+Academy+${encodeURIComponent(nextClass.location)}`,
-                ).catch(() => onOpenDetails?.());
-              }}
-            />
-          </View>
+          {empty ? null : (
+            <View style={styles.secondaryRow}>
+              <SecondaryAction
+                icon="calendar-outline"
+                label="Calendar"
+                accessibilityLabel={`Add ${nextClass.title} to your calendar`}
+                onPress={() => {
+                  void Linking.openURL(calendarLinkFor(nextClass, where)).catch(
+                    () => onOpenDetails?.(),
+                  );
+                }}
+              />
+              <SecondaryAction
+                icon="navigate-outline"
+                label="Directions"
+                accessibilityLabel={`Directions to ${where}`}
+                onPress={() => {
+                  void Linking.openURL(directionsLinkFor(where)).catch(
+                    () => onOpenDetails?.(),
+                  );
+                }}
+              />
+            </View>
+          )}
         </View>
       </View>
     </SurfaceCard>
@@ -230,25 +268,35 @@ function MetaRow({
 function SecondaryAction({
   icon,
   label,
+  accessibilityLabel,
   onPress,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
+  accessibilityLabel: string;
   onPress: () => void;
 }) {
   const { colors } = useAppTheme();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label === 'Calendar' ? 'Add to Calendar' : label}
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
-      hitSlop={8}
-      style={styles.secondaryAction}
+      style={({ pressed }) => [
+        styles.secondaryAction,
+        {
+          borderColor: colors.border,
+          backgroundColor: colors.cardBackground,
+          opacity: pressed ? 0.7 : 1,
+        },
+      ]}
     >
-      <Ionicons name={icon} size={12} color={colors.goldAccent} />
+      <Ionicons name={icon} size={14} color={colors.goldAccent} />
       <Text
-        style={[tileType.secondary, { color: colors.secondaryText }]}
+        style={[tileType.secondary, { color: colors.text }]}
         numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
       >
         {label}
       </Text>
@@ -325,15 +373,17 @@ const styles = StyleSheet.create({
   },
   secondaryRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     height: TILE.secondaryHeight,
-    gap: 12,
+    gap: 6,
   },
   secondaryAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    flexShrink: 1,
+    flex: 1,
     minWidth: 0,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: w1Radii.control,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    paddingHorizontal: 4,
   },
 });

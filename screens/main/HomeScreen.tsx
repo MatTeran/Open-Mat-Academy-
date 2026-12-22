@@ -39,6 +39,7 @@ import {
   HOME_USER_SUMMARY,
 } from '../../lib/mocks/home';
 import { useCommunity } from '../../lib/providers/CommunityProvider';
+import { fetchAcademyAddress } from '../../services/supabase/liveData';
 import { useJourney } from '../../lib/providers/JourneyProvider';
 import { spacing, w1Spacing } from '../../lib/theme';
 import type { HomeStackParamList, MainTabParamList } from '../../types';
@@ -100,7 +101,23 @@ export function HomeScreen() {
   } = useNotifications();
   const { isReserved, isCheckedIn, reserveClass, checkIn } = useReservations();
   const schedule = useSchedule();
-  const { activeMembership } = useMembership();
+  const { activeMembership, liveAcademyId } = useMembership();
+  const [academyAddress, setAcademyAddress] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (!liveAcademyId) {
+      setAcademyAddress(null);
+      return;
+    }
+    fetchAcademyAddress(liveAcademyId)
+      .then((address) => {
+        if (!cancelled) setAcademyAddress(address);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [liveAcademyId]);
 
   // Recompute the next class as time passes and whenever Home regains focus.
   const [clock, setClock] = useState(() => Date.now());
@@ -388,6 +405,8 @@ export function HomeScreen() {
             left={
               <W1NextClassCard
                 nextClass={NEXT_CLASS_SUMMARY}
+                address={academyAddress}
+                academyName={activeMembership?.academyName ?? null}
                 reservationStatus={reservationStatus}
                 actionLoading={actionLoading}
                 xpEarnedLabel={xpEarnedLabel}

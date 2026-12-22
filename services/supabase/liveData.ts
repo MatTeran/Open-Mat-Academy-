@@ -269,3 +269,29 @@ export async function fetchPublishedAnnouncements(
   }
   return (data ?? []) as LiveAnnouncementRow[];
 }
+
+/** The gym's main street address ("1209 Sample Ave, Modesto, CA 95354"), or null. */
+export async function fetchAcademyAddress(academyId: string): Promise<string | null> {
+  const supabase = requireClient();
+  const { data, error } = await supabase
+    .from('locations')
+    .select('name,address_line_1,city,state,postal_code,is_active')
+    .eq('academy_id', academyId)
+    .order('is_active', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error || !data) {
+    return null;
+  }
+  const row = data as {
+    address_line_1: string | null;
+    city: string | null;
+    state: string | null;
+    postal_code: string | null;
+  };
+  const cityLine = [row.city, [row.state, row.postal_code].filter(Boolean).join(' ')]
+    .filter((part) => part && part.trim())
+    .join(', ');
+  const full = [row.address_line_1, cityLine].filter((part) => part && part.trim()).join(', ');
+  return full || null;
+}
