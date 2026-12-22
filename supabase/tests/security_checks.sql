@@ -500,6 +500,116 @@ do $$ declare n int; begin
   if n <> 0 then raise exception 'FAIL: child reservation not cancelled'; end if;
 end $$;
 
+-- 10) QR check-in at the front desk, and My Progress ----------------------
+reset role;
+insert into public.coach_classes (
+  id, academy_id, title, date, start_time, end_time, instructor_id, instructor_name,
+  gi_type, level, audience, capacity
+) values (
+  '00000000-0000-0000-0000-00000000c201', 'academy-test-a', 'QR class', current_date, '00:00', '01:00',
+  '00000000-0000-0000-0000-0000000000a2', 'Coach Test', 'gi', 'adult_bjj', 'adults', 20
+);
+-- Starts in 10 minutes in the gym's own time zone, so check-in is open.
+update public.coach_classes c set
+  date = ((now() + interval '10 minutes') at time zone public.class_timezone(c.id))::date,
+  start_time = to_char((now() + interval '10 minutes') at time zone public.class_timezone(c.id), 'HH24:MI'),
+  end_time = to_char((now() + interval '70 minutes') at time zone public.class_timezone(c.id), 'HH24:MI')
+where c.id = '00000000-0000-0000-0000-00000000c201';
+set local role authenticated;
+
+-- An outsider can't open the front-desk screen or read the secrets.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a6');
+do $$ begin
+  begin
+    perform public.coach_front_desk('academy-test-a');
+    raise exception 'FAIL: outsider opened the front-desk screen';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.academy_checkin_secrets;
+    raise exception 'FAIL: outsider read check-in secrets';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- The coach gets a live code for the open class.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a2');
+do $$ declare v json; begin
+  v := public.coach_front_desk('academy-test-a');
+  if (v ->> 'open')::boolean is not true or v ->> 'token' is null then
+    raise exception 'FAIL: front desk shows no open class / code: %', v;
+  end if;
+  if (v -> 'class' ->> 'id') <> '00000000-0000-0000-0000-00000000c201' then
+    raise exception 'FAIL: front desk picked the wrong class: %', v -> 'class';
+  end if;
+  perform set_config('test.qr', v ->> 'token', true);
+end $$;
+do $$ begin
+  begin
+    perform 1 from public.academy_checkin_secrets;
+    raise exception 'FAIL: coach read check-in secrets directly';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- A member scans: checked in, attendance recorded, progress returned.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a3');
+do $$ declare v json; n int; tok text := current_setting('test.qr'); parts text[]; begin
+  v := public.member_qr_check_in(tok);
+  if v ->> 'status' <> 'checked_in' then raise exception 'FAIL: scan result %', v; end if;
+  if ((v -> 'progress') ->> 'classes_total')::int < 1 then raise exception 'FAIL: progress missing visit: %', v; end if;
+  select count(*) into n from public.attendance
+  where class_id = '00000000-0000-0000-0000-00000000c201'
+    and member_id = '00000000-0000-0000-0000-0000000000a3' and status = 'present';
+  if n <> 1 then raise exception 'FAIL: scan did not record attendance (%)', n; end if;
+  -- Scanning twice is harmless.
+  v := public.member_qr_check_in(tok);
+  select count(*) into n from public.attendance
+  where class_id = '00000000-0000-0000-0000-00000000c201' and member_id = '00000000-0000-0000-0000-0000000000a3';
+  if n <> 1 then raise exception 'FAIL: double scan made % rows', n; end if;
+
+  parts := string_to_array(tok, '.');
+  begin
+    perform public.member_qr_check_in(parts[1] || '.' || parts[2] || '.' || repeat('0', 20));
+    raise exception 'FAIL: forged code accepted';
+  exception when raise_exception then
+    if sqlerrm like 'FAIL%' then raise; end if;
+  end;
+  begin
+    perform public.member_qr_check_in(parts[1] || '.' || (parts[2]::bigint - 5)::text || '.' || parts[3]);
+    raise exception 'FAIL: old code accepted';
+  exception when raise_exception then
+    if sqlerrm like 'FAIL%' then raise; end if;
+  end;
+  begin
+    perform public.member_qr_check_in('not-a-code');
+    raise exception 'FAIL: junk code accepted';
+  exception when raise_exception then
+    if sqlerrm like 'FAIL%' then raise; end if;
+  end;
+end $$;
+
+-- Someone who isn't a member yet gets the gym's join screen, not a check-in.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a6');
+do $$ declare v json; n int; begin
+  v := public.member_qr_check_in(current_setting('test.qr'));
+  if v ->> 'status' <> 'join' or v ->> 'academy_id' <> 'academy-test-a' then
+    raise exception 'FAIL: outsider scan result %', v;
+  end if;
+  begin
+    perform public.member_progress('academy-test-a');
+    raise exception 'FAIL: outsider read progress for a gym they are not in';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+do $$ declare n int; begin
+  select count(*) into n from public.attendance
+  where class_id = '00000000-0000-0000-0000-00000000c201' and member_id = '00000000-0000-0000-0000-0000000000a6';
+  if n <> 0 then raise exception 'FAIL: outsider was checked in'; end if;
+end $$;
+set local role authenticated;
+
 rollback;
 
 \echo 'All security checks passed.'

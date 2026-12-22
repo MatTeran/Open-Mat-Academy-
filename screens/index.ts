@@ -13,6 +13,7 @@ export { JourneyScreen } from './journey/JourneyScreen';
 export { HomeScreen } from './main/HomeScreen';
 export { ScheduleScreen } from './main/ScheduleScreen';
 export { AttendanceScreen } from './profile/AttendanceScreen';
+export { MyProgressScreen } from './profile/MyProgressScreen';
 export { BeltRankScreen } from './profile/BeltRankScreen';
 export { LinkedFamilyScreen } from './profile/LinkedFamilyScreen';
 export { MembershipScreen } from './profile/MembershipScreen';

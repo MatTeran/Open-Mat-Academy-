@@ -32,3 +32,19 @@ describe('class calendar file', () => {
     expect(await res.text()).toContain('SUMMARY:Open Mat');
   });
 });
+
+import { isCheckInToken, shortName } from '../lib/front-desk';
+
+describe('front desk helpers', () => {
+  it('shows first name and last initial only', () => {
+    expect(shortName('Priya Patel')).toBe('Priya P.');
+    expect(shortName('Luis de la Hoya')).toBe('Luis H.');
+    expect(shortName('Jordan')).toBe('Jordan');
+    expect(shortName('  ')).toBe('Member');
+  });
+  it('accepts only real check-in codes', () => {
+    expect(isCheckInToken('00000000-0000-0000-0000-00000000c201.59312345.0123456789abcdef0123')).toBe(true);
+    expect(isCheckInToken('javascript:alert(1)')).toBe(false);
+    expect(isCheckInToken('abc.123.def')).toBe(false);
+  });
+});

@@ -4,6 +4,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { queryClient } from '../queryClient';
+import { QrCheckInHandler } from '../../components/checkin/QrCheckInHandler';
 import { AuthProvider } from './AuthProvider';
 import { CommunityProvider } from './CommunityProvider';
 import { JourneyProvider } from './JourneyProvider';
@@ -31,7 +32,10 @@ function ThemedRoot({ children }: PropsWithChildren) {
                   <ScheduleProvider>
                     <ReservationProvider>
                       <ProfileProvider>
-                        <JourneyProvider>{children}</JourneyProvider>
+                        <JourneyProvider>
+                          {children}
+                          <QrCheckInHandler />
+                        </JourneyProvider>
                       </ProfileProvider>
                     </ReservationProvider>
                   </ScheduleProvider>

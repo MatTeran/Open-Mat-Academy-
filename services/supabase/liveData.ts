@@ -432,3 +432,67 @@ export async function cancelForFamily(classId: string, familyMemberId: string): 
 export function isSavedFamilyId(id: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 }
+
+// ---------------------------------------------------------------------------
+// QR check-in and My Progress (built from check-ins and promotions).
+
+export interface LiveProgress {
+  streak_weeks: number;
+  classes_total: number;
+  classes_this_month: number;
+  mat_minutes_year: number;
+  classes_since_promotion: number | null;
+  last_promotion: string | null;
+  belt: string | null;
+  stripes: number | null;
+  belt_since: string | null;
+  weeks: { week: string; classes: number }[] | null;
+  mix_30: { gi: number; no_gi: number; open_mat: number; other: number };
+  usual: { dow: number; part: 'morning' | 'afternoon' | 'evening'; open_mat: boolean; count: number }[];
+}
+
+export async function fetchMyProgress(academyId: string): Promise<LiveProgress> {
+  const supabase = requireClient();
+  const { data, error } = await supabase.rpc('member_progress', { p_academy_id: academyId });
+  if (error) {
+    throw friendly(error);
+  }
+  return data as LiveProgress;
+}
+
+export type QrCheckInResult =
+  | {
+      status: 'checked_in';
+      academy_id: string;
+      academy_name: string;
+      class_id: string;
+      class_title: string;
+      starts_at: string;
+      progress: LiveProgress;
+    }
+  | { status: 'join'; academy_id: string; academy_name: string; join_code: string | null };
+
+export async function qrCheckIn(token: string): Promise<QrCheckInResult> {
+  const supabase = requireClient();
+  const { data, error } = await supabase.rpc('member_qr_check_in', { p_token: token });
+  if (error) {
+    throw friendly(error);
+  }
+  return data as QrCheckInResult;
+}
+
+/** Reads a check-in code from openmat://checkin?t=… or https://…/c/<code>. */
+export function parseCheckInLink(url: string | null | undefined): string | null {
+  if (!url) {
+    return null;
+  }
+  const token = /[?&]t=([^&#]+)/.exec(url)?.[1] ?? /\/c\/([^/?#]+)/.exec(url)?.[1] ?? null;
+  if (!token) {
+    return null;
+  }
+  const decoded = decodeURIComponent(token);
+  if (!/^openmat:\/\/checkin/i.test(url) && !/\/c\//.test(url)) {
+    return null;
+  }
+  return /^[0-9a-f-]{36}\.[0-9]{1,12}\.[0-9a-f]{20}$/i.test(decoded) ? decoded : null;
+}

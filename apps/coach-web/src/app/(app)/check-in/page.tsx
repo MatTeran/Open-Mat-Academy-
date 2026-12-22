@@ -25,6 +25,15 @@ export default async function CheckInPage({
         <p className="text-sm text-mute">
           Desktop roster check-in using the same attendance repository as Coach mobile.
         </p>
+        <Link
+          href="/front-desk"
+          className="mt-4 inline-block rounded-xl bg-gold px-4 py-3 text-base font-semibold text-ink hover:bg-gold-bright"
+        >
+          Open front-desk QR screen
+        </Link>
+        <p className="mt-2 text-sm text-mute">
+          Put it on a tablet or TV by the door. Members scan with their phone camera to check in.
+        </p>
       </header>
 
       <div className="flex flex-wrap gap-2">

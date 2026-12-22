@@ -1,0 +1,222 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as Linking from 'expo-linking';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
+
+import { useAuth } from '../../lib/providers/AuthProvider';
+import { useMembership } from '../../lib/providers/MembershipProvider';
+import { useReservations } from '../../lib/providers/ReservationProvider';
+import { useAppTheme } from '../../lib/providers/ThemeProvider';
+import { fontFamilies, spacing } from '../../lib/theme';
+import { parseCheckInLink, qrCheckIn, type QrCheckInResult } from '../../services/supabase/liveData';
+import { Text } from '../ui/Text';
+
+type State =
+  | { kind: 'idle' }
+  | { kind: 'working' }
+  | { kind: 'done'; result: QrCheckInResult }
+  | { kind: 'error'; message: string };
+
+function classTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+/**
+ * Handles the front-desk QR code: the phone camera opens My Gi with the code,
+ * and this checks the member in (or offers to join the gym).
+ */
+export function QrCheckInHandler() {
+  const { colors } = useAppTheme();
+  const { isAuthenticated, isGuest } = useAuth();
+  const { liveUserId } = useMembership();
+  const { refreshReservations } = useReservations();
+  const [state, setState] = useState<State>({ kind: 'idle' });
+  const signedIn = isAuthenticated && !isGuest;
+
+  const handled = useRef(new Set<string>());
+  const pending = useRef<string | null>(null);
+
+  const checkIn = useCallback(
+    async (token: string) => {
+      setState({ kind: 'working' });
+      try {
+        const result = await qrCheckIn(token);
+        setState({ kind: 'done', result });
+        if (result.status === 'checked_in') {
+          void refreshReservations();
+        }
+      } catch (error) {
+        setState({
+          kind: 'error',
+          message: error instanceof Error && error.message ? error.message : 'Could not check you in. Try again.',
+        });
+      }
+    },
+    [refreshReservations],
+  );
+
+  const receive = useCallback(
+    (url: string | null) => {
+      const token = parseCheckInLink(url);
+      if (!token || handled.current.has(token)) {
+        return;
+      }
+      handled.current.add(token);
+      if (signedIn) {
+        void checkIn(token);
+      } else {
+        pending.current = token; // Finish once sign-in is restored or completed.
+      }
+    },
+    [checkIn, signedIn],
+  );
+
+  useEffect(() => {
+    void Linking.getInitialURL().then(receive);
+    const subscription = Linking.addEventListener('url', ({ url }) => receive(url));
+    return () => subscription.remove();
+  }, [receive]);
+
+  useEffect(() => {
+    if (signedIn && pending.current) {
+      const token = pending.current;
+      pending.current = null;
+      void checkIn(token);
+    }
+  }, [checkIn, signedIn, liveUserId]);
+
+  const close = () => setState({ kind: 'idle' });
+
+  const joinGym = (code: string | null) => {
+    close();
+    if (code) {
+      void Linking.openURL(`openmat://join?code=${encodeURIComponent(code)}`);
+    }
+  };
+
+  const visible = state.kind !== 'idle';
+  const result = state.kind === 'done' ? state.result : null;
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
+      <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
+        <View style={[styles.card, { backgroundColor: colors.cardBackground, borderColor: colors.border }]}>
+          {state.kind === 'working' ? (
+            <View style={styles.center}>
+              <ActivityIndicator color={colors.goldAccent} />
+              <Text style={[styles.title, { color: colors.text }]}>Checking you in…</Text>
+            </View>
+          ) : null}
+
+          {state.kind === 'error' ? (
+            <View style={styles.center}>
+              <Ionicons name="alert-circle" size={44} color={colors.error} />
+              <Text style={[styles.title, { color: colors.text }]}>Not checked in</Text>
+              <Text variant="bodyMuted" style={styles.centerText}>
+                {state.message}
+              </Text>
+            </View>
+          ) : null}
+
+          {result?.status === 'checked_in' ? (
+            <View style={styles.center}>
+              <Ionicons name="checkmark-circle" size={52} color={colors.success} />
+              <Text style={[styles.title, { color: colors.text }]}>You’re checked in</Text>
+              <Text variant="bodyMuted" style={styles.centerText}>
+                {result.class_title} · {classTime(result.starts_at)}
+                {'\n'}
+                {result.academy_name}
+              </Text>
+              <View style={styles.stats}>
+                <Stat value={result.progress.streak_weeks} label={result.progress.streak_weeks === 1 ? 'week in a row' : 'weeks in a row'} />
+                <Stat value={result.progress.classes_this_month} label="classes this month" />
+              </View>
+              {result.progress.classes_since_promotion != null ? (
+                <Text variant="caption" style={styles.centerText}>
+                  {result.progress.classes_since_promotion} classes since your last promotion.
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {result?.status === 'join' ? (
+            <View style={styles.center}>
+              <Ionicons name="people-circle" size={52} color={colors.goldAccent} />
+              <Text style={[styles.title, { color: colors.text }]}>Join {result.academy_name}</Text>
+              <Text variant="bodyMuted" style={styles.centerText}>
+                {result.join_code
+                  ? 'You’re not a member of this gym on My Gi yet. Join now, then scan again to check in.'
+                  : 'You’re not a member of this gym on My Gi yet. Ask the front desk for an invite.'}
+              </Text>
+            </View>
+          ) : null}
+
+          {state.kind !== 'working' ? (
+            <View style={styles.actions}>
+              {result?.status === 'join' && result.join_code ? (
+                <PrimaryButton label={`Join ${result.academy_name}`} onPress={() => joinGym(result.join_code)} />
+              ) : null}
+              <PrimaryButton
+                label={result?.status === 'join' && result.join_code ? 'Not now' : 'Done'}
+                ghost={result?.status === 'join' && Boolean(result.join_code)}
+                onPress={close}
+              />
+            </View>
+          ) : null}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function Stat({ value, label }: { value: number; label: string }) {
+  const { colors } = useAppTheme();
+  return (
+    <View style={styles.stat}>
+      <Text style={[styles.statValue, { color: colors.text }]}>{value}</Text>
+      <Text variant="caption" style={styles.centerText}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+function PrimaryButton({ label, onPress, ghost }: { label: string; onPress: () => void; ghost?: boolean }) {
+  const { colors } = useAppTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        ghost
+          ? { borderWidth: 1, borderColor: colors.border }
+          : { backgroundColor: colors.goldAccent },
+        { opacity: pressed ? 0.85 : 1 },
+      ]}
+    >
+      <Text
+        style={{
+          color: ghost ? colors.text : colors.cardBackground,
+          fontFamily: fontFamilies.semibold,
+          fontSize: 16,
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, justifyContent: 'center', padding: spacing.lg },
+  card: { borderRadius: 24, borderWidth: 1, padding: spacing.lg },
+  center: { alignItems: 'center', gap: spacing.sm },
+  centerText: { textAlign: 'center' },
+  title: { fontFamily: fontFamilies.bold, fontSize: 24, textAlign: 'center', marginTop: spacing.xs },
+  stats: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.md, marginBottom: spacing.xs },
+  stat: { flex: 1, alignItems: 'center' },
+  statValue: { fontFamily: fontFamilies.bold, fontSize: 34 },
+  actions: { marginTop: spacing.lg, gap: spacing.sm },
+  button: { minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+});

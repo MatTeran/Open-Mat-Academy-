@@ -6,6 +6,7 @@ import {
   BeltRankScreen,
   LinkedFamilyScreen,
   MembershipScreen,
+  MyProgressScreen,
   NotificationSettingsScreen,
   NotificationsScreen,
   PaymentMethodScreen,
@@ -26,6 +27,7 @@ const DETAIL_ROUTES: Array<keyof ProfileStackParamList> = [
   'Notifications',
   'NotificationSettings',
   'LinkedFamily',
+  'MyProgress',
 ];
 
 export function ProfileNavigator() {
@@ -51,6 +53,7 @@ export function ProfileNavigator() {
         component={NotificationSettingsScreen}
       />
       <Stack.Screen name="LinkedFamily" component={LinkedFamilyScreen} />
+      <Stack.Screen name="MyProgress" component={MyProgressScreen} />
     </Stack.Navigator>
   );
 }

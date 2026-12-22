@@ -280,6 +280,13 @@ export function ProfileHomeScreen({ navigation }: Props) {
         <ProfileSectionHeader title="Training" />
         <ProfileMenuGroup>
           <ProfileMenuRow
+            icon="stats-chart-outline"
+            label="My Progress"
+            value="Mat time, streak & belt journey"
+            onPress={() => navigation.navigate('MyProgress')}
+            showDivider
+          />
+          <ProfileMenuRow
             icon="map-outline"
             label="Journey"
             value="XP, streaks & badges"
