@@ -1,0 +1,36 @@
+name: "Database: load sample gym (209 Jiu Jitsu)"
+
+# Loads or removes the clearly-marked sample gym on the LIVE database.
+# Nothing from the database is printed except row counts.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'load or remove'
+        required: true
+        default: 'load'
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Link project
+        run: supabase link --project-ref "$PROJECT_REF" --password "$PGPASSWORD"
+      - name: Run
+        run: |
+          sudo apt-get install -y -qq postgresql-client >/dev/null
+          POOLER="$(cat supabase/.temp/pooler-url)"
+          case "${{ github.event.inputs.action }}" in
+            load)   FILE=supabase/seed/209_jiu_jitsu.sql ;;
+            remove) FILE=supabase/seed/remove_209_jiu_jitsu.sql ;;
+            *) echo "action must be load or remove"; exit 1 ;;
+          esac
+          psql "$POOLER" -v ON_ERROR_STOP=1 -q -f "$FILE"
