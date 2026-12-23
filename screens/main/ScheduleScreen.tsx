@@ -10,6 +10,7 @@ import {
   ClassCard,
   FadeIn,
   GymContactCard,
+  SampleScanCard,
   MyClassesStrip,
   ScheduleFilterSheet,
   ScheduleViewToggle,
@@ -693,6 +694,8 @@ export function ScheduleScreen() {
       <View style={styles.bottomSpace} />
 
       <Spacer size="lg" />
+      <SampleScanCard />
+      <Spacer size="md" />
       <GymContactCard />
 
       <AttendeePickerSheet

@@ -46,5 +46,7 @@ describe('front desk helpers', () => {
     expect(isCheckInToken('00000000-0000-0000-0000-00000000c201.59312345.0123456789abcdef0123')).toBe(true);
     expect(isCheckInToken('javascript:alert(1)')).toBe(false);
     expect(isCheckInToken('abc.123.def')).toBe(false);
+    expect(isCheckInToken('sample')).toBe(true);
+    expect(isCheckInToken('sample/../x')).toBe(false);
   });
 });

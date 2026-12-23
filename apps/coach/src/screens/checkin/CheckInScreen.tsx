@@ -177,9 +177,7 @@ export function CheckInScreen({ route, navigation }: Props) {
       <Text variant="body" muted>
         Manual search, walk-ins, visitors, and late arrivals.
       </Text>
-      {isLive ? (
-        <>
-          <Spacer size="md" />
+      <Spacer size="md" />
           <Button
             label="Show front-desk QR code"
             onPress={() => (navigation as { navigate: (route: 'FrontDesk') => void }).navigate('FrontDesk')}
@@ -188,8 +186,6 @@ export function CheckInScreen({ route, navigation }: Props) {
           <Text variant="caption" muted>
             Prop this phone or iPad up at the door. Members scan it with their phone camera to check in.
           </Text>
-        </>
-      ) : null}
 
       <Spacer size="lg" />
       <SectionHeader title="Class" />

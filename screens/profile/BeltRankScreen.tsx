@@ -78,8 +78,7 @@ export function BeltRankScreen({ navigation }: Props) {
         <Text variant="bodyMuted">{nextStripeHint}</Text>
       </Card>
 
-      {isLive ? (
-        <>
+      <>
           <Spacer size="xl" />
           <Text variant="subtitle">Promotion history</Text>
           <Spacer size="sm" />
@@ -120,7 +119,8 @@ export function BeltRankScreen({ navigation }: Props) {
             ))
           )}
         </>
-      ) : (
+
+      {isLive ? null : (
         <DemoBeltEditor
           belt={belt}
           stripes={stripes}

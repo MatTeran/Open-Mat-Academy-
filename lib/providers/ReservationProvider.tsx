@@ -100,7 +100,7 @@ interface ReservationContextValue {
   /** Cancel one attendee, or everyone on the account when omitted. */
   cancelReservation: (classId: string, startsAt: Date, attendeeId?: string) => Promise<void>;
   /** Check the member in (opens 30 minutes before class). */
-  checkIn: (item: ScheduleClass, startsAt: Date) => Promise<void>;
+  checkIn: (item: ScheduleClass, startsAt: Date, options?: { sampleScan?: boolean }) => Promise<void>;
   /** Remove a person (e.g. an unlinked family member) from every reservation. */
   removeAttendeeEverywhere: (attendeeId: string) => Promise<void>;
   /** Reload this member's reservations from the academy. */
@@ -468,13 +468,14 @@ export function ReservationProvider({ children }: PropsWithChildren) {
   );
 
   const checkIn = useCallback(
-    async (item: ScheduleClass, startsAt: Date) => {
+    async (item: ScheduleClass, startsAt: Date, options?: { sampleScan?: boolean }) => {
       const key = occurrenceKey(item.id, startsAt);
       if (latest.current[key]?.checkedIn) {
         return;
       }
       const opensAt = startsAt.getTime() - CHECK_IN_OPENS_MINUTES * 60_000;
-      if (Date.now() < opensAt) {
+      // The sample gym's code can be tried at any time of day.
+      if (Date.now() < opensAt && (isLive || !options?.sampleScan)) {
         throw new ReservationError(
           `Check-in opens ${CHECK_IN_OPENS_MINUTES} minutes before class.`,
         );

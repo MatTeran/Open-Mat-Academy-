@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Text, spacing, useAppTheme } from '@openmat/shared';
+import { Button, Text, spacing, useAppTheme } from '@openmat/shared';
 
 import { QrCode } from '../../components/QrCode';
 import { checkInUrl, fetchFrontDesk, shortName, type FrontDeskData } from '../../lib/live/frontDesk';
+import { sampleFrontDesk } from '../../lib/mocks/sampleFrontDesk';
 import { useCoachData } from '../../lib/providers/CoachDataProvider';
 
 function clock(iso: string): string {
@@ -20,11 +21,14 @@ export function FrontDeskScreen() {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const { liveAcademy, isLive } = useCoachData();
-  const [data, setData] = useState<FrontDeskData | null>(null);
+  const { attendance, checkIn, classes, isLive, isSample, liveAcademy, members } = useCoachData();
+  const [liveData, setData] = useState<FrontDeskData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(30);
   const academyId = liveAcademy?.academyId ?? null;
+  // Recomputed every second by the countdown below.
+  const data = isSample ? sampleFrontDesk(classes, attendance) : liveData;
+  const countdown = isSample ? (data?.seconds_left ?? 30) : secondsLeft;
 
   const load = useCallback(async () => {
     if (!academyId) return;
@@ -46,21 +50,24 @@ export function FrontDeskScreen() {
 
   useEffect(() => {
     const tick = setTimeout(() => {
-      if (secondsLeft <= 1) {
+      if (secondsLeft <= 1 && !isSample) {
         void load();
       } else {
-        setSecondsLeft((value) => value - 1);
+        setSecondsLeft((value) => (value <= 1 ? 30 : value - 1));
       }
     }, 1000);
     return () => clearTimeout(tick);
-  }, [load, secondsLeft]);
+  }, [isSample, load, secondsLeft]);
 
   const landscape = width > height;
   const qrSize = Math.min(landscape ? height * 0.62 : width * 0.72, 520);
   const cls = data?.class ?? null;
   const open = Boolean(data?.open && data.token);
 
-  if (!isLive || !academyId) {
+  const here = new Set((data?.arrivals ?? []).map((item) => item.name));
+  const nextStudent = members.find((member) => !here.has(member.fullName));
+
+  if (!isSample && (!isLive || !academyId)) {
     return (
       <View style={[styles.center, { backgroundColor: colors.primaryBackground }]}>
         <Text variant="title">Sign in to your gym</Text>
@@ -141,11 +148,32 @@ export function FrontDeskScreen() {
             Opens My Gi and checks you in
           </Text>
           <Text variant="caption" muted style={styles.gap}>
-            New code in {secondsLeft}s
+            New code in {countdown}s
           </Text>
           <Text variant="caption" muted style={styles.centerText}>
             Tip: plug the device in and set Auto-Lock to Never so the screen stays on.
           </Text>
+          {isSample ? (
+            <View style={styles.sample}>
+              <Text variant="caption" muted style={styles.centerText}>
+                Sample gym: the code is always on so you can try it. At your gym it turns on 30 minutes before class.
+              </Text>
+              {nextStudent && cls ? (
+                <Button
+                  label="Pretend a student scanned it"
+                  variant="secondary"
+                  onPress={() =>
+                    void checkIn({
+                      classId: cls.id,
+                      memberId: nextStudent.id,
+                      memberName: nextStudent.fullName,
+                      status: 'present',
+                    })
+                  }
+                />
+              ) : null}
+            </View>
+          ) : null}
         </View>
       ) : null}
     </ScrollView>
@@ -166,5 +194,6 @@ const styles = StyleSheet.create({
   gap: { marginTop: spacing.md },
   qrBlock: { alignItems: 'center' },
   qrCard: { backgroundColor: '#FFFFFF', borderRadius: 24, padding: 16 },
+  sample: { marginTop: spacing.lg, gap: spacing.md, alignSelf: 'stretch' },
   scan: { marginTop: spacing.md, fontSize: 22, fontWeight: '600' },
 });

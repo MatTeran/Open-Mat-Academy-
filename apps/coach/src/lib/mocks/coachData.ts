@@ -11,8 +11,11 @@ import type {
 } from '@openmat/shared';
 import { buildWeeklyCoachClasses } from '@openmat/shared';
 
+import { localDateKey } from '../dates';
+
 function todayISO() {
-  return new Date().toISOString().slice(0, 10);
+  // The phone's own date: UTC is already tomorrow on a California evening.
+  return localDateKey();
 }
 
 function addDays(isoDate: string, days: number) {
@@ -31,7 +34,10 @@ export const MOCK_CLASSES: CoachClass[] = buildWeeklyCoachClasses({
   academyId: COACH_ACADEMY_ID,
   locationId: COACH_LOCATION_ID,
   todayISO: TODAY,
-});
+}).map((item) =>
+  // Kept full, matching the Member app, so the waitlist can be shown.
+  item.level === 'pee_wee_bjj' ? { ...item, reservedCount: item.capacity, waitlistCount: 2 } : item,
+);
 
 function findTodayClassId(
   matcher: (item: CoachClass) => boolean,
@@ -65,7 +71,7 @@ export const MOCK_ATTENDANCE: AttendanceRecord[] = [
     memberName: 'Alex Chen',
     memberEmail: 'alex@openmat.demo',
     status: 'present',
-    checkedInAt: `${TODAY}T05:28:00.000Z`,
+    checkedInAt: `${TODAY}T05:28:00`,
     isFirstVisit: false,
     createdAt: `${TODAY}T04:00:00.000Z`,
     updatedAt: `${TODAY}T05:28:00.000Z`,
@@ -77,7 +83,7 @@ export const MOCK_ATTENDANCE: AttendanceRecord[] = [
     memberName: 'Jordan Lee',
     memberEmail: 'jordan@openmat.demo',
     status: 'late',
-    checkedInAt: `${TODAY}T05:41:00.000Z`,
+    checkedInAt: `${TODAY}T05:41:00`,
     isFirstVisit: false,
     createdAt: `${TODAY}T04:00:00.000Z`,
     updatedAt: `${TODAY}T05:41:00.000Z`,
@@ -101,7 +107,7 @@ export const MOCK_ATTENDANCE: AttendanceRecord[] = [
     memberName: 'Taylor Kim',
     memberEmail: null,
     status: 'visitor',
-    checkedInAt: `${TODAY}T05:32:00.000Z`,
+    checkedInAt: `${TODAY}T05:32:00`,
     isFirstVisit: true,
     createdAt: `${TODAY}T05:32:00.000Z`,
     updatedAt: `${TODAY}T05:32:00.000Z`,

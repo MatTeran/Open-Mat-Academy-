@@ -53,6 +53,8 @@ interface MembershipContextValue {
    * account (not guest / offline demo) with an active academy membership.
    * Null means demo data.
    */
+  /** Looking around the sample gym: made-up data, nothing is saved to a real gym. */
+  isSample: boolean;
   liveAcademyId: string | null;
   liveUserId: string | null;
 }
@@ -205,6 +207,7 @@ export function MembershipProvider({ children }: PropsWithChildren) {
 
   const value = useMemo<MembershipContextValue>(
     () => ({
+      isSample: isAuthenticated && !liveMode,
       liveAcademyId,
       liveUserId,
       gate,
@@ -221,6 +224,7 @@ export function MembershipProvider({ children }: PropsWithChildren) {
       memberships,
       activeMembership,
       pendingMembership,
+      isAuthenticated,
       liveMode,
       pendingLink,
       refresh,

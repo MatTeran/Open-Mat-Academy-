@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { sampleFrontDesk } from '../../apps/coach/src/lib/mocks/sampleFrontDesk';
+import { sampleProgress } from '../../lib/data/sampleGym';
 import { ACHIEVEMENT_BADGES, WEEKLY_CHALLENGES } from '../../lib/mocks/journey';
 import type { Workout } from '../../types/workout';
 import { buildLiveBadges, buildLiveChallenges, buildLiveStreak, weekStreaks, type JourneyVisit } from '../../utils/liveJourney';
@@ -54,5 +56,28 @@ describe('real progress numbers', () => {
   it('only counts this week’s classes toward weekly challenges', () => {
     const challenges = buildLiveChallenges(WEEKLY_CHALLENGES, { visits: [visit('2026-12-20'), visit('2026-12-21'), visit('2026-12-22')], techniques: [] }, NOW);
     expect(challenges.find((item) => item.id === 'weekly-train-four')).toMatchObject({ currentProgress: 2, status: 'active' });
+  });
+});
+
+describe('sample gym', () => {
+  const cls = (id: string, date: string, startTime: string, endTime: string) =>
+    ({ id, date, startTime, endTime, title: id, status: 'scheduled', instructorName: 'Coach' }) as never;
+  it('front desk picks the class on now or next, with a code that is only a sample', () => {
+    const data = sampleFrontDesk(
+      [cls('late', '2026-12-23', '19:00', '20:30'), cls('done', '2026-12-23', '05:30', '06:30'), cls('now', '2026-12-23', '11:00', '12:30')],
+      [{ classId: 'now', memberName: 'Sam Ortiz', status: 'present', checkedInAt: '2026-12-23T19:00:00Z' }] as never,
+      NOW,
+    );
+    expect(data.class?.id).toBe('now');
+    expect(data.checked_in).toBe(1);
+    expect(data.token).toMatch(/^sample\?/);
+  });
+  it('still shows a code when the week is over', () => {
+    expect(sampleFrontDesk([cls('sat', '2026-12-19', '10:00', '12:00')], [], NOW).open).toBe(true);
+  });
+  it('progress stays sensible on January 1', () => {
+    const progress = sampleProgress({ belt: 'white', stripes: 2, promotedAt: '2026-03-01T00:00:00.000Z', nextStripeHint: '' }, new Date(2027, 0, 1, 9));
+    expect(progress.mat_minutes_year).toBeGreaterThan(0);
+    expect(progress.weeks).toHaveLength(12);
   });
 });

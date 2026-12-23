@@ -148,6 +148,42 @@ await test('Community, Journey and dark mode open without problems', async () =>
   const ratio = await contrast(page.getByRole('button', { name: /^reserve a spot/i }).filter({ visible: true }).first());
   must(ratio >= 4.5, `dark mode button contrast is only ${ratio.toFixed(1)}:1`);
 });
+await page.emulateMedia({ colorScheme: 'light' });
+const text = () => page.locator('body').innerText();
+await test('Sample gym: a full class offers the waitlist', async () => {
+  await tab(/schedule/i);
+  for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) {
+    if (await page.getByRole('button', { name: /join the waitlist/i }).filter({ visible: true }).count()) break;
+    await page.getByText(day, { exact: true }).filter({ visible: true }).first().click().catch(() => undefined);
+    await page.waitForTimeout(500);
+  }
+  must(await page.getByRole('button', { name: /join the waitlist/i }).filter({ visible: true }).count(), 'no class offers a waitlist');
+});
+await test('Sample gym: contact card shows on the schedule', async () => {
+  must(/CONTACT THE GYM/i.test(await text()), 'contact card is missing');
+});
+await test('Sample gym: QR check-in shows the checked-in screen', async () => {
+  await page.getByRole('button', { name: 'Try QR check-in' }).filter({ visible: true }).first().click();
+  await page.getByText(/You.re checked in/).waitFor();
+  await page.waitForTimeout(700);
+  await shot('12-qr-checked-in');
+  await page.getByRole('button', { name: 'Done' }).last().click();
+  await page.waitForTimeout(500);
+});
+await test('Sample gym: My Progress and promotions have data', async () => {
+  await tab(/profile/i);
+  await page.getByText('My Progress').filter({ visible: true }).first().click();
+  await page.getByText(/Belt journey/i).filter({ visible: true }).first().waitFor();
+  await shot('13-my-progress');
+});
+await test('Scanning the sample code with the phone camera works', async () => {
+  const phone = await browser.newPage({ viewport: { width: 393, height: 852 } });
+  await phone.goto('http://localhost:4173/c/sample?n=1');
+  await phone.waitForTimeout(3000);
+  await phone.getByRole('button', { name: /guest|sample|look around/i }).first().click();
+  await phone.getByText(/You.re checked in/).waitFor({ timeout: 8000 });
+  await phone.close();
+});
 await test('No crashes while clicking through', async () => must(errors.length === 0, errors[0]));
 
 console.log(`\nSUMMARY ${failed} failed`);
