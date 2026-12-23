@@ -5,8 +5,8 @@ import { changeMyPasswordAction } from '@/lib/actions/ops';
 import { requirePlatformSession } from '@/lib/auth/session';
 
 const LINKS = [
-  { label: 'Coach Web (for gym owners and coaches)', url: 'https://my-gi-coach.vercel.app' },
-  { label: 'Command Center (this site)', url: 'https://my-gi-command-center.vercel.app' },
+  { label: 'Coach Web (for gym owners and coaches)', url: 'https://coach.my-gi.app' },
+  { label: 'Command Center (this site)', url: 'https://admin.my-gi.app' },
   { label: 'Supabase dashboard', url: 'https://supabase.com/dashboard/project/saaeseerywmcpmnjjgap' },
   { label: 'Vercel dashboard', url: 'https://vercel.com/my-gi' },
   { label: 'GitHub repository', url: 'https://github.com/MatTeran/Open-Mat-Academy-' },

@@ -31,7 +31,7 @@ interface NextClassCardProps {
 }
 
 const COACH_WEB_URL =
-  process.env.EXPO_PUBLIC_COACH_WEB_URL ?? 'https://my-gi-coach.vercel.app';
+  process.env.EXPO_PUBLIC_COACH_WEB_URL ?? 'https://coach.my-gi.app';
 
 /** Link that opens the phone's calendar with this class filled in. */
 export function calendarLinkFor(
