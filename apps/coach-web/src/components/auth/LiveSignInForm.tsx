@@ -34,7 +34,7 @@ export function LiveSignInForm({
           <p className="text-lg font-semibold text-white">Check your email</p>
           <p className="mt-2 text-base leading-7 text-mute">
             If <span className="text-white">{initialEmail}</span> belongs to a coach, we just sent a
-            sign-in link. Open the email on this computer and click <strong className="text-white">Sign in</strong>.
+            sign-in link. Open it on any device and tap the button.
           </p>
           <p className="mt-3 text-sm text-mute">Can’t find it? Check your spam or junk folder.</p>
         </div>
