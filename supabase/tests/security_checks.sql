@@ -991,6 +991,163 @@ do $$ begin
   if public.can_coach_at_academy('academy-test-a') then raise exception 'FAIL: removed coach still has access'; end if;
 end $$;
 
+-- 16) iPad check-in -----------------------------------------------------------
+reset role;
+insert into auth.users (id, email, aud, role, email_confirmed_at, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000e1', 'kiosk.parent@test.local', 'authenticated', 'authenticated', now(), '{"full_name":"Paula Kiosk"}'),
+  ('00000000-0000-0000-0000-0000000000e2', 'kiosk.solo@test.local', 'authenticated', 'authenticated', now(), '{"full_name":"Solo Kiosk"}'),
+  ('00000000-0000-0000-0000-0000000000e3', 'kiosk.pending@test.local', 'authenticated', 'authenticated', now(), '{"full_name":"Pending Kiosk"}'),
+  ('00000000-0000-0000-0000-0000000000e4', 'kiosk.coach@test.local', 'authenticated', 'authenticated', now(), '{"full_name":"Kim Coach"}');
+insert into public.academies (id, name, organization_id, slug, status) values ('academy-test-k', 'Kiosk Gym', 'org-test', 'test-k', 'active');
+insert into public.academy_memberships (academy_id, user_id, role, status) values
+  ('academy-test-k', '00000000-0000-0000-0000-0000000000e4', 'coach', 'active'),
+  ('academy-test-k', '00000000-0000-0000-0000-0000000000e1', 'member', 'active'),
+  ('academy-test-k', '00000000-0000-0000-0000-0000000000e2', 'member', 'active'),
+  ('academy-test-k', '00000000-0000-0000-0000-0000000000e3', 'member', 'pending');
+insert into public.family_members (id, parent_user_id, academy_id, full_name, belt) values
+  ('00000000-0000-0000-0000-00000000e0f1', '00000000-0000-0000-0000-0000000000e1', 'academy-test-k', 'Kid One', 'grey');
+-- Classes in the gym's own time zone, open right now.
+insert into public.coach_classes (id, academy_id, title, date, start_time, end_time, instructor_id, instructor_name, gi_type, level, audience, capacity)
+select '00000000-0000-0000-0000-00000000e0c1', 'academy-test-k', 'Kids class', t::date, to_char(t, 'HH24:MI'), to_char(t + interval '45 minutes', 'HH24:MI'),
+       '00000000-0000-0000-0000-0000000000e4', 'Kim', 'gi', 'adult_bjj', 'adults', 20
+from (select (now() + interval '5 minutes') at time zone 'America/Los_Angeles' as t) x;
+
+set local role authenticated;
+-- Members see only their own family's PINs, and can't use the iPad's functions.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000e2');
+do $$ declare v json; f text; begin
+  v := public.my_checkin_pins('academy-test-k');
+  if json_array_length(v) <> 1 then raise exception 'FAIL: PIN list has % people, expected 1', json_array_length(v); end if;
+  perform set_config('test.solo_pin', v -> 0 ->> 'pin', true);
+  begin
+    perform public.set_my_checkin_pin('academy-test-k', 'family', '00000000-0000-0000-0000-00000000e0f1', '7391');
+    raise exception 'FAIL: changed another family''s PIN';
+  exception when insufficient_privilege then null; end;
+  foreach f in array array[
+    $q$select public.kiosk_classes('academy-test-k')$q$,
+    $q$select public.kiosk_find_names('academy-test-k', 'ki')$q$,
+    $q$select public.kiosk_check_in('academy-test-k', '0000')$q$,
+    $q$select public.kiosk_undo('academy-test-k', '{}')$q$,
+    $q$select public.kiosk_settings('academy-test-k')$q$,
+    $q$select public.set_kiosk_settings('academy-test-k', false, '1111')$q$,
+    $q$select public.coach_checkin_pins('academy-test-k', '00000000-0000-0000-0000-0000000000e1')$q$,
+    $q$select public.coach_new_checkin_pin('academy-test-k', 'member', '00000000-0000-0000-0000-0000000000e1')$q$,
+    $q$select count(*) from public.checkin_pins$q$,
+    $q$select count(*) from public.academy_kiosk_settings$q$,
+    $q$select * from public.checkin_people('academy-test-k')$q$,
+    $q$select public.checkin_pin_for('academy-test-k', 'member', '00000000-0000-0000-0000-0000000000e1')$q$,
+    $q$select public.checkin_pin_list('academy-test-k', '00000000-0000-0000-0000-0000000000e1')$q$
+  ] loop
+    begin
+      execute f;
+      raise exception 'FAIL: a member could run %', f;
+    exception when insufficient_privilege then null; end;
+  end loop;
+end $$;
+-- Someone waiting for approval has no PIN.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000e3');
+do $$ begin
+  begin
+    perform public.my_checkin_pins('academy-test-k');
+    raise exception 'FAIL: a pending member got a PIN';
+  exception when insufficient_privilege then null; end;
+end $$;
+-- A parent gets one PIN each, can choose one, and can't take one in use.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000e1');
+do $$ declare v json; begin
+  v := public.my_checkin_pins('academy-test-k');
+  if json_array_length(v) <> 2 or v -> 0 ->> 'pin' = v -> 1 ->> 'pin' then raise exception 'FAIL: family PINs are wrong: %', v; end if;
+  if v::text <> public.my_checkin_pins('academy-test-k')::text then raise exception 'FAIL: PINs change on their own'; end if;
+  begin
+    perform public.set_my_checkin_pin('academy-test-k', 'member', auth.uid(), current_setting('test.solo_pin'));
+    raise exception 'FAIL: two people share a PIN';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin
+    perform public.set_my_checkin_pin('academy-test-k', 'member', auth.uid(), '12a4');
+    raise exception 'FAIL: accepted a PIN with letters';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+  perform public.set_my_checkin_pin('academy-test-k', 'member', auth.uid(), case when current_setting('test.solo_pin') = '5678' then '5679' else '5678' end);
+  perform set_config('test.parent_pin', public.my_checkin_pins('academy-test-k') -> 0 ->> 'pin', true);
+  perform set_config('test.kid_pin', public.my_checkin_pins('academy-test-k') -> 1 ->> 'pin', true);
+end $$;
+-- A coach at another gym can't use this gym's iPad functions.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+do $$ begin
+  begin
+    perform public.kiosk_find_names('academy-test-k', 'ki');
+    raise exception 'FAIL: another gym''s owner searched names';
+  exception when insufficient_privilege then null; end;
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000e4');
+do $$ declare v json; n int; g text := 'academy-test-k'; kid uuid := '00000000-0000-0000-0000-00000000e0f1'; begin
+  v := public.kiosk_classes(g);
+  if json_array_length(v -> 'classes') <> 1 then raise exception 'FAIL: open class is missing: %', v; end if;
+  if json_array_length(public.kiosk_find_names(g, 'k')) <> 0 then raise exception 'FAIL: one letter lists names'; end if;
+  v := public.kiosk_find_names(g, 'kiosk');
+  if json_array_length(v) <> 2 then raise exception 'FAIL: name search found % people, expected 2 (not the pending one)', json_array_length(v); end if;
+  if v::text ~ 'Kiosk"' then raise exception 'FAIL: full last names are showing: %', v; end if;
+  if json_array_length(public.kiosk_find_names(g, '%%')) <> 0 then raise exception 'FAIL: wildcards list everyone'; end if;
+
+  -- One person's PIN checks them in; twice is fine; undo removes it.
+  v := public.kiosk_check_in(g, current_setting('test.solo_pin'));
+  if v ->> 'status' <> 'checked_in' or v -> 'names' ->> 0 <> 'Solo' or (v ->> 'classes_this_month')::int <> 1 then raise exception 'FAIL: PIN check-in: %', v; end if;
+  if (public.kiosk_check_in(g, current_setting('test.solo_pin')) ->> 'already')::boolean is not true then raise exception 'FAIL: checked in twice'; end if;
+  perform public.kiosk_undo(g, array[(v -> 'undo' ->> 0)::uuid]);
+  select count(*) into n from public.attendance where class_id = '00000000-0000-0000-0000-00000000e0c1';
+  if n <> 0 then raise exception 'FAIL: undo left % rows', n; end if;
+
+  -- A parent's PIN lists the family. Someone else's kid can't be slipped in.
+  v := public.kiosk_check_in(g, current_setting('test.parent_pin'));
+  if v ->> 'status' <> 'family' or json_array_length(v -> 'people') <> 2 then raise exception 'FAIL: family list: %', v; end if;
+  v := public.kiosk_check_in(g, current_setting('test.solo_pin'), p_people => array[kid]);
+  if v ->> 'status' <> 'no_match' then raise exception 'FAIL: checked in another family''s kid: %', v; end if;
+  v := public.kiosk_check_in(g, current_setting('test.parent_pin'), p_people => array[kid]);
+  if v ->> 'status' <> 'checked_in' then raise exception 'FAIL: parent could not check in their kid: %', v; end if;
+  perform public.kiosk_undo(g, array[(v -> 'undo' ->> 0)::uuid]);
+  -- The kid's own PIN goes straight in.
+  v := public.kiosk_check_in(g, current_setting('test.kid_pin'));
+  if v ->> 'status' <> 'checked_in' or v -> 'names' ->> 0 <> 'Kid' then raise exception 'FAIL: kid''s PIN: %', v; end if;
+
+  -- Name only, then name plus PIN once the gym asks for it.
+  if public.kiosk_check_in(g, null) ->> 'status' <> 'no_match' then raise exception 'FAIL: empty check-in worked'; end if;
+  if public.kiosk_check_in(g, null, 'member', '00000000-0000-0000-0000-0000000000e2') ->> 'status' <> 'checked_in' then raise exception 'FAIL: tapping a name'; end if;
+  if public.kiosk_check_in(g, null, 'member', '00000000-0000-0000-0000-0000000000e3') ->> 'status' <> 'no_match' then raise exception 'FAIL: pending member checked in'; end if;
+  perform public.set_kiosk_settings(g, true, '2468');
+  if public.kiosk_check_in(g, null, 'family', kid) ->> 'status' <> 'need_pin' then raise exception 'FAIL: name worked without a PIN'; end if;
+  if public.kiosk_check_in(g, current_setting('test.solo_pin'), 'family', kid) ->> 'status' <> 'no_match' then raise exception 'FAIL: wrong PIN worked'; end if;
+  if public.kiosk_check_in(g, current_setting('test.parent_pin'), 'family', kid) ->> 'status' <> 'checked_in' then raise exception 'FAIL: parent''s PIN refused for their kid'; end if;
+
+  -- A new PIN replaces the old one.
+  perform public.coach_new_checkin_pin(g, 'member', '00000000-0000-0000-0000-0000000000e2');
+  if public.coach_checkin_pins(g, '00000000-0000-0000-0000-0000000000e2') -> 0 ->> 'pin' <> current_setting('test.solo_pin')
+     and public.kiosk_check_in(g, current_setting('test.solo_pin')) ->> 'status' <> 'no_match' then raise exception 'FAIL: old PIN still works'; end if;
+end $$;
+-- Two classes open at once: ask, unless they reserved one of them.
+reset role;
+insert into public.coach_classes (id, academy_id, title, date, start_time, end_time, instructor_id, instructor_name, gi_type, level, audience, capacity)
+select '00000000-0000-0000-0000-00000000e0c2', academy_id, 'Adult class', date, start_time, end_time, instructor_id, instructor_name, gi_type, level, audience, 20
+from public.coach_classes where id = '00000000-0000-0000-0000-00000000e0c1';
+delete from public.attendance where class_id = '00000000-0000-0000-0000-00000000e0c1';
+select set_config('test.solo_pin', (select pin from public.checkin_pins where user_id = '00000000-0000-0000-0000-0000000000e2'), true);
+insert into public.attendance (class_id, member_id, member_name, status, created_at)
+values ('00000000-0000-0000-0000-00000000e0c2', '00000000-0000-0000-0000-0000000000e2', 'Solo Kiosk', 'reserved', now() - interval '1 day');
+set local role authenticated;
+do $$ declare v json; g text := 'academy-test-k'; begin
+  if json_array_length(public.kiosk_classes(g) -> 'classes') <> 2 then raise exception 'FAIL: both open classes should show'; end if;
+  v := public.kiosk_check_in(g, current_setting('test.kid_pin'));
+  if v ->> 'status' <> 'pick_class' or json_array_length(v -> 'classes') <> 2 then raise exception 'FAIL: did not ask which class: %', v; end if;
+  v := public.kiosk_check_in(g, current_setting('test.kid_pin'), p_class_id => '00000000-0000-0000-0000-00000000e0c1');
+  if v ->> 'class_title' is distinct from 'Kids class' then raise exception 'FAIL: picked class ignored: %', v; end if;
+  v := public.kiosk_check_in(g, current_setting('test.solo_pin'));
+  if v ->> 'class_title' is distinct from 'Adult class' then raise exception 'FAIL: reservation ignored: %', v; end if;
+  perform public.kiosk_undo(g, array[(v -> 'undo' ->> 0)::uuid]);
+  if not exists (select 1 from public.attendance where class_id = '00000000-0000-0000-0000-00000000e0c2' and status = 'reserved') then
+    raise exception 'FAIL: undo lost the reservation';
+  end if;
+  v := public.kiosk_check_in(g, current_setting('test.kid_pin'), p_class_id => '00000000-0000-0000-0000-00000000c001');
+  if v ->> 'status' <> 'no_class' then raise exception 'FAIL: checked in to another gym''s class: %', v; end if;
+end $$;
+
 -- 14) Every table with row rules is readable by signed-in users where a rule
 --     says so. Catches "permission denied" bugs that only appear on the live
 --     database, which doesn't grant new tables automatically.
