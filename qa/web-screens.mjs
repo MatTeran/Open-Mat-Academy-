@@ -35,7 +35,7 @@ await test('Web: coach invite page', async () => {
   await shot('invite');
   await page.getByLabel('Your name').fill('Casey Coach');
   await page.getByRole('button', { name: 'Join as a coach' }).click();
-  await page.getByText('Check your email').waitFor();
+  await page.getByRole('heading', { name: 'Check your email' }).waitFor();
   await shot('invite-sent');
 });
 await test('Web: emailed links wait for a tap', async () => {
@@ -66,7 +66,7 @@ await test('Web: owner invites a coach from Staff', async () => {
   await open('/settings/staff', 'Invite a coach');
   await page.getByLabel('Coach’s email').fill('new.coach@example.com');
   await page.getByRole('button', { name: 'Send invite' }).click();
-  await page.getByText('Waiting to join').waitFor();
+  await page.getByRole('heading', { name: 'Waiting to join' }).waitFor({ timeout: 10000 });
   await shot('staff');
   await page.getByRole('button', { name: 'Cancel invite' }).first().click();
   await page.getByText('Invite cancelled').waitFor();

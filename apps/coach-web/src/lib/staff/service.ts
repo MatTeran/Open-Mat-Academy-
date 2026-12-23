@@ -22,7 +22,9 @@ export interface NewCoachInvite {
   inviter: string | null;
 }
 
-const demo: { invites: StaffInvite[] } = { invites: [] };
+/** Sample gym only. On globalThis because Next.js loads pages and actions separately. */
+const store = globalThis as typeof globalThis & { __mygiDemoStaff?: { invites: StaffInvite[] } };
+const demo = (store.__mygiDemoStaff ??= { invites: [] });
 
 function assertManager(session: CoachSession) {
   if (!canManageAcademy(session.memberships, session.academyId)) {

@@ -903,14 +903,14 @@ end $$;
 -- 15) Coach invites ---------------------------------------------------------
 reset role;
 insert into auth.users (id, email, aud, role, email_confirmed_at, raw_user_meta_data) values
-  ('00000000-0000-0000-0000-0000000000d1', 'coach1@test.local', 'authenticated', 'authenticated', now(), '{"full_name":"Casey Coach"}'),
-  ('00000000-0000-0000-0000-0000000000d2', 'wrong@test.local', 'authenticated', 'authenticated', now(), '{}'),
-  ('00000000-0000-0000-0000-0000000000d3', 'unconfirmed@test.local', 'authenticated', 'authenticated', null, '{}');
+  ('00000000-0000-0000-0000-0000000000d1', 'invited.coach@test.local', 'authenticated', 'authenticated', now(), '{"full_name":"Casey Coach"}'),
+  ('00000000-0000-0000-0000-0000000000d2', 'invite.wrong@test.local', 'authenticated', 'authenticated', now(), '{}'),
+  ('00000000-0000-0000-0000-0000000000d3', 'invite.unconfirmed@test.local', 'authenticated', 'authenticated', null, '{}');
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a3');
 do $$ begin
   begin
-    perform public.create_coach_invite('academy-test-a', 'friend@test.local');
+    perform public.create_coach_invite('academy-test-a', 'invite.friend@test.local');
     raise exception 'FAIL: a member invited a coach';
   exception when insufficient_privilege then null; end;
   begin
@@ -920,13 +920,13 @@ do $$ begin
 end $$;
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
 do $$ declare first jsonb; second jsonb; n int; begin
-  first := public.create_coach_invite('academy-test-a', ' Coach1@Test.local ');
-  second := public.create_coach_invite('academy-test-a', 'coach1@test.local');
+  first := public.create_coach_invite('academy-test-a', ' Invited.Coach@Test.local ');
+  second := public.create_coach_invite('academy-test-a', 'invited.coach@test.local');
   if second ->> 'gym' <> 'Test Academy A' then raise exception 'FAIL: invite has the wrong gym'; end if;
   select count(*) into n from public.preview_coach_invite(first ->> 'token');
   if n <> 0 then raise exception 'FAIL: replaced invite still works'; end if;
   perform set_config('test.coach_invite', second ->> 'token', true);
-  perform set_config('test.unconfirmed_invite', public.create_coach_invite('academy-test-a', 'unconfirmed@test.local') ->> 'token', true);
+  perform set_config('test.unconfirmed_invite', public.create_coach_invite('academy-test-a', 'invite.unconfirmed@test.local') ->> 'token', true);
   begin
     perform public.create_coach_invite('academy-test-b', 'x@test.local');
     raise exception 'FAIL: invited a coach to another gym';
@@ -978,10 +978,10 @@ do $$ declare n int; begin
 end $$;
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
 do $$ declare v_id uuid; begin
-  select membership_id into v_id from public.list_academy_staff('academy-test-a') where email = 'coach1@test.local';
+  select membership_id into v_id from public.list_academy_staff('academy-test-a') where email = 'invited.coach@test.local';
   if v_id is null then raise exception 'FAIL: new coach is missing from staff'; end if;
   begin
-    perform public.create_coach_invite('academy-test-a', 'coach1@test.local');
+    perform public.create_coach_invite('academy-test-a', 'invited.coach@test.local');
     raise exception 'FAIL: invited someone already on staff';
   exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
   perform public.remove_academy_coach(v_id);
