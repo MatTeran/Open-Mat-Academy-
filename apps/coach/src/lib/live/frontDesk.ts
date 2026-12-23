@@ -1,6 +1,6 @@
 import { getSupabaseClient } from '@openmat/shared';
 
-export const COACH_WEB_URL = process.env.EXPO_PUBLIC_COACH_WEB_URL ?? 'https://my-gi-coach.vercel.app';
+export const COACH_WEB_URL = process.env.EXPO_PUBLIC_COACH_WEB_URL ?? 'https://coach.my-gi.app';
 
 export interface FrontDeskData {
   academy_name: string | null;

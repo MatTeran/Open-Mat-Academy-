@@ -15,4 +15,4 @@ export const ACADEMY = {
 } as const;
 
 /** Coach Web address: gym sign-up, calendar files and check-in links. */
-export const COACH_WEB_URL = process.env.EXPO_PUBLIC_COACH_WEB_URL ?? 'https://my-gi-coach.vercel.app';
+export const COACH_WEB_URL = process.env.EXPO_PUBLIC_COACH_WEB_URL ?? 'https://coach.my-gi.app';
