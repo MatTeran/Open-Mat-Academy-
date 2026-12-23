@@ -32,7 +32,21 @@ async function test(name, run) {
     console.log(`FAIL  ${name} — ${String(error.message).split('\n')[0]}`);
   }
 }
-const shot = (name) => page.screenshot({ path: join(shotDir, `${name}.png`) });
+
+/** Phones slice off letters taller than their line. A browser hides that, so measure it. */
+const cutOff = () => page.evaluate(() => {
+  const bad = new Set();
+  for (const el of document.querySelectorAll('*')) {
+    const text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join('');
+    if (!/[A-Za-z0-9]/.test(text) || !el.getClientRects().length) continue;
+    const css = getComputedStyle(el);
+    const line = parseFloat(css.lineHeight);
+    if (line && line < parseFloat(css.fontSize) * 1.08) bad.add(`"${text.slice(0, 24)}" (${css.fontSize} text in a ${css.lineHeight} line)`);
+  }
+  return [...bad];
+});
+const clipped = new Set();
+const shot = async (name) => { for (const item of await cutOff()) clipped.add(item); await page.screenshot({ path: join(shotDir, `${name}.png`) }); };
 const must = (ok, message) => { if (!ok) throw new Error(message); };
 const tab = async (name) => { await page.getByRole('tab', { name }).or(page.getByRole('link', { name })).filter({ visible: true }).last().click(); await page.waitForTimeout(900); };
 
@@ -184,6 +198,7 @@ await test('Scanning the sample code with the phone camera works', async () => {
   await phone.getByText(/You.re checked in/).waitFor({ timeout: 8000 });
   await phone.close();
 });
+await test('No text is cut off', async () => must(clipped.size === 0, [...clipped].join(', ')));
 await test('No crashes while clicking through', async () => must(errors.length === 0, errors[0]));
 
 console.log(`\nSUMMARY ${failed} failed`);

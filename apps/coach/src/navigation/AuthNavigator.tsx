@@ -4,6 +4,7 @@ import { useAppTheme } from '@openmat/shared';
 
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { SplashScreen } from '../screens/auth/SplashScreen';
+import { uprightOnPhones } from './stackScreenOptions';
 import type { AuthStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
@@ -15,6 +16,7 @@ export function AuthNavigator() {
     <Stack.Navigator
       initialRouteName="Splash"
       screenOptions={{
+        ...uprightOnPhones,
         headerShown: false,
         contentStyle: { backgroundColor: colors.primaryBackground },
       }}

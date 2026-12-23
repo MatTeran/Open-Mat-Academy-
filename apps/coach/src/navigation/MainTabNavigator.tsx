@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { fontFamilies, useAppTheme } from '@openmat/shared';
 
 import { TabBarIcon } from '../components/layout/TabBarIcon';
-import { DashboardNavigator } from './DashboardNavigator';
+import { DashboardNavigator, shouldHideDashboardTabBar } from './DashboardNavigator';
 import {
   MembersNavigator,
   shouldHideMembersTabBar,
@@ -50,14 +50,15 @@ export function MainTabNavigator() {
       <Tab.Screen
         name="Dashboard"
         component={DashboardNavigator}
-        options={{
+        options={({ route }) => ({
+          tabBarStyle: shouldHideDashboardTabBar(route) ? { display: 'none' } : tabBarStyle,
           tabBarIcon: ({ focused }) => (
             <TabBarIcon
               name={focused ? 'grid' : 'grid-outline'}
               focused={focused}
             />
           ),
-        }}
+        })}
       />
       <Tab.Screen
         name="Schedule"

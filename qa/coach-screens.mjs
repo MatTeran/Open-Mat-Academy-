@@ -32,7 +32,21 @@ async function test(name, run) {
     console.log(`FAIL  ${name} — ${String(error.message).split('\n')[0]}`);
   }
 }
-const shot = (name) => page.screenshot({ path: join(shotDir, `${name}.png`) });
+
+/** Phones slice off letters taller than their line. A browser hides that, so measure it. */
+const cutOff = () => page.evaluate(() => {
+  const bad = new Set();
+  for (const el of document.querySelectorAll('*')) {
+    const text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join('');
+    if (!/[A-Za-z0-9]/.test(text) || !el.getClientRects().length) continue;
+    const css = getComputedStyle(el);
+    const line = parseFloat(css.lineHeight);
+    if (line && line < parseFloat(css.fontSize) * 1.08) bad.add(`"${text.slice(0, 24)}" (${css.fontSize} text in a ${css.lineHeight} line)`);
+  }
+  return [...bad];
+});
+const clipped = new Set();
+const shot = async (name) => { for (const item of await cutOff()) clipped.add(item); await page.screenshot({ path: join(shotDir, `${name}.png`) }); };
 const must = (ok, message) => { if (!ok) throw new Error(message); };
 const tab = async (name) => { await page.getByRole('tab', { name }).or(page.getByRole('link', { name })).filter({ visible: true }).last().click(); await page.waitForTimeout(900); };
 
@@ -75,9 +89,33 @@ await test('Coach: a pretend scan adds a student', async () => {
   await shot('coach-04-arrived');
   must((await count()) === before + 1, `count went from ${before} to ${await count()}`);
 });
+await test('Coach: the QR screen fits a phone turned sideways', async () => {
+  await page.setViewportSize({ width: 852, height: 393 });
+  await page.waitForTimeout(1200);
+  await shot('coach-06-sideways');
+  const box = await page.getByLabel('Check-in QR code').filter({ visible: true }).first().boundingBox();
+  must(box.y >= 0 && box.y + box.height <= 393, `code runs off the screen (${Math.round(box.y)} to ${Math.round(box.y + box.height)})`);
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.waitForTimeout(1200);
+  await shot('coach-07-ipad');
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.waitForTimeout(1200);
+});
+await test('Coach: no countdown, and Show on a TV gives the steps', async () => {
+  must(!/New code in/i.test(await page.locator('body').innerText()), 'countdown is still showing');
+  await page.getByRole('button', { name: 'Show on a TV' }).click();
+  await page.getByText('Plug a laptop into the TV').waitFor();
+  await page.waitForTimeout(600);
+  await shot('coach-08-tv-steps');
+  await page.getByText('Back', { exact: true }).filter({ visible: true }).last().click();
+  await page.waitForTimeout(600);
+  await page.getByText('Back', { exact: true }).filter({ visible: true }).last().click();
+  await page.waitForTimeout(600);
+});
 for (const name of ['Dashboard', 'Schedule', 'Members']) {
   await test(`Coach: ${name} opens`, async () => { await tab(new RegExp(name, 'i')); await shot(`coach-05-${name.toLowerCase()}`); });
 }
+await test('Coach: no text is cut off', async () => must(clipped.size === 0, [...clipped].join(', ')));
 await test('Coach: no crashes while clicking through', async () => must(errors.length === 0, errors[0]));
 
 console.log(`\nSUMMARY ${failed} failed`);

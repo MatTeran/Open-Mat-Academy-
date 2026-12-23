@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Text, spacing, useAppTheme } from '@openmat/shared';
@@ -18,7 +20,15 @@ function clock(iso: string): string {
  * camera to check in. Follows the schedule and switches classes by itself.
  */
 export function FrontDeskScreen() {
+  // The code stays up without changing the phone's settings.
+  useEffect(() => {
+    activateKeepAwakeAsync('front-desk').catch(() => undefined);
+    return () => {
+      Promise.resolve(deactivateKeepAwake('front-desk')).catch(() => undefined);
+    };
+  }, []);
   const { colors } = useAppTheme();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const { attendance, checkIn, classes, isLive, isSample, liveAcademy, members } = useCoachData();
@@ -26,9 +36,8 @@ export function FrontDeskScreen() {
   const [error, setError] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(30);
   const academyId = liveAcademy?.academyId ?? null;
-  // Recomputed every second by the countdown below.
+  // Recomputed every second by the timer below.
   const data = isSample ? sampleFrontDesk(classes, attendance) : liveData;
-  const countdown = isSample ? (data?.seconds_left ?? 30) : secondsLeft;
 
   const load = useCallback(async () => {
     if (!academyId) return;
@@ -60,7 +69,12 @@ export function FrontDeskScreen() {
   }, [isSample, load, secondsLeft]);
 
   const landscape = width > height;
-  const qrSize = Math.min(landscape ? height * 0.62 : width * 0.72, 520);
+  // A phone turned sideways (or mirrored to a TV) shows only the code and the class.
+  const phoneSideways = landscape && !(Platform.OS === 'ios' && Platform.isPad) && height < 600;
+  useLayoutEffect(() => {
+    navigation.setOptions({ headerShown: !phoneSideways });
+  }, [navigation, phoneSideways]);
+  const qrSize = Math.min(landscape ? height * (phoneSideways ? 0.66 : 0.62) : width * 0.72, 520);
   const cls = data?.class ?? null;
   const open = Boolean(data?.open && data.token);
 
@@ -85,6 +99,7 @@ export function FrontDeskScreen() {
         styles.content,
         landscape && styles.contentLandscape,
         { paddingBottom: insets.bottom + spacing.lg },
+        phoneSideways && { paddingLeft: insets.left + spacing.lg, paddingRight: insets.right + spacing.lg },
       ]}
     >
       <View style={[styles.info, landscape && styles.infoLandscape]}>
@@ -147,13 +162,7 @@ export function FrontDeskScreen() {
           <Text variant="body" muted>
             Opens My Gi and checks you in
           </Text>
-          <Text variant="caption" muted style={styles.gap}>
-            New code in {countdown}s
-          </Text>
-          <Text variant="caption" muted style={styles.centerText}>
-            Tip: plug the device in and set Auto-Lock to Never so the screen stays on.
-          </Text>
-          {isSample ? (
+          {isSample && !phoneSideways ? (
             <View style={styles.sample}>
               <Text variant="caption" muted style={styles.centerText}>
                 Sample gym: the code is always on so you can try it. At your gym it turns on 30 minutes before class.
@@ -176,6 +185,13 @@ export function FrontDeskScreen() {
           ) : null}
         </View>
       ) : null}
+      {phoneSideways ? null : (
+        <Button
+          label="Show on a TV"
+          variant="ghost"
+          onPress={() => (navigation as { navigate: (route: 'TvSetup') => void }).navigate('TvSetup')}
+        />
+      )}
     </ScrollView>
   );
 }
@@ -184,7 +200,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.sm },
   centerText: { textAlign: 'center' },
   content: { padding: spacing.lg, gap: spacing.xl },
-  contentLandscape: { flexDirection: 'row', alignItems: 'center', minHeight: '100%' },
+  contentLandscape: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', minHeight: '100%' },
   info: { gap: spacing.xs },
   infoLandscape: { flex: 1 },
   title: { fontSize: 34, fontWeight: '700', letterSpacing: -0.5 },

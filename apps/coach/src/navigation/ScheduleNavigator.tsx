@@ -5,6 +5,7 @@ import { useAppTheme } from '@openmat/shared';
 
 import { CheckInScreen } from '../screens/checkin/CheckInScreen';
 import { FrontDeskScreen } from '../screens/frontdesk/FrontDeskScreen';
+import { TvSetupScreen } from '../screens/frontdesk/TvSetupScreen';
 import { ClassDetailScreen } from '../screens/schedule/ClassDetailScreen';
 import { ClassFormScreen } from '../screens/schedule/ClassFormScreen';
 import { ScheduleScreen } from '../screens/schedule/ScheduleScreen';
@@ -41,7 +42,12 @@ export function ScheduleNavigator() {
       <Stack.Screen
         name="FrontDesk"
         component={FrontDeskScreen}
-        options={{ title: 'Front desk QR' }}
+        options={{ title: 'Front desk QR', orientation: 'all' }}
+      />
+      <Stack.Screen
+        name="TvSetup"
+        component={TvSetupScreen}
+        options={{ title: 'Show on a TV' }}
       />
     </Stack.Navigator>
   );

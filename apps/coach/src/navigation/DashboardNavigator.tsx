@@ -1,3 +1,4 @@
+import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { useAppTheme } from '@openmat/shared';
@@ -5,6 +6,7 @@ import { useAppTheme } from '@openmat/shared';
 import { AnnouncementFormScreen } from '../screens/announcements/AnnouncementFormScreen';
 import { CheckInScreen } from '../screens/checkin/CheckInScreen';
 import { FrontDeskScreen } from '../screens/frontdesk/FrontDeskScreen';
+import { TvSetupScreen } from '../screens/frontdesk/TvSetupScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
 import { ClassFormScreen } from '../screens/schedule/ClassFormScreen';
 import { coachStackScreenOptions } from './stackScreenOptions';
@@ -30,7 +32,12 @@ export function DashboardNavigator() {
       <Stack.Screen
         name="FrontDesk"
         component={FrontDeskScreen}
-        options={{ title: 'Front desk QR' }}
+        options={{ title: 'Front desk QR', orientation: 'all' }}
+      />
+      <Stack.Screen
+        name="TvSetup"
+        component={TvSetupScreen}
+        options={{ title: 'Show on a TV' }}
       />
       <Stack.Screen
         name="AnnouncementForm"
@@ -44,4 +51,9 @@ export function DashboardNavigator() {
       />
     </Stack.Navigator>
   );
+}
+
+/** The QR screen gets the whole display. */
+export function shouldHideDashboardTabBar(route: object) {
+  return getFocusedRouteNameFromRoute(route as never) === 'FrontDesk';
 }
