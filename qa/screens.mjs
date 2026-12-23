@@ -198,7 +198,7 @@ await test('Profile: check-in PINs show for the family, and one can be changed',
   await shot('14-check-in-pin');
   must(/Checks in Emma only/.test(await text()), 'kids have no PIN of their own');
   await page.getByRole('button', { name: 'Change your PIN' }).click();
-  await page.getByPlaceholder('4 numbers').fill('90a21');
+  await page.getByPlaceholder('4 numbers').fill('9021');
   await page.getByRole('button', { name: 'Save PIN' }).click();
   await page.getByText('9021').waitFor();
 });

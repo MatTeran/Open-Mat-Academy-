@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Text, spacing, useAppTheme } from '@openmat/shared';
 
 import { QrCode } from '../../components/QrCode';
-import { checkInUrl, fetchFrontDesk, shortName, type FrontDeskData } from '../../lib/live/frontDesk';
+import { checkInUrl, fetchFrontDesk, type FrontDeskData } from '../../lib/live/frontDesk';
+import { shortName } from '../../lib/names';
 import { sampleFrontDesk } from '../../lib/mocks/sampleFrontDesk';
 import { useCoachData } from '../../lib/providers/CoachDataProvider';
 

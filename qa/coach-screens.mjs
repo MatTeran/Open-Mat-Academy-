@@ -199,7 +199,7 @@ for (const name of ['Dashboard', 'Schedule', 'Members']) {
   await test(`Coach: ${name} opens`, async () => { await tab(new RegExp(name, 'i')); await shot(`coach-05-${name.toLowerCase()}`); });
 }
 await test('Coach: a student page shows their check-in PIN', async () => {
-  await page.getByText('Alex Chen').filter({ visible: true }).first().click();
+  await page.getByText('Alex Chen').filter({ visible: true }).last().click();
   await page.getByText('Check-in PIN').filter({ visible: true }).first().scrollIntoViewIfNeeded();
   await page.waitForTimeout(500);
   await shot('kiosk-8-student-pin');

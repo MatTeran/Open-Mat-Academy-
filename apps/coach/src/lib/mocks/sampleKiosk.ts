@@ -1,7 +1,7 @@
 import type { AttendanceRecord, CoachClass } from '@openmat/shared';
 
-import { shortName } from '../live/frontDesk';
 import type { CheckInPin, KioskApi, KioskRequest, KioskResult, KioskSettings } from '../live/kiosk';
+import { shortName } from '../names';
 import { sampleFrontDesk } from './sampleFrontDesk';
 
 interface SamplePerson {
