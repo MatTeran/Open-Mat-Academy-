@@ -40,6 +40,15 @@ export const APP_LINKS: Partial<Record<LinkSource, { href: string; label: string
   'coach-app': { href: 'openmat-coach://', label: 'Open My Gi Coach' },
 };
 
+/** Opens the Coach app already signed in. The app finishes the link, not this page. */
+export function coachAppSignInLink(tokenHash: string): string {
+  return `openmat-coach://sign-in?token_hash=${encodeURIComponent(tokenHash)}`;
+}
+
+export function isPhone(userAgent: string | null): boolean {
+  return /iPhone|iPad|iPod|Android/i.test(userAgent ?? '');
+}
+
 export function passwordProblem(password: string, again: string): 'short' | 'match' | null {
   if (password.length < 8) return 'short';
   return password === again ? null : 'match';

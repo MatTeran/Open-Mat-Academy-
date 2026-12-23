@@ -182,6 +182,33 @@ export async function resetPasswordForEmail(email: string): Promise<void> {
   }
 }
 
+/** Emails a one-tap sign-in link. Says nothing about whether the account exists. */
+export async function sendSignInLink(email: string, path: string): Promise<void> {
+  const supabase = requireClient();
+  const { error } = await supabase.auth.signInWithOtp({
+    email: email.trim().toLowerCase(),
+    options: { shouldCreateUser: false, emailRedirectTo: Linking.createURL(path) },
+  });
+  if (error && !/not found|signups not allowed/i.test(error.message)) {
+    throw new AuthServiceError(
+      /rate|too many|seconds/i.test(error.message)
+        ? 'We just sent you an email. Wait a minute, then try again.'
+        : 'We couldn’t send the email just now. Please try again.',
+    );
+  }
+}
+
+export async function finishSignInLink(
+  tokenHash: string,
+): Promise<{ session: AuthSession; user: AuthUser }> {
+  const supabase = requireClient();
+  const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'email' });
+  if (error || !data.session || !data.user) {
+    throw new AuthServiceError('That link expired or was already used. Send yourself a new one.');
+  }
+  return { session: mapAuthSession(data.session)!, user: mapAuthUser(data.user)! };
+}
+
 export async function signOut(): Promise<void> {
   const supabase = requireClient();
   const { error } = await supabase.auth.signOut();

@@ -68,6 +68,19 @@ await test('Web: a slow link shows it is working and ignores extra taps', async 
   await page.unroute('**/auth/confirm**');
   if (posts !== 1) throw new Error(`sent ${posts} times`);
 });
+await test('Web: on a phone, coaches choose the app or the website', async () => {
+  const phone = await browser.newPage({ viewport: { width: 393, height: 852 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)' });
+  await phone.goto(`${site}/auth/confirm?token_hash=pkce_0123456789abcdef&type=email&to=https://coach.my-gi.app/auth/callback`);
+  const href = await phone.getByRole('link', { name: 'Open the Coach app' }).getAttribute('href');
+  if (href !== 'openmat-coach://sign-in?token_hash=pkce_0123456789abcdef') throw new Error(`wrong app link: ${href}`);
+  await phone.getByRole('button', { name: 'Continue on the website' }).waitFor();
+  await phone.screenshot({ path: join(shots, 'web-choose.png') });
+  await phone.close();
+  await open('/auth/confirm?token_hash=pkce_0123456789abcdef&type=email&to=https://coach.my-gi.app/auth/callback', 'Continue to My Gi');
+  if (await page.getByText('Open the Coach app').count()) throw new Error('a computer was offered the phone app');
+  await open('/coach-invite/welcome', 'You’re on the team');
+  await shot('welcome');
+});
 await test('Web: new password needs a real reset link', async () => {
   await open('/auth/new-password', 'That link has expired');
 });

@@ -64,6 +64,14 @@ const contrast = (locator) => locator.evaluate((el) => {
 
 await page.goto('http://localhost:4174/');
 await page.waitForTimeout(3500);
+await test('Coach: sign-in offers an email link first, password if wanted', async () => {
+  await shot('coach-00-sign-in');
+  must(!(await page.getByPlaceholder('Your password').count()), 'password box shows by default');
+  await page.getByRole('button', { name: 'Email me a sign-in link' }).waitFor();
+  await page.getByRole('button', { name: 'Use my password' }).click();
+  await page.getByPlaceholder('Your password').waitFor();
+  await page.getByRole('button', { name: 'Email me a link instead' }).click();
+});
 await test('Coach: sample gym opens', async () => {
   await page.getByRole('button', { name: /sample gym/i }).first().click();
   await page.waitForTimeout(2500);

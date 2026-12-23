@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { sampleFrontDesk } from '../../apps/coach/src/lib/mocks/sampleFrontDesk';
+import { parseSignInLink } from '../../packages/shared/src/auth/signInLink';
 import { sampleProgress } from '../../lib/data/sampleGym';
 import { ACHIEVEMENT_BADGES, WEEKLY_CHALLENGES } from '../../lib/mocks/journey';
 import type { Workout } from '../../types/workout';
@@ -79,5 +80,18 @@ describe('sample gym', () => {
     const progress = sampleProgress({ belt: 'white', stripes: 2, promotedAt: '2026-03-01T00:00:00.000Z', nextStripeHint: '' }, new Date(2027, 0, 1, 9));
     expect(progress.mat_minutes_year).toBeGreaterThan(0);
     expect(progress.weeks).toHaveLength(12);
+  });
+});
+
+describe('Coach app sign-in links', () => {
+  const token = 'pkce_0123456789abcdef0123456789';
+  it('reads the link the website makes', () => {
+    expect(parseSignInLink(`openmat-coach://sign-in?token_hash=${token}`)).toBe(token);
+    expect(parseSignInLink(`openmat-coach:///sign-in?type=email&token_hash=${token}&x=1`)).toBe(token);
+  });
+  it('ignores everything else', () => {
+    for (const url of [null, '', 'openmat-coach://', `https://evil.test/?token_hash=${token}`, `openmat-coach://other?token_hash=${token}`, 'openmat-coach://sign-in?token_hash=short', `openmat-coach://sign-in?token_hash=${token}%22`]) {
+      expect(parseSignInLink(url)).toBeNull();
+    }
   });
 });

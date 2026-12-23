@@ -99,7 +99,7 @@ export async function startCoachJoin(formData: FormData) {
 /** Invite page, signed in: become a coach at that gym. */
 export async function acceptCoachInvite(formData: FormData) {
   const token = String(formData.get('token') ?? '').replace(/[^a-f0-9]/g, '').slice(0, 64);
-  if (isDemoMode()) redirect('/command-center');
+  if (isDemoMode()) redirect('/coach-invite/welcome');
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc('accept_coach_invite', { p_token: token });
   if (error) {
@@ -107,7 +107,7 @@ export async function acceptCoachInvite(formData: FormData) {
     redirect(`/coach-invite?token=${token}&message=${encodeURIComponent(text)}`);
   }
   (await cookies()).set(ACADEMY_COOKIE, String(data), { httpOnly: true, sameSite: 'lax', path: '/' });
-  redirect('/command-center');
+  redirect('/coach-invite/welcome');
 }
 
 export async function switchEmail(formData: FormData) {

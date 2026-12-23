@@ -22,10 +22,13 @@ import {
   createDemoSession,
   findDemoAccount,
 } from '../demo/accounts';
+import { SIGN_IN_PATH } from '../auth/signInLink';
 import {
+  finishSignInLink as finishSignInLinkRequest,
   getSession,
   onAuthStateChange,
   resetPasswordForEmail,
+  sendSignInLink as sendSignInLinkRequest,
   signInWithEmail,
   signOut as signOutRequest,
   signUpWithEmail,
@@ -54,6 +57,9 @@ interface AuthContextValue {
   ) => Promise<{ needsEmailConfirmation: boolean }>;
   continueAsGuest: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
+  /** Emails a link that opens the app already signed in. */
+  sendSignInLink: (email: string) => Promise<void>;
+  finishSignInLink: (tokenHash: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -200,6 +206,29 @@ export function AuthProvider({
     await resetPasswordForEmail(email);
   }, []);
 
+  const sendSignInLink = useCallback(
+    async (email: string) => {
+      if (!isConfigured) {
+        throw new Error('Sign-in links aren’t available in this version.');
+      }
+      await sendSignInLinkRequest(email, SIGN_IN_PATH);
+    },
+    [isConfigured],
+  );
+
+  const finishSignInLink = useCallback(
+    async (tokenHash: string) => {
+      const result = await finishSignInLinkRequest(tokenHash);
+      await clearGuestMode();
+      setSession(result.session);
+      setUser(
+        appRole === 'coach' && !result.user.role ? { ...result.user, role: 'coach' } : result.user,
+      );
+      setStatus('authenticated');
+    },
+    [appRole, clearGuestMode],
+  );
+
   const signOut = useCallback(async () => {
     const wasGuest = isGuestRef.current;
     await clearGuestMode();
@@ -228,13 +257,17 @@ export function AuthProvider({
       signUp,
       continueAsGuest: enterGuestMode,
       resetPassword,
+      sendSignInLink,
+      finishSignInLink,
       signOut,
     }),
     [
       enterGuestMode,
+      finishSignInLink,
       isConfigured,
       isGuest,
       resetPassword,
+      sendSignInLink,
       session,
       signIn,
       signOut,

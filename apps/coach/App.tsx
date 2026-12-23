@@ -13,6 +13,7 @@ import { View } from 'react-native';
 
 import { coachDarkColors } from '@openmat/shared';
 
+import { SignInLinkHandler } from './src/components/auth/SignInLinkHandler';
 import { AppProviders } from './src/lib/providers/AppProviders';
 import { RootNavigator } from './src/navigation/RootNavigator';
 
@@ -45,6 +46,7 @@ export default function App() {
     <AppProviders>
       <StatusBar style="light" />
       <RootNavigator />
+      <SignInLinkHandler />
     </AppProviders>
   );
 }

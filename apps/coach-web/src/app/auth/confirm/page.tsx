@@ -1,8 +1,17 @@
 import Image from 'next/image';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 
 import { PendingButton } from '@/components/auth/PendingButton';
-import { APP_LINKS, cleanTokenHash, commandCenterLink, linkTarget, linkType } from '@/lib/auth/confirmLink';
+import {
+  APP_LINKS,
+  cleanTokenHash,
+  coachAppSignInLink,
+  commandCenterLink,
+  isPhone,
+  linkTarget,
+  linkType,
+} from '@/lib/auth/confirmLink';
 import { finishEmailLink } from '@/lib/auth/linkActions';
 
 export const metadata = { title: 'One more tap · My Gi', robots: { index: false }, referrer: 'no-referrer' as const };
@@ -21,11 +30,18 @@ export default async function ConfirmPage({
   const tokenHash = params.error ? null : cleanTokenHash(params.token_hash);
   const { source, next } = linkTarget(params.to);
   const app = APP_LINKS[source];
+  // Coaches on a phone choose: the app, or this website. Either one uses the link once.
+  const offerCoachApp =
+    type === 'email' &&
+    (source === 'coach-app' ||
+      (source === 'web' && next === '/command-center' && isPhone((await headers()).get('user-agent'))));
 
   const copy =
     type === 'recovery'
       ? { title: 'Choose a new password', body: 'Tap the button and we’ll help you set a new one.', button: 'Continue' }
-      : app
+      : offerCoachApp
+        ? { title: 'You’re almost in', body: 'Where would you like to go?', button: 'Continue on the website' }
+        : app
         ? { title: 'Confirm your email', body: 'One more tap and your My Gi account is ready.', button: 'Confirm my email' }
         : { title: 'You’re almost in', body: 'Tap the button to finish signing in.', button: 'Continue to My Gi' };
 
@@ -42,14 +58,31 @@ export default async function ConfirmPage({
                 {copy.button}
               </a>
             ) : (
-              <form action={finishEmailLink} className="mt-8">
-                <input type="hidden" name="token_hash" value={tokenHash} />
-                <input type="hidden" name="type" value={type} />
-                <input type="hidden" name="to" value={params.to ?? ''} />
-                <PendingButton pendingLabel="One moment…" className={buttonClass}>
-                  {copy.button}
-                </PendingButton>
-              </form>
+              <>
+                {offerCoachApp ? (
+                  <a href={coachAppSignInLink(tokenHash)} className={`${buttonClass} mt-8`}>
+                    Open the Coach app
+                  </a>
+                ) : null}
+                <form action={finishEmailLink} className={offerCoachApp ? 'mt-3' : 'mt-8'}>
+                  <input type="hidden" name="token_hash" value={tokenHash} />
+                  <input type="hidden" name="type" value={type} />
+                  <input type="hidden" name="to" value={offerCoachApp ? '' : (params.to ?? '')} />
+                  <PendingButton
+                    pendingLabel="One moment…"
+                    className={
+                      offerCoachApp
+                        ? 'block w-full rounded-xl border border-line px-5 py-4 text-center text-lg text-white hover:bg-elevated'
+                        : buttonClass
+                    }
+                  >
+                    {copy.button}
+                  </PendingButton>
+                </form>
+                {offerCoachApp ? (
+                  <p className="mt-6 text-sm leading-6 text-mute">Don’t have the app yet? Use the website for now.</p>
+                ) : null}
+              </>
             )}
           </>
         ) : (
