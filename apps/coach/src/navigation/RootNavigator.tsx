@@ -14,6 +14,7 @@ import { HeaderBackButton } from './HeaderBackButton';
 import { CreateSheetScreen } from '../screens/create/CreateSheetScreen';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabNavigator } from './MainTabNavigator';
+import { uprightOnPhones } from './stackScreenOptions';
 import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -119,6 +120,7 @@ export function RootNavigator() {
               name="CreateModal"
               component={CreateSheetScreen}
               options={{
+                ...uprightOnPhones,
                 presentation: 'modal',
                 headerShown: true,
                 title: 'Create',
@@ -131,7 +133,7 @@ export function RootNavigator() {
             />
           </>
         ) : (
-          <Stack.Screen name="Auth" component={AuthNavigator} />
+          <Stack.Screen name="Auth" component={AuthNavigator} options={uprightOnPhones} />
         )}
       </Stack.Navigator>
     </NavigationContainer>

@@ -60,6 +60,29 @@ export function FrontDesk({ academyName }: { academyName: string }) {
     };
   }, [load, secondsLeft]);
 
+  // Stop the laptop or tablet from going to sleep while the code is up.
+  useEffect(() => {
+    let lock: WakeLockSentinel | null = null;
+    let active = true;
+    const keepAwake = async () => {
+      if (document.visibilityState !== 'visible' || !('wakeLock' in navigator)) return;
+      try {
+        const next = await navigator.wakeLock.request('screen');
+        if (active) lock = next;
+        else void next.release();
+      } catch {
+        // Not allowed on this device (for example, low battery): normal sleep settings apply.
+      }
+    };
+    void keepAwake();
+    document.addEventListener('visibilitychange', keepAwake);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', keepAwake);
+      void lock?.release();
+    };
+  }, []);
+
   const goFullScreen = () => {
     void document.documentElement.requestFullscreen?.().catch(() => undefined);
   };
@@ -138,7 +161,6 @@ export function FrontDesk({ academyName }: { academyName: string }) {
             />
             <p className="mt-6 text-2xl font-semibold">Scan with your phone camera</p>
             <p className="mt-2 text-lg text-mute">Opens My Gi and checks you in</p>
-            <p className="mt-4 text-sm text-mute">New code in {secondsLeft}s</p>
           </section>
         ) : null}
       </main>
