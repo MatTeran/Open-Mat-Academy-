@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sampleFrontDesk } from '../../apps/coach/src/lib/live/frontDesk';
+import { sampleFrontDesk } from '../../apps/coach/src/lib/mocks/sampleFrontDesk';
 import { sampleProgress } from '../../lib/data/sampleGym';
 import { ACHIEVEMENT_BADGES, WEEKLY_CHALLENGES } from '../../lib/mocks/journey';
 import type { Workout } from '../../types/workout';

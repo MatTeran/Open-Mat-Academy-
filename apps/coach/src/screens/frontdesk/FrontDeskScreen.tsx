@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Text, spacing, useAppTheme } from '@openmat/shared';
 
 import { QrCode } from '../../components/QrCode';
-import { checkInUrl, fetchFrontDesk, sampleFrontDesk, shortName, type FrontDeskData } from '../../lib/live/frontDesk';
+import { checkInUrl, fetchFrontDesk, shortName, type FrontDeskData } from '../../lib/live/frontDesk';
+import { sampleFrontDesk } from '../../lib/mocks/sampleFrontDesk';
 import { useCoachData } from '../../lib/providers/CoachDataProvider';
 
 function clock(iso: string): string {

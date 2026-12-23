@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm install --no-save --legacy-peer-deps --no-audit --no-fund react-native-web@0.21.2 playwright@1.56.1
+      - run: npm install --no-save --legacy-peer-deps --no-audit --no-fund react-native-web@0.21.2 metro-runtime@0.83.3 playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: npx expo export --platform web --output-dir /tmp/web
       - name: Click through the app

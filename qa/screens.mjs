@@ -153,11 +153,11 @@ const text = () => page.locator('body').innerText();
 await test('Sample gym: a full class offers the waitlist', async () => {
   await tab(/schedule/i);
   for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) {
-    if (await page.getByRole('button', { name: /join waitlist/i }).filter({ visible: true }).count()) break;
+    if (await page.getByRole('button', { name: /join the waitlist/i }).filter({ visible: true }).count()) break;
     await page.getByText(day, { exact: true }).filter({ visible: true }).first().click().catch(() => undefined);
     await page.waitForTimeout(500);
   }
-  must(await page.getByRole('button', { name: /join waitlist/i }).filter({ visible: true }).count(), 'no class offers a waitlist');
+  must(await page.getByRole('button', { name: /join the waitlist/i }).filter({ visible: true }).count(), 'no class offers a waitlist');
 });
 await test('Sample gym: contact card shows on the schedule', async () => {
   must(/CONTACT THE GYM/i.test(await text()), 'contact card is missing');
@@ -165,6 +165,7 @@ await test('Sample gym: contact card shows on the schedule', async () => {
 await test('Sample gym: QR check-in shows the checked-in screen', async () => {
   await page.getByRole('button', { name: 'Try QR check-in' }).filter({ visible: true }).first().click();
   await page.getByText(/You.re checked in/).waitFor();
+  await page.waitForTimeout(700);
   await shot('12-qr-checked-in');
   await page.getByRole('button', { name: 'Done' }).last().click();
   await page.waitForTimeout(500);
