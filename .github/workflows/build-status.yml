@@ -3,7 +3,7 @@ name: Build status
 # Waits for the newest iPhone build of each app to finish and reports it.
 on:
   push:
-    branches: [claude/build-status]
+    branches: ["claude/build-status*"]
     paths: ['.github/workflows/build-status.yml']
   workflow_dispatch:
 
