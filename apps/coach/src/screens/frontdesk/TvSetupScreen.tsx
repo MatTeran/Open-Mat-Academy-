@@ -47,8 +47,8 @@ export function TvSetupScreen() {
       <View style={[styles.other, { borderColor: colors.border }]}>
         <Text variant="subtitle">Using an iPad instead?</Text>
         <Text variant="body" muted>
-          Open this app on the iPad, go to the QR code and turn it sideways. The screen stays on while the code is
-          showing, so just keep it plugged in.
+          Open this app on the iPad, then Digital Check-In, then Set up iPad check-in. Students can scan the code or
+          use a PIN or their name.
         </Text>
       </View>
       <Text variant="body" muted>

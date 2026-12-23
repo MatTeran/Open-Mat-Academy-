@@ -42,6 +42,7 @@ export type ProfileStackParamList = {
   NotificationSettings: undefined;
   LinkedFamily: undefined;
   MyProgress: undefined;
+  CheckInPin: undefined;
 };
 
 export type MainTabParamList = {

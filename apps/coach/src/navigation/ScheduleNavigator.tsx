@@ -6,6 +6,8 @@ import { useAppTheme } from '@openmat/shared';
 import { CheckInScreen } from '../screens/checkin/CheckInScreen';
 import { FrontDeskScreen } from '../screens/frontdesk/FrontDeskScreen';
 import { TvSetupScreen } from '../screens/frontdesk/TvSetupScreen';
+import { KioskScreen } from '../screens/kiosk/KioskScreen';
+import { KioskSetupScreen } from '../screens/kiosk/KioskSetupScreen';
 import { ClassDetailScreen } from '../screens/schedule/ClassDetailScreen';
 import { ClassFormScreen } from '../screens/schedule/ClassFormScreen';
 import { ScheduleScreen } from '../screens/schedule/ScheduleScreen';
@@ -48,6 +50,16 @@ export function ScheduleNavigator() {
         name="TvSetup"
         component={TvSetupScreen}
         options={{ title: 'Show on a TV' }}
+      />
+      <Stack.Screen
+        name="KioskSetup"
+        component={KioskSetupScreen}
+        options={{ title: 'iPad check-in' }}
+      />
+      <Stack.Screen
+        name="Kiosk"
+        component={KioskScreen}
+        options={{ headerShown: false, gestureEnabled: false, orientation: 'all' }}
       />
     </Stack.Navigator>
   );

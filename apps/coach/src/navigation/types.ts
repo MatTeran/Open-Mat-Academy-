@@ -10,6 +10,8 @@ export type DashboardStackParamList = {
   CheckIn: { classId?: string } | undefined;
   FrontDesk: undefined;
   TvSetup: undefined;
+  KioskSetup: undefined;
+  Kiosk: { coachPin: string };
   AnnouncementForm: { announcementId?: string } | undefined;
   ClassForm: { classId?: string } | undefined;
 };
@@ -21,6 +23,8 @@ export type ScheduleStackParamList = {
   CheckIn: { classId?: string } | undefined;
   FrontDesk: undefined;
   TvSetup: undefined;
+  KioskSetup: undefined;
+  Kiosk: { coachPin: string };
 };
 
 export type MembersStackParamList = {

@@ -186,6 +186,16 @@ export function CheckInScreen({ route, navigation }: Props) {
           <Text variant="caption" muted>
             Prop this phone or iPad up at the door. Members scan it with their phone camera to check in.
           </Text>
+          <Spacer size="md" />
+          <Button
+            label="Set up iPad check-in"
+            variant="secondary"
+            onPress={() => (navigation as { navigate: (route: 'KioskSetup') => void }).navigate('KioskSetup')}
+          />
+          <Spacer size="xs" />
+          <Text variant="caption" muted>
+            For students without a phone. They enter a PIN or tap their name.
+          </Text>
 
       <Spacer size="lg" />
       <SectionHeader title="Class" />

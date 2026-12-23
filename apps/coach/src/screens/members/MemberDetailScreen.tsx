@@ -11,6 +11,7 @@ import {
   type CoachMemberProfile,
 } from '@openmat/shared';
 
+import { CheckInPinCard } from '../../components/members/CheckInPinCard';
 import { BeltBadge } from '../../components/development/BeltBadge';
 import { MemberDevelopmentPanel } from '../../components/development/MemberDevelopmentPanel';
 import { SectionHeader, StatusPill } from '../../components/ui/Motion';
@@ -114,6 +115,9 @@ export function MemberDetailScreen({ navigation, route }: Props) {
           {profile.academyName}
         </Text>
       </Card>
+
+      <Spacer size="md" />
+      <CheckInPinCard memberId={profile.id} memberName={profile.fullName} />
 
       <Spacer size="md" />
       <Card>

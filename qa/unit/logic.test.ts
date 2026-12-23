@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { sampleFrontDesk } from '../../apps/coach/src/lib/mocks/sampleFrontDesk';
+import { sampleKiosk } from '../../apps/coach/src/lib/mocks/sampleKiosk';
 import { parseSignInLink } from '../../packages/shared/src/auth/signInLink';
 import { sampleProgress } from '../../lib/data/sampleGym';
 import { ACHIEVEMENT_BADGES, WEEKLY_CHALLENGES } from '../../lib/mocks/journey';
@@ -80,6 +81,42 @@ describe('sample gym', () => {
     const progress = sampleProgress({ belt: 'white', stripes: 2, promotedAt: '2026-03-01T00:00:00.000Z', nextStripeHint: '' }, new Date(2027, 0, 1, 9));
     expect(progress.mat_minutes_year).toBeGreaterThan(0);
     expect(progress.weeks).toHaveLength(12);
+  });
+});
+
+describe('iPad check-in (sample gym)', () => {
+  const today = new Date();
+  const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const setup = () => {
+    const attendance: { id: string; classId: string; memberName: string; status: string }[] = [];
+    const api = sampleKiosk(() => ({
+      members: [{ id: 'm1', fullName: 'Alex Chen' }],
+      classes: [{ id: 'c1', date, startTime: '00:00', endTime: '23:59', title: 'Class', status: 'scheduled', instructorName: 'Coach' }] as never,
+      attendance: attendance as never,
+      checkIn: (async (input: { classId: string; memberName: string }) => {
+        const row = { id: `a${attendance.length}`, classId: input.classId, memberName: input.memberName, status: 'present' };
+        attendance.push(row);
+        return row;
+      }) as never,
+      undo: async () => undefined,
+    }));
+    return { api, attendance };
+  };
+  it('checks in one person, and only once', async () => {
+    const { api, attendance } = setup();
+    expect(await api.checkIn({ pin: '1234' })).toMatchObject({ status: 'checked_in', names: ['Emma'], already: false });
+    expect(await api.checkIn({ pin: '1234' })).toMatchObject({ already: true, undo: [] });
+    expect(attendance).toHaveLength(1);
+  });
+  it('a kid cannot be checked in with a stranger’s PIN', async () => {
+    const { api, attendance } = setup();
+    expect(await api.checkIn({ pin: '2017', people: ['sample-emma'] })).toEqual({ status: 'no_match' });
+    expect(attendance).toHaveLength(0);
+  });
+  it('needs two letters and never shows a full last name', async () => {
+    const { api } = setup();
+    expect(await api.find('s')).toEqual([]);
+    expect((await api.find('smith')).map((item) => item.name)).toEqual(['Chris S.', 'Emma S.', 'Sarah S.']);
   });
 });
 

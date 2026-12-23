@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
   AttendanceScreen,
   BeltRankScreen,
+  CheckInPinScreen,
   LinkedFamilyScreen,
   MembershipScreen,
   MyProgressScreen,
@@ -28,6 +29,7 @@ const DETAIL_ROUTES: Array<keyof ProfileStackParamList> = [
   'NotificationSettings',
   'LinkedFamily',
   'MyProgress',
+  'CheckInPin',
 ];
 
 export function ProfileNavigator() {
@@ -54,6 +56,7 @@ export function ProfileNavigator() {
       />
       <Stack.Screen name="LinkedFamily" component={LinkedFamilyScreen} />
       <Stack.Screen name="MyProgress" component={MyProgressScreen} />
+      <Stack.Screen name="CheckInPin" component={CheckInPinScreen} />
     </Stack.Navigator>
   );
 }

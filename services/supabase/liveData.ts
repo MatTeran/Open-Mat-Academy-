@@ -572,6 +572,41 @@ export async function qrCheckIn(token: string): Promise<QrCheckInResult> {
   return data as QrCheckInResult;
 }
 
+export interface CheckInPin {
+  kind: 'member' | 'family';
+  id: string;
+  name: string;
+  pin: string;
+}
+
+/** My front-desk PIN and my family's. Made the first time they're asked for. */
+export async function fetchMyCheckInPins(academyId: string): Promise<CheckInPin[]> {
+  const supabase = requireClient();
+  const { data, error } = await supabase.rpc('my_checkin_pins', { p_academy_id: academyId });
+  if (error) {
+    throw friendly(error);
+  }
+  return (data ?? []) as CheckInPin[];
+}
+
+export async function saveMyCheckInPin(
+  academyId: string,
+  person: Pick<CheckInPin, 'kind' | 'id'>,
+  pin: string,
+): Promise<CheckInPin[]> {
+  const supabase = requireClient();
+  const { data, error } = await supabase.rpc('set_my_checkin_pin', {
+    p_academy_id: academyId,
+    p_kind: person.kind,
+    p_id: person.id,
+    p_pin: pin,
+  });
+  if (error) {
+    throw friendly(error);
+  }
+  return (data ?? []) as CheckInPin[];
+}
+
 /** Reads a check-in code from openmat://checkin?t=… or https://…/c/<code>. */
 export function parseCheckInLink(url: string | null | undefined): string | null {
   if (!url) {

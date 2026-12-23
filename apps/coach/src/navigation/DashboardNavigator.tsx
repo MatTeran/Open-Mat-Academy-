@@ -7,6 +7,8 @@ import { AnnouncementFormScreen } from '../screens/announcements/AnnouncementFor
 import { CheckInScreen } from '../screens/checkin/CheckInScreen';
 import { FrontDeskScreen } from '../screens/frontdesk/FrontDeskScreen';
 import { TvSetupScreen } from '../screens/frontdesk/TvSetupScreen';
+import { KioskScreen } from '../screens/kiosk/KioskScreen';
+import { KioskSetupScreen } from '../screens/kiosk/KioskSetupScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
 import { ClassFormScreen } from '../screens/schedule/ClassFormScreen';
 import { coachStackScreenOptions } from './stackScreenOptions';
@@ -40,6 +42,16 @@ export function DashboardNavigator() {
         options={{ title: 'Show on a TV' }}
       />
       <Stack.Screen
+        name="KioskSetup"
+        component={KioskSetupScreen}
+        options={{ title: 'iPad check-in' }}
+      />
+      <Stack.Screen
+        name="Kiosk"
+        component={KioskScreen}
+        options={{ headerShown: false, gestureEnabled: false, orientation: 'all' }}
+      />
+      <Stack.Screen
         name="AnnouncementForm"
         component={AnnouncementFormScreen}
         options={{ title: 'Announcement' }}
@@ -53,7 +65,7 @@ export function DashboardNavigator() {
   );
 }
 
-/** The QR screen gets the whole display. */
+/** The QR and iPad check-in screens get the whole display. */
 export function shouldHideDashboardTabBar(route: object) {
-  return getFocusedRouteNameFromRoute(route as never) === 'FrontDesk';
+  return ['FrontDesk', 'Kiosk'].includes(getFocusedRouteNameFromRoute(route as never) ?? '');
 }
