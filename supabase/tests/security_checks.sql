@@ -900,6 +900,97 @@ do $$ declare n int; begin
   exception when insufficient_privilege then null; end;
 end $$;
 
+-- 15) Coach invites ---------------------------------------------------------
+reset role;
+insert into auth.users (id, email, aud, role, email_confirmed_at, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000d1', 'coach1@test.local', 'authenticated', 'authenticated', now(), '{"full_name":"Casey Coach"}'),
+  ('00000000-0000-0000-0000-0000000000d2', 'wrong@test.local', 'authenticated', 'authenticated', now(), '{}'),
+  ('00000000-0000-0000-0000-0000000000d3', 'unconfirmed@test.local', 'authenticated', 'authenticated', null, '{}');
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a3');
+do $$ begin
+  begin
+    perform public.create_coach_invite('academy-test-a', 'friend@test.local');
+    raise exception 'FAIL: a member invited a coach';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.list_academy_staff('academy-test-a');
+    raise exception 'FAIL: a member listed staff';
+  exception when insufficient_privilege then null; end;
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+do $$ declare first jsonb; second jsonb; n int; begin
+  first := public.create_coach_invite('academy-test-a', ' Coach1@Test.local ');
+  second := public.create_coach_invite('academy-test-a', 'coach1@test.local');
+  if second ->> 'gym' <> 'Test Academy A' then raise exception 'FAIL: invite has the wrong gym'; end if;
+  select count(*) into n from public.preview_coach_invite(first ->> 'token');
+  if n <> 0 then raise exception 'FAIL: replaced invite still works'; end if;
+  perform set_config('test.coach_invite', second ->> 'token', true);
+  perform set_config('test.unconfirmed_invite', public.create_coach_invite('academy-test-a', 'unconfirmed@test.local') ->> 'token', true);
+  begin
+    perform public.create_coach_invite('academy-test-b', 'x@test.local');
+    raise exception 'FAIL: invited a coach to another gym';
+  exception when insufficient_privilege then null; end;
+end $$;
+-- Signed-out people see only the invite they hold the link to.
+set local role anon;
+do $$ declare n int; begin
+  select count(*) into n from public.preview_coach_invite(current_setting('test.coach_invite'));
+  if n <> 1 then raise exception 'FAIL: invite page can''t open'; end if;
+  select count(*) into n from public.preview_coach_invite('nope');
+  if n <> 0 then raise exception 'FAIL: bad link shows an invite'; end if;
+end $$;
+set local role authenticated;
+-- A forwarded link doesn't work for someone else, by either route.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d2');
+do $$ begin
+  begin
+    perform public.accept_coach_invite(current_setting('test.coach_invite'));
+    raise exception 'FAIL: wrong person became a coach';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin
+    perform public.join_academy(null, null, current_setting('test.coach_invite'));
+    raise exception 'FAIL: coach invite worked through the student join';
+  exception when no_data_found then null; end;
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d3');
+do $$ begin
+  begin
+    perform public.accept_coach_invite(current_setting('test.unconfirmed_invite'));
+    raise exception 'FAIL: unconfirmed email became a coach';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+-- The right person: accepted once, tapping twice is fine.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d1');
+do $$ declare n int; begin
+  perform public.accept_coach_invite(current_setting('test.coach_invite'));
+  perform public.accept_coach_invite(current_setting('test.coach_invite'));
+  if not public.can_coach_at_academy('academy-test-a') then raise exception 'FAIL: accepted coach can''t coach'; end if;
+  if public.can_manage_academy('academy-test-a') then raise exception 'FAIL: coach invite made a manager'; end if;
+  -- A plain coach can't see coach invites or turn a student invite into one.
+  select count(*) into n from public.academy_invites where role = 'coach';
+  if n <> 0 then raise exception 'FAIL: coach can read coach invites'; end if;
+  insert into public.academy_invites (academy_id, role, created_by) values ('academy-test-a', 'member', auth.uid());
+  begin
+    update public.academy_invites set role = 'coach' where created_by = auth.uid();
+    raise exception 'FAIL: coach upgraded a student invite';
+  exception when insufficient_privilege then null; end;
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
+do $$ declare v_id uuid; begin
+  select membership_id into v_id from public.list_academy_staff('academy-test-a') where email = 'coach1@test.local';
+  if v_id is null then raise exception 'FAIL: new coach is missing from staff'; end if;
+  begin
+    perform public.create_coach_invite('academy-test-a', 'coach1@test.local');
+    raise exception 'FAIL: invited someone already on staff';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+  perform public.remove_academy_coach(v_id);
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d1');
+do $$ begin
+  if public.can_coach_at_academy('academy-test-a') then raise exception 'FAIL: removed coach still has access'; end if;
+end $$;
+
 -- 14) Every table with row rules is readable by signed-in users where a rule
 --     says so. Catches "permission denied" bugs that only appear on the live
 --     database, which doesn't grant new tables automatically.

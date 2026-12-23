@@ -28,7 +28,7 @@ export async function startGymSignup(formData: FormData) {
     email,
     options: {
       shouldCreateUser: true,
-      data: { full_name: name },
+      data: { full_name: name, staff: true },
       emailRedirectTo: `${await siteOrigin()}/auth/callback?next=${encodeURIComponent(path)}`,
     },
   });
