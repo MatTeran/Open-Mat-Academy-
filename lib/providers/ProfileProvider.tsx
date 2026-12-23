@@ -202,7 +202,10 @@ export function ProfileProvider({ children }: PropsWithChildren) {
   // Demo family only for guest/demo mode; real accounts start with their own.
   const demoMode = isGuest || !isConfigured;
   const accountKey = user?.id ?? (isGuest ? 'guest' : 'signed-out');
-  const familyKey = `${FAMILY_STORAGE_KEY}/${accountKey}`;
+  // The sample family has its own key, so phones drop older saved sample names.
+  const familyKey = demoMode
+    ? `${FAMILY_STORAGE_KEY}/sample-2/${accountKey}`
+    : `${FAMILY_STORAGE_KEY}/${accountKey}`;
   const avatarKey = `${AVATAR_STORAGE_KEY}/${accountKey}`;
 
   const [hub, setHub] = useState<AthleteHub>(DEFAULT_ATHLETE_HUB);
@@ -228,7 +231,15 @@ export function ProfileProvider({ children }: PropsWithChildren) {
         if (!mounted) {
           return;
         }
-        const parsed = storedFamily ? (JSON.parse(storedFamily) as FamilyMember[]) : null;
+        const stored = storedFamily ? (JSON.parse(storedFamily) as FamilyMember[]) : null;
+        // A real account never keeps sample relatives.
+        const parsed =
+          Array.isArray(stored) && !demoMode
+            ? stored.filter(
+                (member) =>
+                  !DEFAULT_ATHLETE_HUB.familyMembers.some((demo) => demo.id === member.id),
+              )
+            : stored;
         setHub((current) => ({
           ...current,
           avatarUri: storedAvatar ?? current.avatarUri,

@@ -217,7 +217,7 @@ export function FamilyMemberSheet({
           >
             <Input
               label="Full name"
-              placeholder="e.g. Mia Teran"
+              placeholder="e.g. Emma Smith"
               value={draft.fullName}
               autoCapitalize="words"
               returnKeyType="done"

@@ -121,9 +121,12 @@ await test('Profile: adding a child with a kids belt works', async () => {
   await shot('07-profile');
   await page.getByText('Linked Family').filter({ visible: true }).first().click();
   await page.waitForTimeout(700);
+  const family = await page.locator('body').innerText();
+  must(/Emma Smith/.test(family), 'sample family is missing');
+  must(!/\bMia\b|Teran/.test(family), 'old sample names are still showing');
   await page.getByRole('button', { name: 'Add family member' }).first().click();
   await page.waitForTimeout(700);
-  await page.getByPlaceholder(/mia/i).fill('Test Kid');
+  await page.getByPlaceholder(/emma/i).fill('Test Kid');
   await page.getByText('Grey', { exact: true }).last().click();
   await shot('08-add-child');
   const save = page.getByText('Add to my account');

@@ -66,12 +66,12 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
   {
     email: 'owner@openmat.demo',
     password: DEMO_PASSWORD,
-    label: 'Owner — Mat Teran',
+    label: 'Owner — Chris Smith',
     app: 'coach',
     user: {
-      id: 'owner-matan',
+      id: 'owner-1',
       email: 'owner@openmat.demo',
-      fullName: 'Mat Teran',
+      fullName: 'Chris Smith',
       role: 'owner',
     },
   },

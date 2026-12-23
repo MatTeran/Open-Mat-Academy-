@@ -22,7 +22,7 @@ interface ClassCardProps {
   ended?: boolean;
   /** Shown above the time, e.g. "Mon, Dec 21" (My classes list). */
   dateLabel?: string;
-  /** Who holds a spot, e.g. "You · Mia". Shown when reserved. */
+  /** Who holds a spot, e.g. "You · Emma". Shown when reserved. */
   reservedFor?: string;
   /** Button label while reserved (default "Cancel"). */
   reservedActionLabel?: string;

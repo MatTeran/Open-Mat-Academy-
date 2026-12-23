@@ -36,7 +36,7 @@ export const DEFAULT_ATHLETE_HUB: AthleteHub = {
       id: 'att-1',
       date: '2026-07-24T18:30:00.000Z',
       classTitle: 'Advanced Gi',
-      instructor: 'Coach Mat',
+      instructor: 'Coach Rivera',
     },
     {
       id: 'att-2',
@@ -54,7 +54,7 @@ export const DEFAULT_ATHLETE_HUB: AthleteHub = {
       id: 'att-4',
       date: '2026-07-19T10:00:00.000Z',
       classTitle: 'Competition Class',
-      instructor: 'Coach Mat',
+      instructor: 'Coach Rivera',
     },
     {
       id: 'att-5',
@@ -78,7 +78,7 @@ export const DEFAULT_ATHLETE_HUB: AthleteHub = {
   familyMembers: [
     {
       id: 'fam-1',
-      fullName: 'Mia Teran',
+      fullName: 'Emma Smith',
       relationship: 'Daughter',
       belt: 'white',
       stripes: 3,
@@ -86,7 +86,7 @@ export const DEFAULT_ATHLETE_HUB: AthleteHub = {
     },
     {
       id: 'fam-2',
-      fullName: 'Sofia Teran',
+      fullName: 'Sarah Smith',
       relationship: 'Spouse',
       belt: 'white',
       stripes: 1,

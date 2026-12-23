@@ -10,7 +10,7 @@ import { Text } from '../ui/Text';
 export interface MyClassItem {
   item: ScheduleClass;
   startsAt: Date;
-  /** Who holds a spot, e.g. "You · Mia". */
+  /** Who holds a spot, e.g. "You · Emma". */
   attendeeLabel?: string;
 }
 

@@ -31,7 +31,7 @@ Or tap **Continue as Guest** → loads as **Alex Chen**.
 | Email | Persona | What to show |
 | --- | --- | --- |
 | `coach@openmat.demo` | Coach Rivera | Dashboard, check-in, members, announcements |
-| `owner@openmat.demo` | Mat Teran (Owner) | Same coach surfaces with owner role |
+| `owner@openmat.demo` | Chris Smith (Owner) | Same coach surfaces with owner role |
 
 Or tap **Continue as Coach Guest** → **Coach Rivera**.
 
