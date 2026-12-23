@@ -2,6 +2,7 @@ import {
   StyleSheet,
   Text as RNText,
   TextProps as RNTextProps,
+  type TextStyle,
 } from 'react-native';
 
 import { useAppTheme } from '../providers/ThemeProvider';
@@ -22,7 +23,7 @@ export function Text({
 }: AppTextProps) {
   const { typography, colors } = useAppTheme();
   // Bigger text needs a taller line, or phones slice the tops off the letters.
-  const base = typography[variant];
+  const base: TextStyle = typography[variant];
   const custom = StyleSheet.flatten(style);
   const fitted =
     base.lineHeight && custom?.fontSize && !custom.lineHeight

@@ -1,5 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
-import { useKeepAwake } from 'expo-keep-awake';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +20,13 @@ function clock(iso: string): string {
  * camera to check in. Follows the schedule and switches classes by itself.
  */
 export function FrontDeskScreen() {
-  useKeepAwake(); // The code stays up without changing the phone's settings.
+  // The code stays up without changing the phone's settings.
+  useEffect(() => {
+    activateKeepAwakeAsync('front-desk').catch(() => undefined);
+    return () => {
+      Promise.resolve(deactivateKeepAwake('front-desk')).catch(() => undefined);
+    };
+  }, []);
   const { colors } = useAppTheme();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
