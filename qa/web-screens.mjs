@@ -48,6 +48,26 @@ await test('Web: emailed links wait for a tap', async () => {
   await open('/auth/confirm?error=expired&type=recovery&to=openmat://auth/reset', 'That link has expired');
   await shot('expired');
 });
+await test('Web: a slow link shows it is working and ignores extra taps', async () => {
+  await open('/auth/confirm?token_hash=pkce_0123456789abcdef&type=email&to=https://coach.my-gi.app/auth/callback', 'You’re almost in');
+  let posts = 0;
+  await page.route('**/auth/confirm**', async (route) => {
+    if (route.request().method() === 'POST') {
+      posts += 1;
+      await new Promise((done) => setTimeout(done, 1500));
+      return route.abort();
+    }
+    return route.continue();
+  });
+  const button = page.getByRole('button');
+  await button.click();
+  await page.getByText('One moment…').waitFor({ timeout: 1200 });
+  if (await button.isEnabled()) throw new Error('button can be tapped again');
+  await button.click({ force: true, timeout: 500 }).catch(() => undefined);
+  await page.waitForTimeout(1800);
+  await page.unroute('**/auth/confirm**');
+  if (posts !== 1) throw new Error(`sent ${posts} times`);
+});
 await test('Web: new password needs a real reset link', async () => {
   await open('/auth/new-password', 'That link has expired');
 });

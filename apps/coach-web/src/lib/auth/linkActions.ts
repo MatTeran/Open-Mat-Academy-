@@ -18,7 +18,12 @@ export async function finishEmailLink(formData: FormData) {
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
-  if (error) redirect(failed);
+  if (error) {
+    // A second tap: the first one already worked, so carry on instead of saying "expired".
+    if (type === 'recovery' && (await resetSource())) redirect('/auth/new-password');
+    if (type === 'email' && source === 'web' && (await supabase.auth.getUser()).data.user) redirect(next);
+    redirect(failed);
+  }
 
   if (type === 'recovery') {
     const jar = await cookies();

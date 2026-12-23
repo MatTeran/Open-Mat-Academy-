@@ -1,5 +1,6 @@
 import Image from 'next/image';
 
+import { PendingButton } from '@/components/auth/PendingButton';
 import { isDemoMode } from '@/lib/auth/permissions';
 import { cleanLine } from '@/lib/gym-signup';
 import { acceptCoachInvite, startCoachJoin, switchEmail } from '@/lib/staff/actions';
@@ -86,9 +87,9 @@ export default async function CoachInvitePage({
             {rightPerson ? (
               <form action={acceptCoachInvite} className="mt-8">
                 <input type="hidden" name="token" value={token} />
-                <button type="submit" className={buttonClass}>
+                <PendingButton pendingLabel="One moment…" className={buttonClass}>
                   Join {invite.gym}
-                </button>
+                </PendingButton>
               </form>
             ) : signedIn ? (
               <form action={switchEmail} className="mt-6">
@@ -97,9 +98,9 @@ export default async function CoachInvitePage({
                   <span className="text-white">{signedIn}</span>.
                 </p>
                 <input type="hidden" name="token" value={token} />
-                <button type="submit" className={buttonClass}>
+                <PendingButton pendingLabel="One moment…" className={buttonClass}>
                   Switch to {invite.email}
-                </button>
+                </PendingButton>
               </form>
             ) : (
               <form action={startCoachJoin} className="mt-6 space-y-5">
@@ -115,9 +116,9 @@ export default async function CoachInvitePage({
                     className="mt-2 w-full rounded-xl border border-line bg-elevated px-4 py-4 text-lg text-white focus:border-gold focus:outline-none"
                   />
                 </label>
-                <button type="submit" className={buttonClass}>
+                <PendingButton pendingLabel="One moment…" className={buttonClass}>
                   Join as a coach
-                </button>
+                </PendingButton>
                 <p className="text-sm leading-6 text-mute">
                   We’ll email {invite.email} a link to make sure it’s you. No password needed.
                 </p>

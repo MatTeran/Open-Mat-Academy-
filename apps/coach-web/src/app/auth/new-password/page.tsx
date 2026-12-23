@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import { redirect } from 'next/navigation';
 
+import { PendingButton } from '@/components/auth/PendingButton';
 import { saveNewPassword } from '@/lib/auth/linkActions';
 import { resetSource } from '@/lib/auth/resetCookie';
 
@@ -44,12 +45,12 @@ export default async function NewPasswordPage({
             Type it again
             <input name="again" type="password" required minLength={8} autoComplete="new-password" className={inputClass} />
           </label>
-          <button
-            type="submit"
+          <PendingButton
+            pendingLabel="Saving…"
             className="block w-full rounded-xl bg-gold px-5 py-4 text-center text-lg font-semibold text-ink transition hover:bg-gold-bright"
           >
             Save my new password
-          </button>
+          </PendingButton>
         </form>
       </main>
     </div>

@@ -1,5 +1,6 @@
 import { canManageAcademy } from '@openmat/shared/auth/membership';
 
+import { PendingButton } from '@/components/auth/PendingButton';
 import { CopyButton } from '@/components/gym-access/CopyButton';
 import { requireCoachSession } from '@/lib/auth/session';
 import { siteOrigin } from '@/lib/gym-access/origin';
@@ -71,9 +72,9 @@ export default async function StaffPage({
               className="mt-2 w-full rounded-xl border border-line bg-elevated px-4 py-3 text-lg text-white placeholder:text-mute focus:border-gold focus:outline-none"
             />
           </label>
-          <button type="submit" className="rounded-xl bg-gold px-6 py-3.5 text-base font-semibold text-ink hover:bg-gold-bright">
+          <PendingButton pendingLabel="Sending…" className="rounded-xl bg-gold px-6 py-3.5 text-base font-semibold text-ink hover:bg-gold-bright">
             Send invite
-          </button>
+          </PendingButton>
         </form>
       </section>
 

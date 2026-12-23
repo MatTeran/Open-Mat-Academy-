@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
+import { PendingButton } from '@/components/auth/PendingButton';
 import { APP_LINKS, cleanTokenHash, commandCenterLink, linkTarget, linkType } from '@/lib/auth/confirmLink';
 import { finishEmailLink } from '@/lib/auth/linkActions';
 
@@ -45,9 +46,9 @@ export default async function ConfirmPage({
                 <input type="hidden" name="token_hash" value={tokenHash} />
                 <input type="hidden" name="type" value={type} />
                 <input type="hidden" name="to" value={params.to ?? ''} />
-                <button type="submit" className={buttonClass}>
+                <PendingButton pendingLabel="One moment…" className={buttonClass}>
                   {copy.button}
-                </button>
+                </PendingButton>
               </form>
             )}
           </>
@@ -59,7 +60,7 @@ export default async function ConfirmPage({
               {app
                 ? type === 'recovery'
                   ? 'Open the app and tap “Forgot password” to get a new one.'
-                  : 'If you already confirmed your email, just open the app and sign in.'
+                  : 'If you already tapped it once, your email is confirmed. Just open the app and sign in.'
                 : 'Get a new one and open it right away.'}
             </p>
             {app ? (
