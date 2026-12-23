@@ -38,3 +38,4 @@ export {
   isPlatformAdmin,
   isPlatformAdminRole,
 } from './platform';
+export * from './signInLink';

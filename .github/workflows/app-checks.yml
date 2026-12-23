@@ -54,6 +54,15 @@ jobs:
       - name: Click through the Coach app
         if: always()
         run: node qa/coach-screens.mjs /tmp/coach-web /tmp/shots
+      - name: Click through the Coach website
+        if: always()
+        env:
+          NEXT_PUBLIC_COACH_WEB_DEMO: '1'
+        run: |
+          npm run build --workspace=@openmat/coach-web
+          (cd apps/coach-web && npx next start -p 3100 > /tmp/web.log 2>&1 &)
+          for i in $(seq 30); do curl -sf -o /dev/null http://localhost:3100/login && break; sleep 1; done
+          node qa/web-screens.mjs /tmp/shots || { tail -20 /tmp/web.log; exit 1; }
       # Sample data only. One throwaway branch, replaced on every run.
       - name: Save the pictures to the qa-screens branch
         if: always()

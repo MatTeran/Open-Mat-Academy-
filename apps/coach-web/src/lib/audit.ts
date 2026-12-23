@@ -15,6 +15,9 @@ export type AuditAction =
   | 'member.approved'
   | 'member.declined'
   | 'member.invite_created'
+  | 'staff.coach_invited'
+  | 'staff.invite_cancelled'
+  | 'staff.coach_removed'
   | 'academy.member_approval_changed'
   | 'academy.join_code_rotated';
 

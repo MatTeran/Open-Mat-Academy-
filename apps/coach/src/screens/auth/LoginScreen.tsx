@@ -18,7 +18,9 @@ import type { AuthStackParamList } from '../../navigation/types';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export function LoginScreen(_props: Props) {
-  const { signIn, continueAsGuest } = useAuth();
+  const { signIn, continueAsGuest, sendSignInLink } = useAuth();
+  const [usePassword, setUsePassword] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +34,19 @@ export function LoginScreen(_props: Props) {
       await signIn({ email, password });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onSendLink = async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      await sendSignInLink(email);
+      setSentTo(email.trim());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'We couldn’t send the email. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -70,29 +85,63 @@ export function LoginScreen(_props: Props) {
         </>
       ) : null}
 
-      <Input
-        label="Email"
-        autoCapitalize="none"
-        keyboardType="email-address"
-        value={email}
-        onChangeText={setEmail}
-        placeholder="coach@yourgym.com"
-      />
-      <Spacer size="md" />
-      <Input
-        label="Password"
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-        placeholder="Your password"
-      />
-      <Spacer size="lg" />
-      <Button
-        label="Sign In"
-        loading={loading}
-        onPress={onSubmit}
-        disabled={!email || !password}
-      />
+      {sentTo ? (
+        <View style={styles.sent}>
+          <Text variant="title">Check your email</Text>
+          <Text variant="body" muted>
+            If {sentTo} belongs to a coach, we just sent a sign-in link. Open it on this phone and it brings you right
+            back here, signed in.
+          </Text>
+          <Text variant="caption" muted>
+            Can’t find it? Check your spam or junk folder.
+          </Text>
+          <Button label="Use a different email" variant="secondary" onPress={() => setSentTo(null)} />
+        </View>
+      ) : (
+        <>
+          <Input
+            label="Email"
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="coach@yourgym.com"
+          />
+          {usePassword ? (
+            <>
+              <Spacer size="md" />
+              <Input
+                label="Password"
+                secureTextEntry
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Your password"
+              />
+            </>
+          ) : null}
+          <Spacer size="lg" />
+          {usePassword ? (
+            <Button label="Sign In" loading={loading} onPress={onSubmit} disabled={!email || !password} />
+          ) : (
+            <Button
+              label="Email me a sign-in link"
+              loading={loading}
+              onPress={onSendLink}
+              disabled={!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())}
+            />
+          )}
+          <Spacer size="sm" />
+          <Button
+            label={usePassword ? 'Email me a link instead' : 'Use my password'}
+            variant="ghost"
+            onPress={() => {
+              setError(null);
+              setUsePassword((value) => !value);
+            }}
+          />
+        </>
+      )}
       <Spacer size="sm" />
       <Button
         label="Look around with a sample gym"
@@ -112,6 +161,9 @@ const styles = StyleSheet.create({
   hero: {
     marginTop: spacing.xl,
     gap: spacing.sm,
+  },
+  sent: {
+    gap: spacing.md,
   },
   hint: {
     textAlign: 'center',

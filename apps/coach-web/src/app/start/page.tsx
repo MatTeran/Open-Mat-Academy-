@@ -90,8 +90,7 @@ export default async function StartPage({
           <>
             <h1 className="mt-6 font-display text-3xl tracking-tight text-white">Check your email</h1>
             <p className="mt-3 text-lg leading-8 text-mute">
-              We sent a link to <span className="text-white">{sent}</span>. Open it <strong className="text-white">on this
-              device, in this browser</strong>, to finish setting up {gym || 'your gym'}.
+              We sent a link to <span className="text-white">{sent}</span>. Open it on any device to finish setting up {gym || 'your gym'}.
             </p>
             <p className="mt-4 text-sm text-mute">Can’t find it? Check your spam or junk folder.</p>
           </>
