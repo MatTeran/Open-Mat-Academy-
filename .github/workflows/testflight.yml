@@ -9,6 +9,7 @@ on:
     paths-ignore:
       - 'apps/coach/**'
       - 'apps/coach-web/**'
+      - 'apps/platform-web/**'
       - 'docs/**'
       - '**/*.md'
       - '.github/**'

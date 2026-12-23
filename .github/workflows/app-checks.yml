@@ -58,6 +58,8 @@ jobs:
       - name: Save the pictures to the qa-screens branch
         if: always()
         run: |
+          # Tells Vercel not to build this branch (it counts toward the daily limit).
+          for a in coach-web platform-web; do mkdir -p /tmp/shots/apps/$a && cp apps/$a/vercel.json /tmp/shots/apps/$a/; done
           cd /tmp/shots && git init -q && git checkout -q -b qa-screens && git add -A
           git -c user.name=qa -c user.email=qa@users.noreply.github.com commit -qm "Screens for $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" qa-screens
