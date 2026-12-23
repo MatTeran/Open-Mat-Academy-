@@ -5,11 +5,8 @@ import { redirect } from 'next/navigation';
 
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
-import { cleanTokenHash, linkTarget, linkType, passwordProblem, type LinkSource } from './confirmLink';
-
-/** Set only by a password-reset link, so an open session alone can't change a password. */
-const RESET_COOKIE = 'my-gi-reset';
-const SOURCES: LinkSource[] = ['member-app', 'coach-app', 'web'];
+import { cleanTokenHash, linkTarget, linkType, passwordProblem } from './confirmLink';
+import { RESET_COOKIE, resetSource } from './resetCookie';
 
 export async function finishEmailLink(formData: FormData) {
   const tokenHash = cleanTokenHash(String(formData.get('token_hash') ?? ''));
@@ -40,11 +37,6 @@ export async function finishEmailLink(formData: FormData) {
     redirect(`/auth/done?from=${source}&did=confirmed`);
   }
   redirect(next);
-}
-
-export async function resetSource(): Promise<LinkSource | null> {
-  const value = (await cookies()).get(RESET_COOKIE)?.value;
-  return SOURCES.find((item) => item === value) ?? null;
 }
 
 export async function saveNewPassword(formData: FormData) {

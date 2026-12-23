@@ -1,7 +1,8 @@
 import Image from 'next/image';
 import { redirect } from 'next/navigation';
 
-import { resetSource, saveNewPassword } from '@/lib/auth/linkActions';
+import { saveNewPassword } from '@/lib/auth/linkActions';
+import { resetSource } from '@/lib/auth/resetCookie';
 
 export const metadata = { title: 'New password · My Gi', robots: { index: false } };
 

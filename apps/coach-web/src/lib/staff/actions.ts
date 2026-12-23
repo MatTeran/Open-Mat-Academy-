@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { recordAudit } from '@/lib/audit';
+import { recordAudit, type AuditAction } from '@/lib/audit';
 import { isDemoMode } from '@/lib/auth/permissions';
 import { ACADEMY_COOKIE, requireCoachSession } from '@/lib/auth/session';
 import { coachInviteHtml, coachInviteSubject, coachInviteText } from '@/lib/email/coachInvite';
@@ -17,7 +17,7 @@ import { cancelCoachInvite, createCoachInvite, removeCoach } from './service';
 
 const PAGE = '/settings/staff';
 
-async function audit(action: string, targetId: string, next: Record<string, unknown>) {
+async function audit(action: AuditAction, targetId: string, next: Record<string, unknown>) {
   const session = await requireCoachSession();
   await recordAudit({
     academyId: session.academyId,
