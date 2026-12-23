@@ -3,11 +3,14 @@ import * as Linking from 'expo-linking';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
 
+import { onSampleScan, SAMPLE_CHECK_IN_TOKEN, sampleProgress } from '../../lib/data/sampleGym';
 import { useAuth } from '../../lib/providers/AuthProvider';
 import { openLogForClass } from '../../lib/notifications';
 import { useMembership } from '../../lib/providers/MembershipProvider';
 import { useJourney } from '../../lib/providers/JourneyProvider';
+import { useProfile } from '../../lib/providers/ProfileProvider';
 import { useReservations } from '../../lib/providers/ReservationProvider';
+import { useSchedule } from '../../lib/providers/ScheduleProvider';
 import { useAppTheme } from '../../lib/providers/ThemeProvider';
 import { fontFamilies, spacing } from '../../lib/theme';
 import { parseCheckInLink, qrCheckIn, type QrCheckInResult } from '../../services/supabase/liveData';
@@ -31,8 +34,10 @@ function classTime(iso: string): string {
 export function QrCheckInHandler() {
   const { colors } = useAppTheme();
   const { isAuthenticated, isGuest } = useAuth();
-  const { liveUserId } = useMembership();
-  const { refreshReservations, undoCheckIn } = useReservations();
+  const { liveUserId, isSample } = useMembership();
+  const { hub } = useProfile();
+  const { nextClass } = useSchedule();
+  const { checkIn: reserveCheckIn, refreshReservations, undoCheckIn } = useReservations();
   const { refresh: refreshJourney } = useJourney();
   const [undoing, setUndoing] = useState(false);
   const [state, setState] = useState<State>({ kind: 'idle' });
@@ -40,6 +45,7 @@ export function QrCheckInHandler() {
 
   const handled = useRef(new Set<string>());
   const pending = useRef<string | null>(null);
+  const latestSample = useRef<() => Promise<void>>(async () => undefined);
 
   const checkIn = useCallback(
     async (token: string) => {
@@ -61,9 +67,59 @@ export function QrCheckInHandler() {
     [refreshJourney, refreshReservations],
   );
 
+  // The sample gym's code: shows the real screens, records nothing anywhere real.
+  const sampleCheckIn = useCallback(async () => {
+    if (!isSample) {
+      setState({
+        kind: 'error',
+        message: 'That’s the sample gym’s code. Scan the one at your own gym to check in.',
+      });
+      return;
+    }
+    const next = nextClass();
+    if (!next) {
+      setState({ kind: 'error', message: 'The sample gym has no classes coming up.' });
+      return;
+    }
+    setState({ kind: 'working' });
+    try {
+      await reserveCheckIn(next.classItem, next.startsAt, { sampleScan: true });
+      setState({
+        kind: 'done',
+        result: {
+          status: 'checked_in',
+          academy_id: 'sample',
+          academy_name: hub.membership.academyName,
+          class_id: next.classItem.id,
+          class_title: next.classItem.title,
+          starts_at: next.startsAt.toISOString(),
+          progress: sampleProgress(hub.beltProgress),
+        },
+      });
+    } catch (error) {
+      setState({
+        kind: 'error',
+        message: error instanceof Error && error.message ? error.message : 'Could not check you in. Try again.',
+      });
+    }
+  }, [hub, isSample, nextClass, reserveCheckIn]);
+
+  latestSample.current = sampleCheckIn;
+
+  useEffect(() => onSampleScan(() => void sampleCheckIn()), [sampleCheckIn]);
+
   const receive = useCallback(
     (url: string | null) => {
       const token = parseCheckInLink(url);
+      if (token === SAMPLE_CHECK_IN_TOKEN) {
+        // Same code every time, so it can be scanned again.
+        if (isAuthenticated) {
+          void latestSample.current();
+        } else {
+          pending.current = token;
+        }
+        return;
+      }
       if (!token || handled.current.has(token)) {
         return;
       }
@@ -74,22 +130,29 @@ export function QrCheckInHandler() {
         pending.current = token; // Finish once sign-in is restored or completed.
       }
     },
-    [checkIn, signedIn],
+    [checkIn, isAuthenticated, signedIn],
   );
 
+  const latestReceive = useRef(receive);
+  latestReceive.current = receive;
   useEffect(() => {
-    void Linking.getInitialURL().then(receive);
-    const subscription = Linking.addEventListener('url', ({ url }) => receive(url));
+    void Linking.getInitialURL().then((url) => latestReceive.current(url));
+    const subscription = Linking.addEventListener('url', ({ url }) => latestReceive.current(url));
     return () => subscription.remove();
-  }, [receive]);
+  }, []);
 
   useEffect(() => {
+    if (isAuthenticated && pending.current === SAMPLE_CHECK_IN_TOKEN) {
+      pending.current = null;
+      void latestSample.current();
+      return;
+    }
     if (signedIn && pending.current) {
       const token = pending.current;
       pending.current = null;
       void checkIn(token);
     }
-  }, [checkIn, signedIn, liveUserId]);
+  }, [checkIn, isAuthenticated, signedIn, liveUserId]);
 
   const close = () => setState({ kind: 'idle' });
 

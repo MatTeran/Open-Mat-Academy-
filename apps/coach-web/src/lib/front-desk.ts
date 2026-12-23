@@ -36,7 +36,10 @@ export function shortName(name: string): string {
   return `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`;
 }
 
+/** The sample gym's code. The app only accepts it while looking around the sample gym. */
+export const SAMPLE_CHECK_IN_TOKEN = 'sample';
+
 /** Tokens look like <class uuid>.<window>.<signature>. */
 export function isCheckInToken(value: string): boolean {
-  return /^[0-9a-f-]{36}\.[0-9]{1,12}\.[0-9a-f]{20}$/i.test(value);
+  return value === SAMPLE_CHECK_IN_TOKEN || /^[0-9a-f-]{36}\.[0-9]{1,12}\.[0-9a-f]{20}$/i.test(value);
 }

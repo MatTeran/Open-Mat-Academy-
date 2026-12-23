@@ -1,3 +1,4 @@
+import { SAMPLE_PROMOTIONS } from '../data/sampleGym';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   createContext,
@@ -486,7 +487,9 @@ export function ProfileProvider({ children }: PropsWithChildren) {
           coachName: row.coach_name,
           notes: row.notes,
         }))
-      : [];
+      : demoMode
+        ? SAMPLE_PROMOTIONS
+        : [];
     return {
       hub: effectiveHub,
       dataStatus: isLive ? liveStatus : 'demo',

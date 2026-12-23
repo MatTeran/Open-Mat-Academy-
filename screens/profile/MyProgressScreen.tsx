@@ -6,7 +6,9 @@ import { Button, Card, Screen, Spacer, Text } from '../../components';
 import { useAppTheme } from '../../hooks';
 import { formatBeltRank } from '../../lib/mocks/profile';
 import { matHours, mixPercents, timeSince, usualTrainingLabel } from '../../lib/progress';
+import { sampleProgress } from '../../lib/data/sampleGym';
 import { useMembership } from '../../lib/providers/MembershipProvider';
+import { useProfile } from '../../lib/providers/ProfileProvider';
 import { fontFamilies, radii, spacing } from '../../lib/theme';
 import { fetchMyProgress, type LiveProgress } from '../../services/supabase/liveData';
 import type { ProfileStackParamList } from '../../types/navigation';
@@ -19,10 +21,12 @@ const BELTS: BeltRank[] = ['white', 'blue', 'purple', 'brown', 'black'];
 /** Progress built only from check-ins and promotions, so it works from day one. */
 export function MyProgressScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
-  const { liveAcademyId } = useMembership();
-  const [progress, setProgress] = useState<LiveProgress | null>(null);
+  const { isSample, liveAcademyId } = useMembership();
+  const { hub } = useProfile();
+  const [liveProgress, setProgress] = useState<LiveProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const progress = isSample ? sampleProgress(hub.beltProgress) : liveProgress;
 
   const load = useCallback(async () => {
     if (!liveAcademyId) {
@@ -61,7 +65,7 @@ export function MyProgressScreen({ navigation }: Props) {
       </Text>
       <Spacer size="xl" />
 
-      {!liveAcademyId ? (
+      {!liveAcademyId && !isSample ? (
         <Text variant="bodyMuted">Join your gym in My Gi to see your progress here.</Text>
       ) : loading && !progress ? (
         <ActivityIndicator color={colors.goldAccent} />

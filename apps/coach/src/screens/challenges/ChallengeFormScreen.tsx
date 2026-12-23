@@ -1,3 +1,4 @@
+import { localDateKey } from '../../lib/dates';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useMemo, useState } from 'react';
 
@@ -64,7 +65,7 @@ export function ChallengeFormScreen({ navigation, route }: Props) {
   );
   const [badgeName, setBadgeName] = useState(existing?.badgeName ?? '');
   const [startDate, setStartDate] = useState(
-    existing?.startDate ?? new Date().toISOString().slice(0, 10),
+    existing?.startDate ?? localDateKey(),
   );
   const [endDate, setEndDate] = useState(existing?.endDate ?? '');
   const [eligibleAll, setEligibleAll] = useState(

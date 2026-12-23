@@ -72,6 +72,8 @@ export type CoachAccessStatus = 'demo' | 'loading' | 'ready' | 'none' | 'error';
 interface CoachDataContextValue {
   /** True when showing the coach's real academy (not sample data). */
   isLive: boolean;
+  /** Looking around the sample gym: made-up data, nothing reaches a real gym. */
+  isSample: boolean;
   accessStatus: CoachAccessStatus;
   accessMessage: string | null;
   /** The academy being managed (live only). */
@@ -197,6 +199,7 @@ export function CoachDataProvider({ children }: PropsWithChildren) {
   const { user, isGuest, isConfigured, isAuthenticated, session } = useAuth();
   const wantsLive =
     isAuthenticated && !isGuest && isConfigured && !isLocalDemoSession(session?.accessToken);
+  const isSample = isAuthenticated && !wantsLive;
 
   const [accessStatus, setAccessStatus] = useState<CoachAccessStatus>(
     wantsLive ? 'loading' : 'demo',
@@ -705,6 +708,7 @@ export function CoachDataProvider({ children }: PropsWithChildren) {
   const value = useMemo<CoachDataContextValue>(
     () => ({
       isLive,
+      isSample,
       accessStatus,
       accessMessage,
       liveAcademy,
@@ -754,6 +758,7 @@ export function CoachDataProvider({ children }: PropsWithChildren) {
       getClass,
       getMember,
       isLive,
+      isSample,
       isLoadingData,
       liveAcademy,
       loadAttendanceForClass,

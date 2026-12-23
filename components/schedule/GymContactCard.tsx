@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { SAMPLE_GYM_CONTACT } from '../../lib/data/sampleGym';
 import { useMembership } from '../../lib/providers/MembershipProvider';
 import { useAppTheme } from '../../lib/providers/ThemeProvider';
 import { fontFamilies, spacing } from '../../lib/theme';
@@ -12,8 +13,8 @@ import { Text } from '../ui/Text';
 /** Call, text, email or get directions to the member's gym. */
 export function GymContactCard() {
   const { colors } = useAppTheme();
-  const { liveAcademyId, activeMembership } = useMembership();
-  const [contact, setContact] = useState<GymContact | null>(null);
+  const { isSample, liveAcademyId, activeMembership } = useMembership();
+  const [liveContact, setContact] = useState<GymContact | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -28,6 +29,7 @@ export function GymContactCard() {
     };
   }, [liveAcademyId]);
 
+  const contact = isSample ? SAMPLE_GYM_CONTACT : liveContact;
   const phone = contact?.phone?.replace(/[^\d+]/g, '') ?? '';
   const actions = [
     phone ? { icon: 'call' as const, label: 'Call', url: `tel:${phone}` } : null,
@@ -61,7 +63,13 @@ export function GymContactCard() {
             key={action.label}
             accessibilityRole="button"
             accessibilityLabel={`${action.label} ${activeMembership?.academyName ?? 'the gym'}`}
-            onPress={() => void Linking.openURL(action.url).catch(() => undefined)}
+            onPress={() => {
+              if (isSample) {
+                Alert.alert(action.label, 'This is a sample gym. At your own gym, this reaches the front desk.');
+                return;
+              }
+              void Linking.openURL(action.url).catch(() => undefined);
+            }}
             style={({ pressed }) => [
               styles.action,
               { backgroundColor: colors.goldMuted, opacity: pressed ? 0.75 : 1 },

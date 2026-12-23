@@ -104,7 +104,7 @@ export const WEEKLY_SCHEDULE: ScheduleClass[] = [
     spotsLeft: 14,
   }),
   cls('mon', '16:00', '16:30', 'Pee Wee BJJ (Ages 4–7)', 'pee_wee_bjj', 'gi', 'Coach Park', {
-    spotsLeft: 8,
+    spotsLeft: 0,
   }),
   cls('mon', '16:30', '17:30', 'Youth BJJ (Ages 8–12)', 'youth_bjj', 'gi', 'Coach Park', {
     spotsLeft: 10,
@@ -119,7 +119,7 @@ export const WEEKLY_SCHEDULE: ScheduleClass[] = [
 
   // —— Tuesday ——
   cls('tue', '16:00', '16:30', 'Pee Wee BJJ (Ages 4–7)', 'pee_wee_bjj', 'gi', 'Coach Park', {
-    spotsLeft: 8,
+    spotsLeft: 0,
   }),
   cls('tue', '16:30', '17:30', 'Youth BJJ (Ages 8–12)', 'youth_bjj', 'gi', 'Coach Park', {
     spotsLeft: 10,
@@ -141,7 +141,7 @@ export const WEEKLY_SCHEDULE: ScheduleClass[] = [
     spotsLeft: 14,
   }),
   cls('wed', '16:00', '16:30', 'Pee Wee BJJ (Ages 4–7)', 'pee_wee_bjj', 'gi', 'Coach Park', {
-    spotsLeft: 8,
+    spotsLeft: 0,
   }),
   cls('wed', '16:30', '17:30', 'Youth BJJ (Ages 8–12)', 'youth_bjj', 'gi', 'Coach Park', {
     spotsLeft: 10,
@@ -152,7 +152,7 @@ export const WEEKLY_SCHEDULE: ScheduleClass[] = [
 
   // —— Thursday ——
   cls('thu', '16:00', '16:30', 'Pee Wee BJJ (No GI Ages 4–7)', 'pee_wee_bjj', 'no_gi', 'Coach Park', {
-    spotsLeft: 8,
+    spotsLeft: 0,
   }),
   cls('thu', '16:30', '17:30', 'Youth BJJ (No GI Ages 8–12)', 'youth_bjj', 'no_gi', 'Coach Park', {
     spotsLeft: 10,
@@ -170,7 +170,7 @@ export const WEEKLY_SCHEDULE: ScheduleClass[] = [
     spotsLeft: 14,
   }),
   cls('fri', '16:00', '16:30', 'Pee Wee BJJ (Ages 4–7)', 'pee_wee_bjj', 'gi', 'Coach Park', {
-    spotsLeft: 8,
+    spotsLeft: 0,
   }),
   cls('fri', '16:30', '17:30', 'Youth BJJ (Ages 8–12)', 'youth_bjj', 'gi', 'Coach Park', {
     spotsLeft: 10,

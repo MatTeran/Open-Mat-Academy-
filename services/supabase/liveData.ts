@@ -1,3 +1,4 @@
+import { SAMPLE_CHECK_IN_TOKEN } from '../../lib/data/sampleGym';
 import type { Workout } from '../../types/workout';
 import { getSupabaseClient } from './client';
 
@@ -583,6 +584,9 @@ export function parseCheckInLink(url: string | null | undefined): string | null 
   const decoded = decodeURIComponent(token);
   if (!/^openmat:\/\/checkin/i.test(url) && !/\/c\//.test(url)) {
     return null;
+  }
+  if (decoded === SAMPLE_CHECK_IN_TOKEN) {
+    return decoded;
   }
   return /^[0-9a-f-]{36}\.[0-9]{1,12}\.[0-9a-f]{20}$/i.test(decoded) ? decoded : null;
 }

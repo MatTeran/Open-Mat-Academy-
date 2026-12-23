@@ -34,7 +34,7 @@ jobs:
         run: node qa/check-bundles.mjs /tmp/member /tmp/coach
 
   screens:
-    name: Member app screens (browser)
+    name: Member and Coach app screens (browser)
     permissions: { contents: write }
     runs-on: ubuntu-24.04
     steps:
@@ -47,6 +47,13 @@ jobs:
       - run: npx expo export --platform web --output-dir /tmp/web
       - name: Click through the app
         run: node qa/screens.mjs /tmp/web /tmp/shots
+      - name: Build the Coach app for the browser
+        if: always()
+        working-directory: apps/coach
+        run: npx expo export --platform web --output-dir /tmp/coach-web
+      - name: Click through the Coach app
+        if: always()
+        run: node qa/coach-screens.mjs /tmp/coach-web /tmp/shots
       # Sample data only. One throwaway branch, replaced on every run.
       - name: Save the pictures to the qa-screens branch
         if: always()

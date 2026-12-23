@@ -1,3 +1,4 @@
+import { localDateKey } from '../dates';
 import {
   formatTimeAtBelt,
   getSupabaseClient,
@@ -61,12 +62,7 @@ function toStripes(value: unknown): BeltStripeCount {
   return n as BeltStripeCount;
 }
 
-/** Local calendar date as YYYY-MM-DD (not UTC). */
-export function localDateKey(date = new Date()): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
-    date.getDate(),
-  ).padStart(2, '0')}`;
-}
+export { localDateKey };
 
 /** Academies where this account can coach (active memberships only). */
 export async function fetchCoachAcademies(): Promise<CoachAcademy[]> {
