@@ -10,10 +10,13 @@ import { fontFamilies, spacing } from '../../lib/theme';
 
 export type Who = 'me' | 'both' | 'kids';
 
-const CHOICES: { key: Who; title: string; body: string }[] = [
-  { key: 'me', title: 'Just me', body: 'I train here.' },
-  { key: 'both', title: 'Me and my kids', body: 'We all train here.' },
-  { key: 'kids', title: 'Just my kids', body: 'I’m their parent or guardian.' },
+type Choice = { key: Who | 'gym'; icon: keyof typeof Ionicons.glyphMap; title: string; body: string };
+
+const CHOICES: Choice[] = [
+  { key: 'me', icon: 'body', title: 'I train', body: 'Book classes, check in and follow my belt.' },
+  { key: 'both', icon: 'people', title: 'We train as a family', body: 'My kids and I all train, on one account.' },
+  { key: 'kids', icon: 'happy', title: 'I’m a parent', body: 'I bring my kids. I don’t train myself.' },
+  { key: 'gym', icon: 'business', title: 'I run a gym', body: 'Set up my gym on the My Gi website.' },
 ];
 
 export function WhoStep({
@@ -28,13 +31,10 @@ export function WhoStep({
   const { colors } = useAppTheme();
   return (
     <AuthScreen
-      title="Who’s training?"
+      title="What brings you to My Gi?"
       subtitle="You can change this later in Profile."
       footer={
-        <View>
-          <Button label="I run a gym" variant="ghost" onPress={() => void Linking.openURL(gymSignupUrl)} />
-          <Button label="Sign out" variant="ghost" onPress={onSignOut} />
-        </View>
+        <Button label="Sign out" variant="ghost" onPress={onSignOut} />
       }
     >
       <View style={styles.list}>
@@ -45,7 +45,8 @@ export function WhoStep({
             accessibilityLabel={`${item.title}. ${item.body}`}
             onPress={() => {
               void Haptics.selectionAsync();
-              onPick(item.key);
+              if (item.key === 'gym') void Linking.openURL(gymSignupUrl);
+              else onPick(item.key);
             }}
           >
             {({ pressed }) => (
@@ -55,6 +56,9 @@ export function WhoStep({
                   { borderColor: colors.border, backgroundColor: colors.secondaryBackground, opacity: pressed ? 0.8 : 1 },
                 ]}
               >
+                <View style={[styles.icon, { backgroundColor: colors.goldTintSurface }]}>
+                  <Ionicons name={item.icon} size={26} color={colors.goldAccent} />
+                </View>
                 <View style={styles.copy}>
                   <Text style={[styles.title, { color: colors.text }]}>{item.title}</Text>
                   <Text variant="bodyMuted">{item.body}</Text>
@@ -136,9 +140,10 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     borderWidth: 1,
     borderRadius: 18,
-    paddingHorizontal: 20,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
   },
+  icon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1, gap: 2 },
   title: { fontFamily: fontFamilies.semibold, fontSize: 19, lineHeight: 25 },
 });

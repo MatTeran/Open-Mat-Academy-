@@ -320,10 +320,10 @@ await test('Sign-up: name, email, a code, who’s training, kids, gym, all set',
   must((await young.getByPlaceholder('First and last name').inputValue()) === 'Chris Smith', 'going back lost their name');
   await click('Email me a code');
   await young.getByLabel('6-digit code').fill('481920');
-  await young.getByText('Who’s training?').waitFor();
+  await young.getByText('What brings you to My Gi?').waitFor();
   await young.waitForTimeout(500);
   await snap('22-who');
-  await click(/^Just my kids/);
+  await click(/^I’m a parent/);
   await young.getByText('Add your kids').waitFor();
   await click('Done');
   await young.getByText('Type your child’s name.').waitFor();

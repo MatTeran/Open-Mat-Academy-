@@ -168,7 +168,7 @@ export function AgeGate({ onDone, exitLabel, onExit, onBack }: AgeGateProps) {
       >
         {[
           'Ask a parent to make their own My Gi account.',
-          'They pick “Me and my kids” or “Just my kids” and type your name.',
+          'They pick “I’m a parent” or “We train as a family”, then type your name.',
           'They can book your classes and follow your belts.',
         ].map((line, index) => (
           <View key={line} style={styles.step}>
