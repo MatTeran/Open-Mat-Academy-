@@ -178,7 +178,11 @@ await test('Sample gym: contact card shows on the schedule', async () => {
 });
 await test('Sample gym: QR check-in shows the checked-in screen', async () => {
   await page.getByRole('button', { name: 'Try QR check-in' }).filter({ visible: true }).first().click();
-  await page.getByText(/You.re checked in/).waitFor();
+  await page.getByText('Who’s here?').waitFor();
+  await page.waitForTimeout(500);
+  await shot('12-qr-who');
+  await page.getByRole('button', { name: /^Check in / }).last().click();
+  await page.getByText(/checked in$/).first().waitFor();
   await page.waitForTimeout(700);
   await shot('12-qr-checked-in');
   await page.getByRole('button', { name: 'Done' }).last().click();

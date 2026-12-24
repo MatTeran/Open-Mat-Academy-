@@ -5,7 +5,7 @@ import { BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, Vi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { Button, Text, fontFamilies, useAppTheme } from '@openmat/shared';
+import { Text, fontFamilies, useAppTheme } from '@openmat/shared';
 
 import { QrCode } from '../../components/QrCode';
 import { checkInUrl } from '../../lib/live/frontDesk';
@@ -272,9 +272,9 @@ export function KioskScreen() {
         ) : null}
         {problem}
         <View style={styles.more}>
-          <Button label="Done" onPress={home} />
+          <Big label="Done" onPress={home} />
           {done && done.undo.length > 0 ? (
-            <Button label="Oops, that’s not me" variant="ghost" disabled={busy} onPress={() => void undo(done.undo)} />
+            <Big label="Oops, that’s not me" quiet disabled={busy} onPress={() => void undo(done.undo)} />
           ) : null}
         </View>
       </>,
@@ -296,7 +296,7 @@ export function KioskScreen() {
           />
         ))}
         {problem}
-        <Button label="Back" variant="secondary" onPress={home} />
+        <Big label="Back" quiet onPress={home} />
       </>,
     );
   }
@@ -329,7 +329,7 @@ export function KioskScreen() {
             }
           }}
         />
-        <Button label="Back to check-in" variant="secondary" onPress={home} />
+        <Big label="Back to check-in" quiet onPress={home} />
       </View>,
     );
   }
@@ -346,7 +346,7 @@ export function KioskScreen() {
       <View style={[styles.page, pad, { backgroundColor: colors.primaryBackground }]}>
         <View style={[styles.findBox, wide && styles.findWide]}>
           <View style={styles.findHead}>
-            <Button label="Back" variant="secondary" fullWidth={false} onPress={home} />
+            <Big label="Back" quiet onPress={home} />
             <Text style={phone ? styles.big : styles.hero}>Find your name</Text>
           </View>
           <Text style={styles.big} muted>
@@ -512,10 +512,10 @@ export function KioskScreen() {
   const other = (
     <View style={[styles.other, phone && styles.otherPhone]}>
       <View style={styles.flexButton}>
-        <Button label="I’m not on the list" onPress={() => go({ name: 'find' })} />
+        <Big label="I’m not on the list" onPress={() => go({ name: 'find' })} />
       </View>
       <View style={styles.flexButton}>
-        <Button label="First time here?" variant="secondary" onPress={() => go({ name: 'guest' })} />
+        <Big label="First time here?" quiet onPress={() => go({ name: 'guest' })} />
       </View>
     </View>
   );
@@ -550,6 +550,20 @@ export function KioskScreen() {
         {code}
       </View>
     </View>
+  );
+}
+
+/** A button a kid can hit from a step away. */
+function Big({ label, quiet = false, disabled = false, onPress }: { label: string; quiet?: boolean; disabled?: boolean; onPress: () => void }) {
+  const { colors } = useAppTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress}>
+      {({ pressed }) => (
+        <View style={[styles.bigButton, { backgroundColor: quiet ? colors.goldMuted : colors.text, opacity: pressed || disabled ? 0.7 : 1 }]}>
+          <Text style={[styles.big, styles.strong, styles.centerText, { color: quiet ? colors.text : colors.primaryBackground }]}>{label}</Text>
+        </View>
+      )}
+    </Pressable>
   );
 }
 
@@ -611,8 +625,8 @@ const styles = StyleSheet.create({
   initial: { fontSize: 27, lineHeight: 34, fontWeight: '600' },
   tileName: { fontSize: 26, lineHeight: 33, fontWeight: '600' },
   other: { flexDirection: 'row', gap: 14 },
-  otherPhone: { flexDirection: 'column', gap: 10 },
-  flexButton: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
+  otherPhone: { gap: 10 },
+  flexButton: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   code: { borderRadius: 28, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 24 },
   codeWide: { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', width: 330 },
   qrCard: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 12 },
@@ -634,5 +648,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
+  bigButton: { minHeight: 70, borderRadius: 20, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   tick: { alignSelf: 'center' },
 });

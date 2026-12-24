@@ -205,7 +205,8 @@ export function QrCheckInHandler() {
   useEffect(() => {
     if (isAuthenticated && pending.current === SAMPLE_CHECK_IN_TOKEN) {
       pending.current = null;
-      void latestSample.current();
+      // The sample family loads a moment after the sample gym opens.
+      setTimeout(() => void latestSample.current(), 600);
       return;
     }
     if (signedIn && pending.current) {

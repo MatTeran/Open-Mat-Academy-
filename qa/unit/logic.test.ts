@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { sampleFrontDesk } from '../../apps/coach/src/lib/mocks/sampleFrontDesk';
 import { sampleKiosk } from '../../apps/coach/src/lib/mocks/sampleKiosk';
+import { formatClock, parseClock } from '../../apps/coach/src/utils/schedule';
 import { parseSignInLink } from '../../packages/shared/src/auth/signInLink';
 import { sampleProgress } from '../../lib/data/sampleGym';
 import { ACHIEVEMENT_BADGES, WEEKLY_CHALLENGES } from '../../lib/mocks/journey';
@@ -122,19 +123,32 @@ describe('iPad check-in (sample gym)', () => {
   };
   it('checks in one person, and only once', async () => {
     const { api, attendance } = setup();
-    expect(await api.checkIn({ pin: '1234' })).toMatchObject({ status: 'checked_in', names: ['Emma'], already: false });
-    expect(await api.checkIn({ pin: '1234' })).toMatchObject({ already: true, undo: [] });
+    const emma = { kind: 'family', id: 'sample-emma' } as const;
+    expect(await api.tap(emma)).toMatchObject({ status: 'checked_in', names: ['Emma'], already: false });
+    expect(await api.tap(emma)).toMatchObject({ already: true, undo: [] });
     expect(attendance).toHaveLength(1);
   });
-  it('a kid cannot be checked in with a stranger’s PIN', async () => {
-    const { api, attendance } = setup();
-    expect(await api.checkIn({ pin: '2017', people: ['sample-emma'] })).toEqual({ status: 'no_match' });
-    expect(attendance).toHaveLength(0);
+  it('offers the rest of the family until they are all here', async () => {
+    const { api } = setup();
+    const first = await api.tap({ kind: 'family', id: 'sample-emma' });
+    expect(first.status === 'checked_in' && first.more.map((item) => item.name)).toEqual(['Sarah S.', 'Leo S.']);
+    await api.tap({ kind: 'family', id: 'sample-leo' });
+    const last = await api.tap({ kind: 'member', id: 'sample-sarah' });
+    expect(last).toMatchObject({ more: [] });
+    expect((await api.people()).filter((item) => item.here)).toHaveLength(3);
   });
   it('needs two letters and never shows a full last name', async () => {
     const { api } = setup();
     expect(await api.find('s')).toEqual([]);
-    expect((await api.find('smith')).map((item) => item.name)).toEqual(['Chris S.', 'Emma S.', 'Sarah S.']);
+    expect((await api.find('smith')).map((item) => item.name)).toEqual(['Emma S.', 'Leo S.', 'Sarah S.']);
+  });
+});
+
+describe('class times', () => {
+  it('understands what coaches type', () => {
+    expect(['5:30 PM', '5:30pm', '5 pm', '17:30', '12:00 AM', '12 pm'].map(parseClock)).toEqual(['17:30', '17:30', '17:00', '17:30', '00:00', '12:00']);
+    expect(['', '5', '25:00', '13 PM', '5:75 PM', 'noon'].map(parseClock)).toEqual([null, null, null, null, null, null]);
+    expect(formatClock('05:30')).toBe('5:30 AM');
   });
 });
 
