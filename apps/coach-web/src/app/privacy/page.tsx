@@ -177,8 +177,8 @@ export default function PrivacyPage() {
               account and cancels their reservations.
             </li>
             <li>
-              <B>Teens 13–17</B> may have their own account once a parent or guardian says yes from a link we email them. If the parent never
-              answers, we delete their email address after 7 days or soon after. A parent can take back their permission or have the account
+              <B>Teens 13–17</B> may have their own account once a parent or guardian says yes from a link we email them. The link stops
+              working after 7 days, and we regularly clear out the email addresses of parents who never answered. A parent can take back their permission or have the account
               deleted by emailing <Mail />.
             </li>
           </List>
