@@ -1,5 +1,5 @@
 import { PropsWithChildren, ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { spacing } from '../../lib/theme';
 import { Screen } from '../ui/Screen';
@@ -11,6 +11,7 @@ interface AuthScreenProps extends PropsWithChildren {
   subtitle: string;
   brand?: boolean;
   footer?: ReactNode;
+  onBack?: () => void;
 }
 
 /**
@@ -21,11 +22,19 @@ export function AuthScreen({
   subtitle,
   brand = false,
   footer,
+  onBack,
   children,
 }: AuthScreenProps) {
   return (
     <Screen scroll keyboard contentStyle={styles.content}>
       <View>
+        {onBack ? (
+          <Pressable accessibilityRole="button" onPress={onBack} style={styles.back}>
+            <Text variant="body" gold>
+              Back
+            </Text>
+          </Pressable>
+        ) : null}
         <View style={styles.header}>
           <Text variant={brand ? 'brand' : 'hero'} gold={brand}>
             {title}
@@ -44,6 +53,12 @@ const styles = StyleSheet.create({
   content: {
     justifyContent: 'space-between',
     paddingBottom: spacing.xl,
+  },
+  back: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingRight: spacing.lg,
   },
   header: {
     marginTop: spacing.lg,

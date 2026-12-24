@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest';
 
 import { cleanTokenHash, commandCenterLink, linkTarget, passwordProblem } from '../lib/auth/confirmLink';
 import { coachInviteHtml, coachInviteSubject, coachInviteText } from '../lib/email/coachInvite';
+import { parentPermissionHtml, parentPermissionText } from '../lib/email/parentPermission';
 import { safeNext } from '../lib/gym-signup';
+import { cleanToken, fingerprint, newToken } from '../lib/parentToken';
 
 const link = 'https://coach.my-gi.app/coach-invite?token=0123456789abcdef0123456789abcdef';
 
@@ -24,6 +26,22 @@ describe('coach invite email', () => {
     expect(html).not.toContain('<img src=x');
     expect(html).not.toContain('href="https://evil.test"');
     expect(coachInviteSubject({ gym: 'A\r\nBcc: x@evil.test', inviter: null })).not.toMatch(/[\r\n]/);
+  });
+});
+
+describe('asking a parent', () => {
+  it('sends the parent their link, and says nothing happens without a yes', () => {
+    const url = `https://coach.my-gi.app/parent-ok?token=${newToken()}`;
+    for (const body of [parentPermissionHtml(url), parentPermissionText(url)]) {
+      expect(body).toContain(url);
+      expect(body).toContain('Nothing happens until you say yes');
+    }
+  });
+  it('makes a new link every time and ignores anything that is not ours', () => {
+    expect(newToken()).not.toBe(newToken());
+    expect(cleanToken(newToken())).toMatch(/^[a-f0-9]{48}$/);
+    for (const bad of ['', 'abc', "' or 1=1", null, 5, '<script>']) expect(cleanToken(bad)).toBeNull();
+    expect(fingerprint('teen-secret')).toHaveLength(64);
   });
 });
 

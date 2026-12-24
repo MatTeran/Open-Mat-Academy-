@@ -5,7 +5,9 @@ import { StyleSheet, View } from 'react-native';
 import { AuthScreen, Banner, Button, Input, Spacer } from '../../components';
 import { useAuth } from '../../hooks';
 import { spacing } from '../../lib/theme';
-import type { AuthStackParamList } from '../../types';
+import { clearParentRequest } from '../../services/parentPermission';
+import type { AgeAnswer, AuthStackParamList } from '../../types';
+import { AgeGate } from './AgeGate';
 import {
   getAuthErrorMessage,
   getConfirmPasswordError,
@@ -18,6 +20,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
 export function RegisterScreen({ navigation }: Props) {
   const { signUp, isConfigured } = useAuth();
+  const [age, setAge] = useState<AgeAnswer | null>(null);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -33,6 +36,11 @@ export function RegisterScreen({ navigation }: Props) {
   const confirmError = submitted
     ? getConfirmPasswordError(password, confirmPassword)
     : null;
+
+  // Everyone answers this before making an account.
+  if (!age) {
+    return <AgeGate onDone={setAge} exitLabel="Already have an account? Sign in" onExit={() => navigation.navigate('Login')} />;
+  }
 
   const handleRegister = async () => {
     setSubmitted(true);
@@ -57,7 +65,8 @@ export function RegisterScreen({ navigation }: Props) {
 
     setLoading(true);
     try {
-      const result = await signUp({ email, password, fullName });
+      const result = await signUp({ email, password, fullName, age });
+      await clearParentRequest();
       if (result.needsEmailConfirmation) {
         setSuccessMessage(
           'Account created. Check your email to confirm, then sign in.',
