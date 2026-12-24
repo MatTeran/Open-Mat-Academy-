@@ -41,7 +41,7 @@ insert into public.academies (id, name, organization_id, slug, status, descripti
                               requires_member_approval, is_listed)
 values ('acad-209-jiu-jitsu', '209 Jiu Jitsu', 'org-209-jiu-jitsu', '209-jiu-jitsu', 'active',
         'SAMPLE GYM — Brazilian Jiu Jitsu for adults and kids in the 209. Gi, No-Gi, kids program and open mat.',
-        false, true);
+        true, true);
 
 insert into public.locations (id, academy_id, name, address_line_1, city, state, postal_code,
                               country, timezone, phone, is_active)

@@ -18,10 +18,8 @@
       "buildNumber": "1",
       "infoPlist": {
         "CFBundleDisplayName": "My Gi",
-        "NSLocationWhenInUseUsageDescription": "My Gi uses your location to send reminders when you are near the gym for class.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "My Gi uses your location to send reminders when you are near the gym for class.",
+        "NSLocationWhenInUseUsageDescription": "My Gi uses your location to find Jiu Jitsu events near you.",
         "UIBackgroundModes": [
-          "location",
           "remote-notification"
         ],
         "ITSAppUsesNonExemptEncryption": false
@@ -38,14 +36,12 @@
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
-        "ACCESS_BACKGROUND_LOCATION",
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
-        "SCHEDULE_EXACT_ALARM",
-        "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION",
+        "SCHEDULE_EXACT_ALARM"
+      ],
+      "blockedPermissions": [
         "android.permission.ACCESS_BACKGROUND_LOCATION",
-        "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_LOCATION"
       ]
     },
@@ -65,8 +61,11 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Allow My Gi to use your location to remind you when you are near the gym.",
-          "isAndroidBackgroundLocationEnabled": true
+          "locationWhenInUsePermission": "My Gi uses your location to find Jiu Jitsu events near you.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
         }
       ]
     ],

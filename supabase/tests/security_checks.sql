@@ -17,7 +17,13 @@ insert into public.organizations (id, name, slug) values ('org-test', 'Test Org'
 insert into public.academies (id, name, organization_id, slug, status)
   values ('academy-test-a', 'Test Academy A', 'org-test', 'test-a', 'active'),
          ('academy-test-b', 'Test Academy B', 'org-test', 'test-b', 'active');
-update public.academies set requires_member_approval = true where id = 'academy-test-b';
+do $$ begin
+  if exists (select 1 from public.academies where id like 'academy-test-_' and not requires_member_approval) then
+    raise exception 'FAIL: a new gym lets people in without approval';
+  end if;
+end $$;
+-- Gym A chooses to let people straight in.
+update public.academies set requires_member_approval = false where id = 'academy-test-a';
 
 insert into public.academy_memberships (academy_id, user_id, role) values
   ('academy-test-a', '00000000-0000-0000-0000-0000000000a1', 'owner'),
@@ -1146,6 +1152,52 @@ do $$ declare v json; g text := 'academy-test-k'; begin
   end if;
   v := public.kiosk_check_in(g, current_setting('test.kid_pin'), p_class_id => '00000000-0000-0000-0000-00000000c001');
   if v ->> 'status' <> 'no_class' then raise exception 'FAIL: checked in to another gym''s class: %', v; end if;
+end $$;
+
+-- 17) Attacks found in the December 23 security review ------------------------
+reset role;
+insert into auth.users (id, email, aud, role, email_confirmed_at, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000ea01', 'attacker@test.local', 'authenticated', 'authenticated', now(), '{"full_name":"Attacker","role":"coach"}'),
+  ('00000000-0000-0000-0000-00000000ea02', 'private@test.local', 'authenticated', 'authenticated', now(), '{"full_name":"Private Person"}');
+do $$ begin
+  -- A new account belongs to no gym until the person joins one.
+  if exists (select 1 from public.academy_memberships
+             where user_id in ('00000000-0000-0000-0000-00000000ea01', '00000000-0000-0000-0000-00000000ea02')) then
+    raise exception 'FAIL: a new account was put into a gym';
+  end if;
+  if exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace
+             and proname in ('handle_new_auth_user', 'ensure_member_roster_profile', 'is_academy_staff', 'is_coach_role', 'current_user_role')) then
+    raise exception 'FAIL: an old rule that trusts self-set roles is back';
+  end if;
+  if exists (select 1 from pg_policies where schemaname = 'public'
+             and coalesce(qual, '') || coalesce(with_check, '') ~ 'user_metadata') then
+    raise exception 'FAIL: a rule trusts what people write on their own account';
+  end if;
+end $$;
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000ea01');
+do $$ declare v_gym text; n int; begin
+  v_gym := public.register_my_gym('Fake Gym') ->> 'academy_id';
+  -- A fake gym's owner can't pull in a stranger, waiting or active, to see their email.
+  begin
+    insert into public.academy_memberships (academy_id, user_id, role, status)
+    values (v_gym, '00000000-0000-0000-0000-00000000ea02', 'member', 'active');
+    raise exception 'FAIL: a gym added someone who never asked';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.academy_memberships (academy_id, user_id, role, status)
+    values (v_gym, '00000000-0000-0000-0000-00000000ea02', 'member', 'pending');
+    raise exception 'FAIL: a gym added someone as waiting';
+  exception when insufficient_privilege then null; end;
+  select count(*) into n from public.coach_list_academy_members(v_gym) where user_id <> auth.uid();
+  if n <> 0 then raise exception 'FAIL: a fake gym sees strangers'; end if;
+  if public.shares_academy_with('00000000-0000-0000-0000-00000000ea02') then
+    raise exception 'FAIL: a stranger counts as a student';
+  end if;
+  begin
+    update public.academies set is_listed = true where id = v_gym;
+    raise exception 'FAIL: an unchecked gym listed itself';
+  exception when insufficient_privilege then null; end;
 end $$;
 
 -- 14) Every table with row rules is readable by signed-in users where a rule
