@@ -48,7 +48,7 @@ export function TvSetupScreen() {
         <Text variant="subtitle">Using an iPad instead?</Text>
         <Text variant="body" muted>
           Open this app on the iPad, then Digital Check-In, then Set up iPad check-in. Students can scan the code or
-          use a PIN or their name.
+          tap their name.
         </Text>
       </View>
       <Text variant="body" muted>

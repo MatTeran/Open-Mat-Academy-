@@ -37,16 +37,3 @@ export function getNameError(name: string): string | null {
   }
   return null;
 }
-
-export function getConfirmPasswordError(
-  password: string,
-  confirmPassword: string,
-): string | null {
-  if (!confirmPassword) {
-    return 'Confirm your password.';
-  }
-  if (password !== confirmPassword) {
-    return 'Passwords do not match.';
-  }
-  return null;
-}

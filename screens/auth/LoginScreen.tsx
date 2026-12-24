@@ -8,37 +8,53 @@ import { APP_NAME } from '../../lib/constants';
 import { spacing } from '../../lib/theme';
 import type { AuthStackParamList } from '../../types';
 import { getAuthErrorMessage, getEmailError, getPasswordError } from '../../utils';
+import { CodeStep } from './CodeStep';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export function LoginScreen({ navigation }: Props) {
-  const { signIn, continueAsGuest } = useAuth();
+  const { signIn, sendCode, verifyCode, continueAsGuest } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [usePassword, setUsePassword] = useState(false);
+  const [codeSent, setCodeSent] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [guestLoading, setGuestLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const emailError = submitted ? getEmailError(email) : null;
-  const passwordError = submitted ? getPasswordError(password) : null;
+  const passwordError = submitted && usePassword ? getPasswordError(password) : null;
   const busy = loading || guestLoading;
 
-  const handleLogin = async () => {
+  if (codeSent) {
+    return (
+      <CodeStep
+        email={email.trim()}
+        hint="New to My Gi? Go back and make an account first."
+        onBack={() => setCodeSent(false)}
+        onResend={() => sendCode(email)}
+        onVerify={(code) => verifyCode(email, code)}
+      />
+    );
+  }
+
+  const submit = async () => {
     setSubmitted(true);
     setFormError(null);
-
-    const nextEmailError = getEmailError(email);
-    const nextPasswordError = getPasswordError(password);
-    if (nextEmailError || nextPasswordError) {
+    if (getEmailError(email) || (usePassword && getPasswordError(password))) {
       return;
     }
-
     setLoading(true);
     try {
-      await signIn({ email, password });
+      if (usePassword) {
+        await signIn({ email, password });
+      } else {
+        await sendCode(email);
+        setCodeSent(true);
+      }
     } catch (error) {
-      setFormError(getAuthErrorMessage(error));
+      setFormError(usePassword ? getAuthErrorMessage(error) : error instanceof Error ? error.message : 'Please try again.');
     } finally {
       setLoading(false);
     }
@@ -59,15 +75,27 @@ export function LoginScreen({ navigation }: Props) {
   return (
     <AuthScreen
       title={APP_NAME.toUpperCase()}
-      subtitle="Sign in to your academy."
+      subtitle="Sign in to your gym."
       brand
       footer={
         <View>
-          <Button label="Sign In" loading={loading} disabled={busy} onPress={handleLogin} />
+          <Button
+            label={usePassword ? 'Sign in' : 'Email me a code'}
+            loading={loading}
+            disabled={busy}
+            onPress={() => void submit()}
+          />
+          <Spacer size="sm" />
+          <Button
+            label="New here? Make an account"
+            variant="secondary"
+            disabled={busy}
+            onPress={() => navigation.navigate('Register')}
+          />
           <Spacer size="sm" />
           <Button
             label="Look around with a sample gym"
-            variant="secondary"
+            variant="ghost"
             loading={guestLoading}
             disabled={busy}
             onPress={() => {
@@ -75,22 +103,15 @@ export function LoginScreen({ navigation }: Props) {
             }}
             accessibilityHint="Opens My Gi with sample data. Nothing you do is saved to a real gym."
           />
-          <Spacer size="xs" />
-          <Text variant="caption" style={styles.guestHint}>
-            Sign in to see your own gym. The sample gym isn’t real.
-          </Text>
-          <Spacer size="sm" />
           <Button
-            label="Forgot password?"
+            label={usePassword ? 'Email me a code instead' : 'Use my password'}
             variant="ghost"
             disabled={busy}
-            onPress={() => navigation.navigate('ForgotPassword')}
-          />
-          <Button
-            label="Create account"
-            variant="ghost"
-            disabled={busy}
-            onPress={() => navigation.navigate('Register')}
+            onPress={() => {
+              setFormError(null);
+              setSubmitted(false);
+              setUsePassword((value) => !value);
+            }}
           />
         </View>
       }
@@ -106,6 +127,7 @@ export function LoginScreen({ navigation }: Props) {
         <Input
           label="Email"
           autoCapitalize="none"
+          autoCorrect={false}
           autoComplete="email"
           keyboardType="email-address"
           textContentType="emailAddress"
@@ -114,22 +136,32 @@ export function LoginScreen({ navigation }: Props) {
           error={emailError}
           placeholder="you@email.com"
           editable={!busy}
-          returnKeyType="next"
+          returnKeyType={usePassword ? 'next' : 'send'}
+          onSubmitEditing={() => !usePassword && void submit()}
         />
-        <Spacer size="md" />
-        <Input
-          label="Password"
-          secureTextEntry
-          autoComplete="password"
-          textContentType="password"
-          value={password}
-          onChangeText={setPassword}
-          error={passwordError}
-          placeholder="Your password"
-          editable={!busy}
-          returnKeyType="done"
-          onSubmitEditing={handleLogin}
-        />
+        {usePassword ? (
+          <>
+            <Spacer size="md" />
+            <Input
+              label="Password"
+              secureTextEntry
+              autoComplete="password"
+              textContentType="password"
+              value={password}
+              onChangeText={setPassword}
+              error={passwordError}
+              placeholder="Your password"
+              editable={!busy}
+              returnKeyType="done"
+              onSubmitEditing={() => void submit()}
+            />
+          </>
+        ) : (
+          <>
+            <Spacer size="sm" />
+            <Text variant="bodyMuted">We’ll send you 6 numbers to type in. No password needed.</Text>
+          </>
+        )}
       </View>
     </AuthScreen>
   );
@@ -138,8 +170,5 @@ export function LoginScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   form: {
     marginBottom: spacing.md,
-  },
-  guestHint: {
-    textAlign: 'center',
   },
 });

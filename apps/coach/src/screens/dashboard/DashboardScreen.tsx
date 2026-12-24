@@ -21,6 +21,7 @@ import {
   radii,
   spacing,
   useAppTheme,
+  useAuth,
   type CoachQuickActionId,
   type IconName,
 } from '@openmat/shared';
@@ -31,6 +32,8 @@ import {
   SectionHeader,
 } from '../../components/ui/Motion';
 import { localDateKey } from '../../lib/live/coachLive';
+import { formatTimeRange } from '../../utils/schedule';
+import { NewStudentsCard } from '../../components/members/NewStudentsCard';
 import { useCoachData } from '../../lib/providers/CoachDataProvider';
 import type {
   DashboardStackParamList,
@@ -78,6 +81,7 @@ const METRIC_KEYS = [
 
 export function DashboardScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
+  const { signOut } = useAuth();
   const {
     overview,
     quickCards,
@@ -86,6 +90,7 @@ export function DashboardScreen({ navigation }: Props) {
     classes,
     refresh,
     isLive,
+    isSample,
     liveAcademy,
     loadError,
   } = useCoachData();
@@ -148,6 +153,22 @@ export function DashboardScreen({ navigation }: Props) {
         />
       }
     >
+      {isSample ? (
+        <>
+          <View style={[styles.sample, { backgroundColor: colors.text }]}>
+            <Text variant="subtitle" style={{ color: colors.primaryBackground }}>
+              You’re looking at a sample gym. Nothing here is real.
+            </Text>
+            <Pressable accessibilityRole="button" onPress={() => void signOut()}>
+              <View style={[styles.sampleButton, { backgroundColor: colors.primaryBackground }]}>
+                <Text variant="subtitle">Sign in to your gym</Text>
+              </View>
+            </Pressable>
+          </View>
+          <Spacer size="lg" />
+        </>
+      ) : null}
+
       <FadeInHero>
         <LinearGradient
           colors={['#1A1A1A', '#141414', '#000000']}
@@ -213,6 +234,8 @@ export function DashboardScreen({ navigation }: Props) {
 
       <Spacer size="lg" />
 
+      <NewStudentsCard onOpen={() => navigation.navigate('NewStudents')} />
+
       <SectionHeader title="Focus" subtitle="Quick pulse on the floor" />
       <View style={styles.cardGrid}>
         {quickCards.map((card, index) => (
@@ -270,7 +293,7 @@ export function DashboardScreen({ navigation }: Props) {
                 <View style={styles.classCopy}>
                   <Text variant="subtitle">{item.title}</Text>
                   <Text variant="caption" muted>
-                    {item.startTime}–{item.endTime} · {item.instructorName}
+                    {formatTimeRange(item.startTime, item.endTime)} · {item.instructorName}
                   </Text>
                 </View>
                 <Text variant="caption" gold>
@@ -328,6 +351,8 @@ export function DashboardScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  sample: { borderRadius: radii.lg, padding: spacing.md, gap: spacing.sm },
+  sampleButton: { minHeight: 48, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
   hero: {
     borderRadius: radii.xl,
     borderWidth: 1,

@@ -19,6 +19,7 @@ interface AgeGateProps {
   onDone: (age: AgeAnswer) => void | Promise<void>;
   exitLabel: string;
   onExit: () => void;
+  onBack?: () => void;
 }
 
 type Step = 'loading' | 'ask' | 'parent' | 'waiting' | 'child';
@@ -30,7 +31,7 @@ const CHECK_EVERY_MS = 5000;
  * email. Under 13s are told how a parent can add them. The birthday itself is
  * never saved or sent.
  */
-export function AgeGate({ onDone, exitLabel, onExit }: AgeGateProps) {
+export function AgeGate({ onDone, exitLabel, onExit, onBack }: AgeGateProps) {
   const { colors } = useAppTheme();
   const [step, setStep] = useState<Step>('loading');
   const [month, setMonth] = useState<number | null>(null);
@@ -148,6 +149,7 @@ export function AgeGate({ onDone, exitLabel, onExit }: AgeGateProps) {
     return (
       <AuthScreen
         title="A parent can add you"
+        onBack={() => setStep('ask')}
         subtitle="You’re not old enough for your own account yet, but you can still be on My Gi."
         footer={
           <View>
@@ -166,7 +168,7 @@ export function AgeGate({ onDone, exitLabel, onExit }: AgeGateProps) {
       >
         {[
           'Ask a parent to make their own My Gi account.',
-          'They add you to their family in Profile.',
+          'They pick “I’m a parent” or “We train as a family”, then type your name.',
           'They can book your classes and follow your belts.',
         ].map((line, index) => (
           <View key={line} style={styles.step}>
@@ -256,7 +258,7 @@ export function AgeGate({ onDone, exitLabel, onExit }: AgeGateProps) {
           </>
         ) : null}
         <Text variant="bodyMuted">
-          Nothing there? Ask them to check their spam folder. This screen moves on by itself.
+          Nothing there? Ask them to check their Promotions and spam folders. This screen moves on by itself.
         </Text>
       </AuthScreen>
     );
@@ -267,6 +269,7 @@ export function AgeGate({ onDone, exitLabel, onExit }: AgeGateProps) {
     <AuthScreen
       title="When were you born?"
       subtitle="We ask everyone before they make an account."
+      onBack={onBack}
       footer={
         <View>
           <Button

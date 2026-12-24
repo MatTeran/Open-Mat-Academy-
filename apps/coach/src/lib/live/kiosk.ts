@@ -22,54 +22,33 @@ export interface KioskName {
   id: string;
   name: string;
   /** Only set when two people share the same short name. */
-  note: string | null;
+  note?: string | null;
 }
 
-export interface KioskRequest {
-  pin?: string;
-  kind?: PersonKind;
-  id?: string;
-  people?: string[];
-  classId?: string;
-}
-
-export interface KioskFamilyPerson {
-  id: string;
-  name: string;
-  is_parent: boolean;
+/** Someone booked into a class that's open for check-in, or already here. */
+export interface KioskPerson extends KioskName {
+  class_id: string;
+  here: boolean;
 }
 
 export type KioskResult =
-  | { status: 'no_match' | 'need_pin' | 'no_class' }
-  | { status: 'family'; people: KioskFamilyPerson[] }
+  | { status: 'no_match' | 'no_class' }
   | { status: 'pick_class'; classes: Pick<KioskClass, 'id' | 'title' | 'starts_at' | 'instructor_name'>[] }
   | {
       status: 'checked_in';
       names: string[];
       already: boolean;
       undo: string[];
-      class_title: string;
-      starts_at: string;
-      classes_this_month: number | null;
+      /** The rest of the family, if they're not here yet. */
+      more: KioskName[];
     };
-
-export interface KioskSettings {
-  name_needs_pin: boolean;
-  coach_pin: string | null;
-}
-
-export interface CheckInPin {
-  kind: PersonKind;
-  id: string;
-  name: string;
-  pin: string;
-}
 
 /** Everything the check-in screen needs. The sample gym has its own version. */
 export interface KioskApi {
   classes: () => Promise<KioskClasses>;
+  people: () => Promise<KioskPerson[]>;
   find: (query: string) => Promise<KioskName[]>;
-  checkIn: (request: KioskRequest) => Promise<KioskResult>;
+  tap: (person: { kind: PersonKind; id: string; classId?: string }) => Promise<KioskResult>;
   undo: (ids: string[]) => Promise<void>;
 }
 
@@ -92,28 +71,16 @@ async function call<T>(name: string, args: Record<string, unknown>): Promise<T> 
 export function liveKiosk(academyId: string): KioskApi {
   return {
     classes: () => call('kiosk_classes', { p_academy_id: academyId }),
+    people: () => call('kiosk_roster', { p_academy_id: academyId }),
     find: (query) => call('kiosk_find_names', { p_academy_id: academyId, p_query: query }),
-    checkIn: (request) =>
-      call('kiosk_check_in', {
-        p_academy_id: academyId,
-        p_pin: request.pin ?? null,
-        p_kind: request.kind ?? null,
-        p_id: request.id ?? null,
-        p_people: request.people ?? null,
-        p_class_id: request.classId ?? null,
-      }),
+    tap: ({ kind, id, classId }) =>
+      call('kiosk_tap', { p_academy_id: academyId, p_kind: kind, p_id: id, p_class_id: classId ?? null }),
     undo: (ids) => call('kiosk_undo', { p_academy_id: academyId, p_ids: ids }),
   };
 }
 
-export const fetchKioskSettings = (academyId: string): Promise<KioskSettings> =>
-  call('kiosk_settings', { p_academy_id: academyId });
+export const fetchCoachPin = async (academyId: string): Promise<string | null> =>
+  (await call<{ coach_pin: string | null }>('kiosk_settings', { p_academy_id: academyId })).coach_pin;
 
-export const saveKioskSettings = (academyId: string, next: { nameNeedsPin: boolean; coachPin: string }): Promise<KioskSettings> =>
-  call('set_kiosk_settings', { p_academy_id: academyId, p_name_needs_pin: next.nameNeedsPin, p_coach_pin: next.coachPin });
-
-export const fetchStudentPins = (academyId: string, userId: string): Promise<CheckInPin[]> =>
-  call('coach_checkin_pins', { p_academy_id: academyId, p_user_id: userId });
-
-export const newStudentPin = (academyId: string, person: Pick<CheckInPin, 'kind' | 'id'>): Promise<string> =>
-  call('coach_new_checkin_pin', { p_academy_id: academyId, p_kind: person.kind, p_id: person.id });
+export const saveCoachPin = (academyId: string, coachPin: string): Promise<unknown> =>
+  call('set_kiosk_settings', { p_academy_id: academyId, p_name_needs_pin: false, p_coach_pin: coachPin });

@@ -13,6 +13,7 @@ import {
 } from '@openmat/shared';
 
 import { SectionHeader, StatusPill } from '../../components/ui/Motion';
+import { formatTimeRange } from '../../utils/schedule';
 import { useCoachData } from '../../lib/providers/CoachDataProvider';
 import type { ScheduleStackParamList } from '../../navigation/types';
 
@@ -62,7 +63,7 @@ export function ClassDetailScreen({ navigation, route }: Props) {
       <Text variant="hero">{classItem.title}</Text>
       <Spacer size="xs" />
       <Text variant="body" muted>
-        {classItem.date} · {classItem.startTime}–{classItem.endTime}
+        {classItem.date} · {formatTimeRange(classItem.startTime, classItem.endTime)}
       </Text>
       <Spacer size="sm" />
       <View style={styles.pills}>

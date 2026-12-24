@@ -1,12 +1,11 @@
 import type { Session, User } from '@supabase/supabase-js';
-import * as Linking from 'expo-linking';
 
 import type {
   AgeAnswer,
   AuthCredentials,
   AuthSession,
   AuthUser,
-  RegisterPayload,
+  NewProfile,
 } from '../../types';
 import { getSupabaseClient } from './client';
 
@@ -135,54 +134,70 @@ export async function saveAgeAnswer(age: AgeAnswer): Promise<AuthUser | null> {
   return mapAuthUser(data.user);
 }
 
-export async function signUpWithEmail({
-  email,
-  password,
-  fullName,
-  age,
-}: RegisterPayload): Promise<{
-  session: AuthSession | null;
-  user: AuthUser | null;
-  needsEmailConfirmation: boolean;
-}> {
-  const supabase = requireClient();
-  const redirectTo = Linking.createURL('/');
+/** Tells the email template to send only the 6 numbers, no link. */
+const CODE_EMAIL = 'openmat://code';
 
-  const { data, error } = await supabase.auth.signUp({
+/**
+ * Emails a 6-digit code. With `profile`, makes the account if there isn't one;
+ * without it, says nothing about whether the account exists.
+ */
+export async function sendCode(email: string, profile?: NewProfile): Promise<void> {
+  const { error } = await requireClient().auth.signInWithOtp({
     email: email.trim().toLowerCase(),
-    password,
     options: {
-      data: { full_name: fullName.trim(), ...ageData(age) },
-      emailRedirectTo: redirectTo,
+      shouldCreateUser: Boolean(profile),
+      emailRedirectTo: CODE_EMAIL,
+      ...(profile ? { data: { full_name: profile.fullName.trim(), ...ageData(profile.age) } } : {}),
     },
   });
-
-  if (error) {
-    throw new AuthServiceError(error.message);
+  if (!error || /not found|signups not allowed/i.test(error.message)) {
+    return;
   }
-
-  const session = mapAuthSession(data.session);
-  const user = mapAuthUser(data.user);
-
-  return {
-    session,
-    user,
-    needsEmailConfirmation: !session,
-  };
+  // "You can only request this after 42 seconds": the last code is still good.
+  if (/after \d+ second/i.test(error.message)) {
+    return;
+  }
+  throw new AuthServiceError(
+    /invalid|validate/i.test(error.message)
+      ? 'That email doesn’t look right. Check it and try again.'
+      : /rate|too many/i.test(error.message)
+        ? 'Lots of people are signing in right now. Wait a few minutes, then try again.'
+        : /failed to fetch|network/i.test(error.message)
+          ? 'No connection. Check your internet and try again.'
+          : 'We couldn’t send the code just now. Please try again.',
+  );
 }
 
-export async function resetPasswordForEmail(email: string): Promise<void> {
+export async function verifyCode(
+  email: string,
+  code: string,
+  profile?: NewProfile,
+): Promise<{ session: AuthSession; user: AuthUser }> {
   const supabase = requireClient();
-  const redirectTo = Linking.createURL('auth/reset');
-
-  const { error } = await supabase.auth.resetPasswordForEmail(
-    email.trim().toLowerCase(),
-    { redirectTo },
-  );
-
-  if (error) {
-    throw new AuthServiceError(error.message);
+  const { data, error } = await supabase.auth.verifyOtp({
+    email: email.trim().toLowerCase(),
+    token: code,
+    type: 'email',
+  });
+  if (error || !data.session || !data.user) {
+    throw new AuthServiceError(
+      /failed to fetch|network/i.test(error?.message ?? '')
+        ? 'No connection. Check your internet and try again.'
+        : 'That code didn’t work. Use the newest email, or send a new code.',
+    );
   }
+  let user = mapAuthUser(data.user)!;
+  // An older account that never got its name or age: use what they just typed.
+  if (profile && (!user.fullName || !user.ageGroup)) {
+    const updated = await supabase.auth.updateUser({
+      data: {
+        ...(user.fullName ? {} : { full_name: profile.fullName.trim() }),
+        ...(user.ageGroup ? {} : ageData(profile.age)),
+      },
+    });
+    user = mapAuthUser(updated.data.user) ?? user;
+  }
+  return { session: mapAuthSession(data.session)!, user };
 }
 
 export async function signOut(): Promise<void> {

@@ -327,13 +327,6 @@ export function ProfileHomeScreen({ navigation }: Props) {
             label="Linked Family"
             value={familyCountLabel}
             onPress={() => navigation.navigate('LinkedFamily')}
-            showDivider
-          />
-          <ProfileMenuRow
-            icon="keypad-outline"
-            label="Check-in PIN"
-            value="For the iPad at the front desk"
-            onPress={() => navigation.navigate('CheckInPin')}
           />
         </ProfileMenuGroup>
       </FadeIn>

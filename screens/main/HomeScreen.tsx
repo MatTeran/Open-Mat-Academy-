@@ -41,7 +41,6 @@ import {
 import { useCommunity } from '../../lib/providers/CommunityProvider';
 import { fetchGymContact, type GymContact } from '../../services/supabase/liveData';
 import { useJourney } from '../../lib/providers/JourneyProvider';
-import { takeParentFlag } from '../../lib/onboardingIntent';
 import { spacing, w1Spacing } from '../../lib/theme';
 import type { HomeStackParamList, MainTabParamList } from '../../types';
 import type {
@@ -181,18 +180,6 @@ export function HomeScreen() {
         : 'No upcoming classes'
     : null;
   const navigation = useNavigation<HomeNavigation>();
-
-  // Parents said so while signing up: take them straight to adding their kids.
-  useEffect(() => {
-    if (!liveAcademyId) {
-      return;
-    }
-    void takeParentFlag().then((isParent) => {
-      if (isParent) {
-        navigation.navigate('Profile', { screen: 'LinkedFamily', initial: false });
-      }
-    });
-  }, [liveAcademyId, navigation]);
 
   const [checkInPhase, setCheckInPhase] = useState<
     'idle' | 'check_in' | 'checked_in'

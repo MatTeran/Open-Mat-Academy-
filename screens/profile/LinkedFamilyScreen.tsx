@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import {
@@ -7,13 +7,16 @@ import {
   FamilyMemberCard,
   FamilyMemberSheet,
   Screen,
+  SettingToggleRow,
   Spacer,
   Text,
 } from '../../components';
 import type { FamilyMemberDraft } from '../../components';
+import { useMembership } from '../../lib/providers/MembershipProvider';
 import { useProfile } from '../../lib/providers/ProfileProvider';
 import { useReservations } from '../../lib/providers/ReservationProvider';
 import { spacing } from '../../lib/theme';
+import { fetchTrains, saveFamilyPlan } from '../../services/supabase/liveData';
 import type { ProfileStackParamList } from '../../types/navigation';
 import type { FamilyMember } from '../../types/profile';
 
@@ -23,6 +26,25 @@ export function LinkedFamilyScreen({ navigation }: Props) {
   const { hub, unlinkFamilyMember, addFamilyMember, updateFamilyMember } =
     useProfile();
   const { removeAttendeeEverywhere } = useReservations();
+
+  const { liveAcademyId, liveUserId } = useMembership();
+  const [trains, setTrains] = useState(true);
+
+  useEffect(() => {
+    if (!liveUserId) return;
+    fetchTrains(liveUserId).then(setTrains).catch(() => undefined);
+  }, [liveUserId]);
+
+  const changeTrains = async (next: boolean) => {
+    setTrains(next);
+    if (!liveAcademyId) return;
+    try {
+      await saveFamilyPlan(liveAcademyId, next, []);
+    } catch {
+      setTrains(!next);
+      Alert.alert('That didn’t save', 'Check your connection and try again.');
+    }
+  };
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<FamilyMember | null>(null);
@@ -88,7 +110,14 @@ export function LinkedFamilyScreen({ navigation }: Props) {
         for them from the Schedule tab.
       </Text>
 
-      <Spacer size="xl" />
+      <Spacer size="lg" />
+      <SettingToggleRow
+        label="I train too"
+        description="Turn this off if you only bring your kids. You won’t show up on the check-in iPad."
+        value={trains}
+        onValueChange={(next) => void changeTrains(next)}
+      />
+      <Spacer size="lg" />
 
       {hub.familyMembers.length === 0 ? (
         <Text variant="bodyMuted">No family members linked yet.</Text>

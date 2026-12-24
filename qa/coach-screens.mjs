@@ -64,18 +64,36 @@ const contrast = (locator) => locator.evaluate((el) => {
 
 await page.goto('http://localhost:4174/');
 await page.waitForTimeout(3500);
-await test('Coach: sign-in offers an email link first, password if wanted', async () => {
+await test('Coach: sign-in offers a code first, password if wanted', async () => {
   await shot('coach-00-sign-in');
   must(!(await page.getByPlaceholder('Your password').count()), 'password box shows by default');
-  await page.getByRole('button', { name: 'Email me a sign-in link' }).waitFor();
+  await page.getByRole('button', { name: 'Email me a code' }).waitFor();
   await page.getByRole('button', { name: 'Use my password' }).click();
   await page.getByPlaceholder('Your password').waitFor();
-  await page.getByRole('button', { name: 'Email me a link instead' }).click();
+  await page.getByRole('button', { name: 'Email me a code instead' }).click();
 });
 await test('Coach: sample gym opens', async () => {
   await page.getByRole('button', { name: /sample gym/i }).first().click();
   await page.waitForTimeout(2500);
+  await page.getByText('You’re looking at a sample gym. Nothing here is real.').waitFor();
+  await page.getByRole('button', { name: 'Sign in to your gym' }).waitFor();
   await shot('coach-01-dashboard');
+});
+await test('Coach: new students, kids included, get in with one tap', async () => {
+  await page.getByText('3 new students are waiting').filter({ visible: true }).first().waitFor();
+  await page.getByRole('button', { name: 'See who’s waiting' }).filter({ visible: true }).first().click();
+  await page.getByText('Parent of Mila and Owen').waitFor();
+  await page.waitForTimeout(600);
+  await shot('coach-01b-new-students');
+  for (const name of ['Dana Brooks', 'Ava Reyes', 'Noah Tran']) {
+    await page.getByRole('button', { name: `Let ${name} in` }).click();
+    await page.waitForTimeout(300);
+  }
+  await page.getByText('Nobody is waiting. You’re all caught up.').waitFor();
+  await page.getByText('Back', { exact: true }).filter({ visible: true }).last().click();
+  await page.waitForTimeout(600);
+  const words = await page.locator('body').innerText();
+  must(!/\b\d{2}:\d{2}–\d{2}:\d{2}/.test(words), 'a time is not written like 5:30 PM');
 });
 await test('Coach: More > Digital Check-In has the QR button', async () => {
   await tab(/more/i);
@@ -128,60 +146,64 @@ await test('iPad check-in: set a coach PIN and start', async () => {
   await tap('Set up iPad check-in');
   await page.getByPlaceholder('4 numbers').fill('2468');
   await shot('kiosk-0-setup');
-  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.setViewportSize({ width: 820, height: 1180 });
   await tap('Start check-in');
-  await see('No phone? Check in here');
-  await page.waitForTimeout(600);
+  await see('Tap your name');
+  await page.waitForTimeout(900);
   await shot('kiosk-1-start');
   must(!(await page.getByRole('tab', { name: /members/i }).filter({ visible: true }).count()), 'students can reach the other tabs');
-  const box = await page.getByRole('button', { name: '0', exact: true }).filter({ visible: true }).last().boundingBox();
-  must(box.y + box.height <= 820, 'number pad runs off the iPad');
+  const words = await page.locator('body').innerText();
+  must(!/Emma Smith|\bPIN\b/.test(words), 'a full name or a PIN is showing');
+  const box = await page.getByRole('button', { name: 'I’m not on the list' }).filter({ visible: true }).last().boundingBox();
+  must(box.y + box.height <= 1180, 'buttons run off the iPad');
 });
-await test('iPad check-in: a wrong PIN says so, a right one checks in', async () => {
-  await press('9998');
-  await see(/didn.t match/);
-  await press('1234');
-  await see('Emma is checked in');
+await test('iPad check-in: a kid taps their name, then the family', async () => {
+  await tap('Emma S.');
+  await see('Hi Emma!');
+  await see('Anyone else here?');
   await shot('kiosk-2-done');
-  await tap('Next person');
-  await press('1234');
-  await see('Emma is already checked in');
-  await tap('Next person');
+  await tap('Check in Leo S.');
+  await see('Hi Emma and Leo!');
+  await tap('Done');
+  await see('Tap your name');
+  await page.waitForTimeout(900);
+  await page.getByRole('button', { name: 'Emma S., already here' }).filter({ visible: true }).waitFor();
+  await shot('kiosk-3-here');
 });
-await test('iPad check-in: a parent PIN lists the family', async () => {
-  await press('5678');
-  await see('Who’s training?');
-  await shot('kiosk-3-family');
-  await tap('Check in 2');
-  await see(/Emma and Chris are checked in|Chris and Emma are checked in/);
-  await page.waitForTimeout(5600);
-  await see('Enter your 4-digit PIN');
-});
-await test('iPad check-in: typing a name shows first name and last initial', async () => {
-  await tap('My name');
+await test('iPad check-in: not booked, finds their name, and can undo', async () => {
+  await tap('I’m not on the list');
   await spell('SMI');
   await see('Sarah S.');
   await shot('kiosk-4-name');
-  const words = await page.locator('body').innerText();
-  must(!/Sarah Smith|Emma Smith/.test(words), 'full names are showing');
+  must(!/Sarah Smith|Emma Smith/.test(await page.locator('body').innerText()), 'full names are showing');
   const box = await page.getByRole('button', { name: 'Delete letter' }).filter({ visible: true }).boundingBox();
-  must(box.y + box.height <= 820, 'keyboard runs off the iPad');
+  must(box.y + box.height <= 1180, 'keyboard runs off the iPad');
   await tap(/Check in Sarah S\./);
-  await see('Sarah is checked in');
-  await tap('Not you? Undo');
-  await see('Enter your 4-digit PIN');
+  await see('Hi Sarah!');
+  await tap('Oops, that’s not me');
+  await see('Tap your name');
 });
-await test('iPad check-in: works upright and on a small iPad', async () => {
-  await page.setViewportSize({ width: 820, height: 1180 });
-  await page.waitForTimeout(700);
-  await shot('kiosk-5-upright');
-  await page.setViewportSize({ width: 1024, height: 768 });
-  await page.waitForTimeout(700);
-  await tap('My name');
-  await shot('kiosk-6-small');
-  const box = await page.getByRole('button', { name: 'Delete letter' }).filter({ visible: true }).boundingBox();
-  must(box.y + box.height <= 768, 'keyboard runs off a small iPad');
-  await tap('PIN');
+await test('iPad check-in: first time here says hello and clears itself', async () => {
+  await tap('First time here?');
+  await see(/Say hi to a coach/);
+  await page.waitForTimeout(8600);
+  await see('Tap your name');
+});
+await test('iPad check-in: works sideways, on a small iPad and on a phone', async () => {
+  for (const [name, width, height] of [['5-sideways', 1180, 820], ['6-small', 1024, 768], ['6-phone', 393, 852]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700);
+    await shot(`kiosk-${name}`);
+    const list = await page.getByRole('button', { name: 'I’m not on the list' }).filter({ visible: true }).last().boundingBox();
+    must(list.y + list.height <= height, `buttons run off at ${width}x${height}`);
+    await tap('I’m not on the list');
+    await shot(`kiosk-${name}-find`);
+    const key = await page.getByRole('button', { name: 'Delete letter' }).filter({ visible: true }).boundingBox();
+    must(key.y + key.height <= height, `keyboard runs off at ${width}x${height}`);
+    await tap('Back');
+  }
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.waitForTimeout(600);
 });
 await test('iPad check-in: only the coach PIN gets out', async () => {
   await tap('Coaches: leave this screen');
@@ -189,7 +211,7 @@ await test('iPad check-in: only the coach PIN gets out', async () => {
   await see(/isn.t the coach PIN/);
   await shot('kiosk-7-exit');
   await press('2468');
-  await see('When someone uses their name');
+  await see('Start check-in');
   await page.setViewportSize({ width: 393, height: 852 });
   await page.waitForTimeout(600);
   await page.getByText('Back', { exact: true }).filter({ visible: true }).last().click();
@@ -198,13 +220,6 @@ await test('iPad check-in: only the coach PIN gets out', async () => {
 for (const name of ['Dashboard', 'Schedule', 'Members']) {
   await test(`Coach: ${name} opens`, async () => { await tab(new RegExp(name, 'i')); await shot(`coach-05-${name.toLowerCase()}`); });
 }
-await test('Coach: a student page shows their check-in PIN', async () => {
-  await page.getByText('Alex Chen').filter({ visible: true }).last().click();
-  await page.getByText('Check-in PIN').filter({ visible: true }).first().scrollIntoViewIfNeeded();
-  await page.waitForTimeout(500);
-  await shot('kiosk-8-student-pin');
-  await tap('Give Alex a new PIN');
-});
 await test('Coach: no text is cut off', async () => must(clipped.size === 0, [...clipped].join(', ')));
 await test('Coach: no crashes while clicking through', async () => must(errors.length === 0, errors[0]));
 

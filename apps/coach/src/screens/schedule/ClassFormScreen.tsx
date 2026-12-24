@@ -12,6 +12,7 @@ import {
   radii,
   spacing,
   useAppTheme,
+  useAuth,
   type ClassAudience,
   type ClassLevel,
   type CreateClassInput,
@@ -19,6 +20,7 @@ import {
   type RecurrenceRule,
 } from '@openmat/shared';
 
+import { formatClock, parseClock } from '../../utils/schedule';
 import { useCoachData } from '../../lib/providers/CoachDataProvider';
 import { localDateKey } from '../../lib/live/coachLive';
 import type { ScheduleStackParamList } from '../../navigation/types';
@@ -47,7 +49,8 @@ const RECURRENCE: RecurrenceRule[] = ['none', 'weekly', 'biweekly', 'daily'];
 
 export function ClassFormScreen({ navigation, route }: Props) {
   const { colors } = useAppTheme();
-  const { getClass, createClass, updateClass } = useCoachData();
+  const { user } = useAuth();
+  const { isSample, getClass, createClass, updateClass } = useCoachData();
   const existing = route.params?.classId
     ? getClass(route.params.classId)
     : undefined;
@@ -56,10 +59,10 @@ export function ClassFormScreen({ navigation, route }: Props) {
   const [date, setDate] = useState(
     existing?.date ?? localDateKey(),
   );
-  const [startTime, setStartTime] = useState(existing?.startTime ?? '18:00');
-  const [endTime, setEndTime] = useState(existing?.endTime ?? '19:00');
+  const [startTime, setStartTime] = useState(formatClock(existing?.startTime ?? '18:00'));
+  const [endTime, setEndTime] = useState(formatClock(existing?.endTime ?? '19:00'));
   const [instructorName, setInstructorName] = useState(
-    existing?.instructorName ?? 'Coach Rivera',
+    existing?.instructorName ?? (isSample ? 'Coach Rivera' : (user?.fullName ?? '')),
   );
   const [capacity, setCapacity] = useState(String(existing?.capacity ?? 20));
   const [level, setLevel] = useState<ClassLevel>(
@@ -81,8 +84,8 @@ export function ClassFormScreen({ navigation, route }: Props) {
     () => ({
       title,
       date,
-      startTime,
-      endTime,
+      startTime: parseClock(startTime) ?? '',
+      endTime: parseClock(endTime) ?? '',
       instructorName,
       giType,
       level,
@@ -110,6 +113,10 @@ export function ClassFormScreen({ navigation, route }: Props) {
     setError(null);
     if (!title.trim()) {
       setError('Title is required.');
+      return;
+    }
+    if (!parseClock(startTime) || !parseClock(endTime)) {
+      setError('Type the start and end like 5:30 PM.');
       return;
     }
     if (!capacity || Number(capacity) <= 0) {

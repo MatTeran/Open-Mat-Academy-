@@ -1,6 +1,10 @@
 import type { ClassLevel, GiType, Weekday } from '@openmat/shared';
 import { CLASS_LEVEL_LABELS as SHARED_LEVEL_LABELS } from '@openmat/shared';
 
+import { formatClock } from './clock';
+
+export { formatClock, parseClock } from './clock';
+
 export const WEEKDAYS: { key: Weekday; label: string; short: string }[] = [
   { key: 'mon', label: 'Monday', short: 'Mon' },
   { key: 'tue', label: 'Tuesday', short: 'Tue' },
@@ -93,13 +97,6 @@ export function getWeekDates(anchor = new Date()): Record<Weekday, Date> {
 function parseTimeToMinutes(time: string): number {
   const [hours, minutes] = time.split(':').map(Number);
   return hours * 60 + minutes;
-}
-
-export function formatClock(time: string): string {
-  const [hourRaw, minuteRaw] = time.split(':').map(Number);
-  const period = hourRaw >= 12 ? 'PM' : 'AM';
-  const hour12 = hourRaw % 12 || 12;
-  return `${hour12}:${String(minuteRaw).padStart(2, '0')} ${period}`;
 }
 
 export function formatTimeRange(startTime: string, endTime: string): string {

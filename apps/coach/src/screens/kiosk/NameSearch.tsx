@@ -17,12 +17,14 @@ export function NameSearch({
   find,
   onPick,
   busy,
+  keyHeight = 50,
 }: {
   query: string;
   onQuery: (next: string) => void;
   find: (query: string) => Promise<KioskName[]>;
   onPick: (person: KioskName) => void;
   busy: boolean;
+  keyHeight?: number;
 }) {
   const { colors } = useAppTheme();
   const [found, setFound] = useState<{ query: string; people: KioskName[]; error?: string } | null>(null);
@@ -47,14 +49,14 @@ export function NameSearch({
 
   const people = ready ? (found?.people ?? []) : [];
   const hint = !ready
-    ? 'Type at least two letters.'
+    ? 'Type two letters.'
     : found?.error
       ? found.error
       : found?.query === query && people.length === 0
-        ? 'No match. Try your last name or ask a coach.'
+        ? 'Can’t find you? Ask a coach and they’ll add you.'
         : null;
 
-  const keyStyle = (pressed: boolean) => [styles.key, { backgroundColor: pressed ? colors.secondaryText : colors.goldMuted }];
+  const keyStyle = (pressed: boolean) => [styles.key, { height: keyHeight, backgroundColor: pressed ? colors.secondaryText : colors.goldMuted }];
 
   return (
     <View style={styles.wrap}>
@@ -142,10 +144,10 @@ export function NameSearch({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 14 },
+  wrap: { gap: 14, flex: 1 },
   field: { height: 58, borderWidth: 2, borderRadius: 16, justifyContent: 'center', paddingHorizontal: 18 },
   fieldText: { fontSize: 22 },
-  people: { minHeight: 268, gap: 8 },
+  people: { minHeight: 264, flexGrow: 1, gap: 8 },
   person: {
     height: 60,
     borderRadius: 16,
@@ -161,7 +163,7 @@ const styles = StyleSheet.create({
   rowInset: { paddingHorizontal: '5%' },
   letterCell: { flex: 1 },
   wideCell: { flex: 2 },
-  key: { height: 50, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  key: { borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   letter: { fontSize: 20, fontWeight: '500' },
   word: { fontSize: 16, fontWeight: '500' },
 });
