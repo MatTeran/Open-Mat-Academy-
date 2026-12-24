@@ -33,7 +33,7 @@ export async function getGymAccess(session: CoachSession): Promise<GymAccessOver
   const supabase = await createSupabaseServerClient();
   const [settings, pending, invites] = await Promise.all([
     supabase.rpc('academy_join_settings', { p_academy_id: session.academyId }),
-    supabase.rpc('list_pending_academy_members', { p_academy_id: session.academyId }),
+    supabase.rpc('list_new_students', { p_academy_id: session.academyId }),
     supabase
       .from('academy_invites')
       .select('token, email, created_at, expires_at, used_at')
@@ -54,13 +54,15 @@ export async function getGymAccess(session: CoachSession): Promise<GymAccessOver
     pending: (
       (pending.data ?? []) as Array<{
         membership_id: string;
-        full_name: string | null;
+        name: string;
+        kids: string[];
         email: string | null;
         requested_at: string;
       }>
     ).map((p) => ({
       membershipId: p.membership_id,
-      name: displayName(p.full_name, p.email),
+      name: p.name,
+      kids: p.kids,
       email: p.email,
       requestedAt: p.requested_at,
     })),

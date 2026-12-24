@@ -3,6 +3,8 @@ export interface PendingMember {
   name: string;
   email: string | null;
   requestedAt: string;
+  /** First names of the kids they added while signing up. */
+  kids?: string[];
 }
 
 export interface InviteSummary {

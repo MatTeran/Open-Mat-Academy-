@@ -13,20 +13,31 @@ const link = (type) =>
   `${SITE}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=${type}&amp;to={{ .RedirectTo }}`;
 const once = 'The link works once and expires in an hour.';
 
+// The apps ask for 6 numbers to type in, so their emails have no link to open the wrong app.
+const inApp = '(or (eq .RedirectTo "openmat://code") (eq .RedirectTo "openmat-coach://code"))';
+const code = {
+  value: '{{ .Token }}',
+  onlyIf: inApp,
+  note: 'The code works once and expires in an hour. My Gi will never call or text you to ask for it.',
+};
+const say = (typed, tapped) => `{{ if ${inApp} }}${typed}{{ else }}${tapped}{{ end }}`;
+
 const emails = {
-  // Subject: Your My Gi sign-in link
+  // Subject: Sign in to My Gi
   'sign-in': {
     heading: 'Welcome back',
-    body: 'Tap the button to sign in to My Gi. No password needed.',
+    body: say('Type these numbers into the app to sign in.', 'Tap the button to sign in to My Gi. No password needed.'),
     button: { label: 'Sign in to My Gi', href: link('email') },
+    code,
     note: once,
     footer: 'Didn&rsquo;t ask for this? You can ignore this email. Nobody can sign in without it.',
   },
-  // Subject: Welcome to My Gi! Confirm your email
+  // Subject: Welcome to My Gi
   'confirm-sign-up': {
     heading: 'Welcome to My Gi',
-    body: '{{ if .Data.staff }}You&rsquo;re one tap away. Confirm your email and we&rsquo;ll take you right back to where you left off.{{ else }}You&rsquo;re one tap away. Confirm your email, then open the app to find your gym and reserve your first class.{{ end }}',
+    body: say('Type these numbers into the app to finish making your account.', '{{ if .Data.staff }}You&rsquo;re one tap away. Confirm your email and we&rsquo;ll take you right back to where you left off.{{ else }}You&rsquo;re one tap away. Confirm your email, then open the app to find your gym and reserve your first class.{{ end }}'),
     button: { label: 'Confirm my email', href: link('email') },
+    code,
     note: once,
     footer: 'Didn&rsquo;t sign up for My Gi? You can ignore this email.',
   },
