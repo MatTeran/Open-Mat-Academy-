@@ -4,7 +4,7 @@ export type {
   AuthSession,
   AuthStatus,
   AuthUser,
-  RegisterPayload,
+  NewProfile,
 } from './auth';
 export type {
   ActivityItem,

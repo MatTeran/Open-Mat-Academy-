@@ -12,6 +12,7 @@ export type DashboardStackParamList = {
   TvSetup: undefined;
   KioskSetup: undefined;
   Kiosk: { coachPin: string };
+  NewStudents: undefined;
   AnnouncementForm: { announcementId?: string } | undefined;
   ClassForm: { classId?: string } | undefined;
 };
@@ -29,6 +30,7 @@ export type ScheduleStackParamList = {
 
 export type MembersStackParamList = {
   MembersHome: undefined;
+  NewStudents: undefined;
   MemberDetail: { memberId: string };
   JourneyMember: { memberId: string };
   AddStripe: { memberId: string };

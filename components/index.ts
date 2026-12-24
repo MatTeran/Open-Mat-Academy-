@@ -101,6 +101,7 @@ export { Button } from './ui/Button';
 export type { ButtonProps, ButtonVariant } from './ui/Button';
 export { Card } from './ui/Card';
 export type { CardProps } from './ui/Card';
+export { CODE_LENGTH, CodeField } from './ui/CodeField';
 export { ChoiceField } from './ui/ChoiceField';
 export { Input } from './ui/Input';
 export type { InputProps } from './ui/Input';

@@ -3,7 +3,6 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Linking,
   Pressable,
   Share,
   StyleSheet,
@@ -15,22 +14,16 @@ import { useAuth } from '../../hooks';
 import { useMembership } from '../../lib/providers/MembershipProvider';
 import { useAppTheme } from '../../lib/providers/ThemeProvider';
 import { COACH_WEB_URL } from '../../lib/constants';
-import { setParentFlag } from '../../lib/onboardingIntent';
+import { rememberedPlan, rememberPlan, type FamilyPlan } from '../../lib/familyPlan';
 import { fontFamilies, spacing } from '../../lib/theme';
 import {
   previewAcademyJoin,
   searchAcademies,
   type AcademyListing,
 } from '../../services/supabase/academies';
+import { KidsStep, WhoStep } from './FamilySteps';
 
 type Mode = 'search' | 'code';
-type Intent = 'train' | 'parent' | 'owner';
-
-const INTENTS: { key: Intent; icon: keyof typeof Ionicons.glyphMap; title: string; body: string }[] = [
-  { key: 'train', icon: 'body', title: 'I train', body: 'Reserve classes, check in and track your progress.' },
-  { key: 'parent', icon: 'people', title: 'I’m a parent', body: 'Book classes for your kids and follow their belts.' },
-  { key: 'owner', icon: 'business', title: 'I run a gym', body: 'Set up your gym on My Gi. Free for 30 days.' },
-];
 
 /** Web page where a gym owner signs up, with the gym's name filled in. */
 function gymSignupLink(name?: string): string {
@@ -55,10 +48,11 @@ function errorMessage(error: unknown): string {
  */
 export function JoinAcademyScreen() {
   const { colors } = useAppTheme();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
   const { gate, pendingLink, join, dismissPendingLink } = useMembership();
 
-  const [intent, setIntent] = useState<Intent | null>(null);
+  const [step, setStep] = useState<'loading' | 'who' | 'kids' | 'gym'>('loading');
+  const [plan, setPlan] = useState<FamilyPlan>({ trains: true, kids: [] });
   const [mode, setMode] = useState<Mode>('search');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<AcademyListing[]>([]);
@@ -72,6 +66,32 @@ export function JoinAcademyScreen() {
   const searchSeq = useRef(0);
 
   const alreadyMember = gate === 'ready';
+  // Teens join for themselves, so there's nothing to ask.
+  const skipWho = alreadyMember || user?.ageGroup === 'teen';
+  const userId = user?.id ?? null;
+
+  // Someone who closed the app halfway keeps their answers.
+  useEffect(() => {
+    let active = true;
+    if (skipWho || !userId) {
+      setStep('gym');
+      return undefined;
+    }
+    void rememberedPlan(userId).then((saved) => {
+      if (!active) return;
+      if (saved) setPlan(saved);
+      setStep(saved ? 'gym' : 'who');
+    });
+    return () => {
+      active = false;
+    };
+  }, [skipWho, userId]);
+
+  const choosePlan = (next: FamilyPlan) => {
+    setPlan(next);
+    if (userId) void rememberPlan(userId, next);
+    setStep('gym');
+  };
 
   // Look up the academy behind a join link.
   useEffect(() => {
@@ -160,7 +180,6 @@ export function JoinAcademyScreen() {
     }
   };
 
-  const choosing = !alreadyMember && !pendingLink && intent === null;
 
   const linkCard = pendingLink ? (
     <View
@@ -202,17 +221,43 @@ export function JoinAcademyScreen() {
     </View>
   ) : null;
 
+  if (step === 'loading') {
+    return (
+      <AuthScreen title="" subtitle="">
+        <ActivityIndicator color={colors.goldAccent} />
+      </AuthScreen>
+    );
+  }
+
+  if (step === 'who') {
+    return (
+      <WhoStep
+        gymSignupUrl={gymSignupLink()}
+        onSignOut={() => void signOut()}
+        onPick={(who) => {
+          if (who === 'me') {
+            choosePlan({ trains: true, kids: [] });
+          } else {
+            setPlan((current) => ({ ...current, trains: who === 'both' }));
+            setStep('kids');
+          }
+        }}
+      />
+    );
+  }
+
+  if (step === 'kids') {
+    return <KidsStep initial={plan.kids} trains={plan.trains} onBack={() => setStep('who')} onDone={choosePlan} />;
+  }
+
   return (
     <AuthScreen
-      title={alreadyMember ? 'Join another gym' : choosing ? 'What brings you here?' : 'Find your gym'}
+      title={alreadyMember ? 'Join another gym' : 'Find your gym'}
+      onBack={skipWho || joining ? undefined : () => setStep(plan.kids.length ? 'kids' : 'who')}
       subtitle={
         alreadyMember
           ? 'You opened a join link for another academy.'
-          : choosing
-            ? 'We’ll take you to the right place.'
-            : intent === 'parent'
-              ? 'Join your kids’ gym. You’ll add your kids right after.'
-              : 'Join your gym to see its schedule, reserve classes and track your progress.'
+          : 'Join your gym to see its schedule, reserve classes and track your progress.'
       }
       footer={
         alreadyMember ? null : (
@@ -229,40 +274,7 @@ export function JoinAcademyScreen() {
 
       {linkCard}
 
-      {choosing ? (
-        <View style={styles.list}>
-          {INTENTS.map((item) => (
-            <Pressable
-              key={item.key}
-              accessibilityRole="button"
-              accessibilityLabel={`${item.title}. ${item.body}`}
-              onPress={() => {
-                void Haptics.selectionAsync();
-                if (item.key === 'owner') {
-                  void Linking.openURL(gymSignupLink());
-                  return;
-                }
-                void setParentFlag(item.key === 'parent');
-                setIntent(item.key);
-              }}
-              style={[styles.row, styles.intent, { borderColor: colors.border, backgroundColor: colors.secondaryBackground }]}
-            >
-              <Ionicons name={item.icon} size={26} color={colors.goldAccent} />
-              <View style={styles.rowCopy}>
-                <Text style={{ color: colors.text, fontFamily: fontFamilies.semibold, fontSize: 17 }}>
-                  {item.title}
-                </Text>
-                <Text variant="caption" style={{ color: colors.secondaryText }}>
-                  {item.body}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.secondaryText} />
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-
-      {!pendingLink && !choosing ? (
+      {!pendingLink ? (
         <>
           <View style={styles.segment}>
             {(['search', 'code'] as Mode[]).map((value) => {
@@ -454,9 +466,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingHorizontal: spacing.md,
     paddingVertical: 12,
-  },
-  intent: {
-    minHeight: 76,
   },
   rowCopy: {
     flex: 1,

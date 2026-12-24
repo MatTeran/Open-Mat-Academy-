@@ -23,6 +23,7 @@ import {
   StatusPill,
 } from '../../components/ui/Motion';
 import { FilterChipRow } from '../../components/ui/Phase2Controls';
+import { NewStudentsCard } from '../../components/members/NewStudentsCard';
 import { useCoachData } from '../../lib/providers/CoachDataProvider';
 import type { MembersStackParamList } from '../../navigation/types';
 
@@ -67,6 +68,7 @@ export function MembersScreen({ navigation }: Props) {
       </Text>
 
       <Spacer size="md" />
+      <NewStudentsCard onOpen={() => navigation.navigate('NewStudents')} />
       <View style={styles.stats}>
         <View
           style={[

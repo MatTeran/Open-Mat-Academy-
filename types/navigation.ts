@@ -4,7 +4,6 @@ export type AuthStackParamList = {
   Splash: undefined;
   Login: undefined;
   Register: undefined;
-  ForgotPassword: undefined;
 };
 
 export type WorkoutStackParamList = {
@@ -42,7 +41,6 @@ export type ProfileStackParamList = {
   NotificationSettings: undefined;
   LinkedFamily: undefined;
   MyProgress: undefined;
-  CheckInPin: undefined;
 };
 
 export type MainTabParamList = {

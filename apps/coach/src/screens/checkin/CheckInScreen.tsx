@@ -23,6 +23,7 @@ import {
   SectionHeader,
 } from '../../components/ui/Motion';
 import { localDateKey } from '../../lib/live/coachLive';
+import { formatTimeRange } from '../../utils/schedule';
 import { useCoachData } from '../../lib/providers/CoachDataProvider';
 import type { DashboardStackParamList } from '../../navigation/types';
 import type { ScheduleStackParamList } from '../../navigation/types';
@@ -194,7 +195,7 @@ export function CheckInScreen({ route, navigation }: Props) {
           />
           <Spacer size="xs" />
           <Text variant="caption" muted>
-            For students without a phone. They enter a PIN or tap their name.
+            For kids and anyone without a phone. They just tap their name.
           </Text>
 
       <Spacer size="lg" />
@@ -235,7 +236,7 @@ export function CheckInScreen({ route, navigation }: Props) {
         <>
           <Spacer size="sm" />
           <Text variant="caption" muted>
-            {selectedClass.startTime}–{selectedClass.endTime} ·{' '}
+            {formatTimeRange(selectedClass.startTime, selectedClass.endTime)} ·{' '}
             {selectedClass.instructorName}
           </Text>
         </>

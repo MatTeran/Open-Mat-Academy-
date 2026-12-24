@@ -13,15 +13,40 @@ import { useReservations } from '../../lib/providers/ReservationProvider';
 import { useSchedule } from '../../lib/providers/ScheduleProvider';
 import { useAppTheme } from '../../lib/providers/ThemeProvider';
 import { fontFamilies, spacing } from '../../lib/theme';
-import { parseCheckInLink, qrCheckIn, type QrCheckInResult } from '../../services/supabase/liveData';
+import {
+  checkInPeople,
+  parseCheckInLink,
+  scanCheckIn,
+  undoPeople,
+  type FamilyCheckIn,
+  type QrCheckInResult,
+  type ScanChoice,
+} from '../../services/supabase/liveData';
 import { Text } from '../ui/Text';
 
 type State =
   | { kind: 'idle' }
   | { kind: 'working' }
   | { kind: 'done'; result: QrCheckInResult }
+  | { kind: 'choose'; choice: ScanChoice; chosen: string[]; busy: boolean; error: string | null }
+  | { kind: 'family'; result: FamilyCheckIn }
+  | { kind: 'waiting'; gym: string }
   | { kind: 'undone' }
   | { kind: 'error'; message: string };
+
+const SAMPLE_YOU = 'you';
+
+/** "Emma and Leo" */
+function listNames(names: string[]): string {
+  return names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** Whoever booked. If nobody did, the kids: a parent scanning is usually dropping them off. */
+function likelyHere(choice: ScanChoice): string[] {
+  const free = choice.people.filter((person) => !person.here);
+  const booked = free.filter((person) => person.booked);
+  return (booked.length ? booked : free.filter((person) => !person.is_you)).map((person) => person.id);
+}
 
 function classTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -34,7 +59,7 @@ function classTime(iso: string): string {
 export function QrCheckInHandler() {
   const { colors } = useAppTheme();
   const { isAuthenticated, isGuest } = useAuth();
-  const { liveUserId, isSample } = useMembership();
+  const { liveUserId, isSample, memberships } = useMembership();
   const { hub } = useProfile();
   const { nextClass } = useSchedule();
   const { checkIn: reserveCheckIn, refreshReservations, undoCheckIn } = useReservations();
@@ -43,6 +68,8 @@ export function QrCheckInHandler() {
   const [state, setState] = useState<State>({ kind: 'idle' });
   const signedIn = isAuthenticated && !isGuest;
 
+  const membershipsRef = useRef(memberships);
+  membershipsRef.current = memberships;
   const handled = useRef(new Set<string>());
   const pending = useRef<string | null>(null);
   const latestSample = useRef<() => Promise<void>>(async () => undefined);
@@ -51,7 +78,18 @@ export function QrCheckInHandler() {
     async (token: string) => {
       setState({ kind: 'working' });
       try {
-        const result = await qrCheckIn(token);
+        const result = await scanCheckIn(token);
+        if (result.status === 'choose') {
+          setState({ kind: 'choose', choice: result, chosen: likelyHere(result), busy: false, error: null });
+          return;
+        }
+        if (
+          result.status === 'join' &&
+          membershipsRef.current.some((item) => item.academyId === result.academy_id && item.status === 'pending')
+        ) {
+          setState({ kind: 'waiting', gym: result.academy_name });
+          return;
+        }
         setState({ kind: 'done', result });
         if (result.status === 'checked_in') {
           void refreshReservations();
@@ -79,6 +117,29 @@ export function QrCheckInHandler() {
     const next = nextClass();
     if (!next) {
       setState({ kind: 'error', message: 'The sample gym has no classes coming up.' });
+      return;
+    }
+    if (hub.familyMembers.length > 0) {
+      const choice: ScanChoice = {
+        status: 'choose',
+        academy_id: 'sample',
+        academy_name: hub.membership.academyName,
+        class_id: next.classItem.id,
+        class_title: next.classItem.title,
+        starts_at: next.startsAt.toISOString(),
+        pass: SAMPLE_CHECK_IN_TOKEN,
+        people: [
+          ...hub.familyMembers.map((person) => ({
+            id: person.id,
+            name: person.fullName.split(' ')[0],
+            is_you: false,
+            here: false,
+            booked: false,
+          })),
+          { id: SAMPLE_YOU, name: 'You', is_you: true, here: false, booked: false },
+        ],
+      };
+      setState({ kind: 'choose', choice, chosen: likelyHere(choice), busy: false, error: null });
       return;
     }
     setState({ kind: 'working' });
@@ -154,7 +215,80 @@ export function QrCheckInHandler() {
     }
   }, [checkIn, isAuthenticated, signedIn, liveUserId]);
 
-  const close = () => setState({ kind: 'idle' });
+  const close = () => {
+    // "Not now" on the list: the same code can be scanned again.
+    if (state.kind === 'choose' || state.kind === 'error') handled.current.clear();
+    setState({ kind: 'idle' });
+  };
+
+  const toggle = (id: string) =>
+    setState((current) =>
+      current.kind === 'choose'
+        ? {
+            ...current,
+            error: null,
+            chosen: current.chosen.includes(id) ? current.chosen.filter((item) => item !== id) : [...current.chosen, id],
+          }
+        : current,
+    );
+
+  const checkInChosen = async () => {
+    if (state.kind !== 'choose' || state.busy) return;
+    const { choice, chosen } = state;
+    setState({ ...state, busy: true, error: null });
+    try {
+      let family: FamilyCheckIn;
+      if (choice.academy_id === 'sample') {
+        const next = nextClass();
+        if (chosen.includes(SAMPLE_YOU) && next) {
+          await reserveCheckIn(next.classItem, next.startsAt, { sampleScan: true });
+        }
+        family = {
+          status: 'family_checked_in',
+          names: choice.people.filter((person) => chosen.includes(person.id)).map((person) => person.name),
+          undo: [],
+          class_id: choice.class_id,
+          class_title: choice.class_title,
+          starts_at: choice.starts_at,
+          includes_you: chosen.includes(SAMPLE_YOU),
+        };
+      } else {
+        family = await checkInPeople(choice.pass, chosen);
+        void refreshReservations();
+        void refreshJourney();
+      }
+      setState({ kind: 'family', result: family });
+    } catch (error) {
+      setState({
+        kind: 'choose',
+        choice,
+        chosen,
+        busy: false,
+        error: error instanceof Error && error.message ? error.message : 'That didn’t work. Please try again.',
+      });
+    }
+  };
+
+  const undoFamily = async (result: FamilyCheckIn) => {
+    setUndoing(true);
+    try {
+      if (result.undo.length > 0) {
+        await undoPeople(result.undo);
+        void refreshReservations();
+        void refreshJourney();
+      } else if (result.includes_you) {
+        await undoCheckIn(result.class_id);
+      }
+      setState({ kind: 'undone' });
+    } catch (error) {
+      setState({
+        kind: 'error',
+        message: error instanceof Error && error.message ? error.message : 'Could not undo that check-in.',
+      });
+    } finally {
+      setUndoing(false);
+    }
+  };
 
   const undo = async (classId: string) => {
     setUndoing(true);
@@ -203,6 +337,78 @@ export function QrCheckInHandler() {
             </View>
           ) : null}
 
+          {state.kind === 'waiting' ? (
+            <View style={styles.center}>
+              <Ionicons name="time" size={48} color={colors.goldAccent} />
+              <Text style={[styles.title, { color: colors.text }]}>Say hi to a coach</Text>
+              <Text variant="bodyMuted" style={styles.centerText}>
+                {state.gym} hasn’t let you in yet. A coach can do it with one tap, then scan again.
+              </Text>
+            </View>
+          ) : null}
+
+          {state.kind === 'choose' ? (
+            <View style={styles.choose}>
+              <View>
+                <Text style={[styles.title, { color: colors.text }]}>
+                  {state.choice.people.every((person) => person.here) ? 'You’re all checked in' : 'Who’s here?'}
+                </Text>
+                <Text variant="bodyMuted" style={styles.centerText}>
+                  {state.choice.class_title}, {classTime(state.choice.starts_at)}
+                </Text>
+              </View>
+              {state.choice.people.map((person) => {
+                const on = person.here || state.chosen.includes(person.id);
+                return (
+                  <Pressable
+                    key={person.id}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: on, disabled: person.here }}
+                    accessibilityLabel={person.name}
+                    disabled={person.here || state.busy}
+                    onPress={() => toggle(person.id)}
+                  >
+                    <View
+                      style={[
+                        styles.person,
+                        {
+                          backgroundColor: on ? colors.goldTintSurface : colors.secondaryBackground,
+                          borderColor: on ? colors.goldAccent : colors.border,
+                          borderWidth: on ? 2 : 1,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.personName, { color: colors.text }]}>
+                        {person.name}
+                        {person.is_you && person.name !== 'You' ? ' (you)' : ''}
+                      </Text>
+                      <Text variant="body" style={{ color: on ? colors.text : colors.secondaryText }}>
+                        {person.here ? 'Checked in' : on ? 'Here' : 'Not today'}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+              {state.error ? (
+                <Text variant="body" accessibilityLiveRegion="polite" style={[styles.centerText, { color: colors.error }]}>
+                  {state.error}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {state.kind === 'family' ? (
+            <View style={styles.center}>
+              <Ionicons name="checkmark-circle" size={52} color={colors.success} />
+              <Text style={[styles.title, { color: colors.text }]}>
+                {listNames(state.result.names)} {state.result.names.length > 1 || state.result.names[0] === 'You' ? 'are' : 'is'} checked in
+              </Text>
+              <Text variant="bodyMuted" style={styles.centerText}>
+                {state.result.class_title}, {classTime(state.result.starts_at)}
+              </Text>
+            </View>
+          ) : null}
+
           {state.kind === 'undone' ? (
             <View style={styles.center}>
               <Text style={[styles.title, { color: colors.text }]}>Check-in undone</Text>
@@ -245,7 +451,33 @@ export function QrCheckInHandler() {
             </View>
           ) : null}
 
-          {state.kind !== 'working' ? (
+          {state.kind === 'choose' ? (
+            <View style={styles.actions}>
+              {state.choice.people.some((person) => !person.here) ? (
+                <PrimaryButton
+                  label={
+                    state.busy
+                      ? 'Checking in…'
+                      : state.chosen.length
+                        ? `Check in ${listNames(
+                            state.choice.people
+                              .filter((person) => state.chosen.includes(person.id))
+                              .map((person) => (person.is_you ? 'me' : person.name)),
+                          )}`
+                        : 'Tap who’s here'
+                  }
+                  disabled={state.busy || state.chosen.length === 0}
+                  onPress={() => void checkInChosen()}
+                />
+              ) : null}
+              <PrimaryButton
+                label={state.choice.people.every((person) => person.here) ? 'Done' : 'Not now'}
+                ghost
+                disabled={state.busy}
+                onPress={close}
+              />
+            </View>
+          ) : state.kind !== 'working' ? (
             <View style={styles.actions}>
               {result?.status === 'join' && result.join_code ? (
                 <PrimaryButton label={`Join ${result.academy_name}`} onPress={() => joinGym(result.join_code)} />
@@ -255,6 +487,18 @@ export function QrCheckInHandler() {
                 ghost={result?.status === 'join' && Boolean(result.join_code)}
                 onPress={close}
               />
+              {state.kind === 'family' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={undoing}
+                  onPress={() => void undoFamily(state.result)}
+                  style={styles.undo}
+                >
+                  <Text variant="caption" style={{ color: colors.secondaryText }}>
+                    {undoing ? 'Undoing…' : 'Checked in by mistake? Undo'}
+                  </Text>
+                </Pressable>
+              ) : null}
               {result?.status === 'checked_in' ? (
                 <>
                   <PrimaryButton
@@ -297,18 +541,30 @@ function Stat({ value, label }: { value: number; label: string }) {
   );
 }
 
-function PrimaryButton({ label, onPress, ghost }: { label: string; onPress: () => void; ghost?: boolean }) {
+function PrimaryButton({
+  label,
+  onPress,
+  ghost,
+  disabled,
+}: {
+  label: string;
+  onPress: () => void;
+  ghost?: boolean;
+  disabled?: boolean;
+}) {
   const { colors } = useAppTheme();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
         ghost
           ? { borderWidth: 1, borderColor: colors.border }
           : { backgroundColor: colors.goldAccent },
-        { opacity: pressed ? 0.85 : 1 },
+        { opacity: disabled ? 0.55 : pressed ? 0.85 : 1 },
       ]}
     >
       <Text
@@ -334,6 +590,18 @@ const styles = StyleSheet.create({
   stat: { flex: 1, alignItems: 'center' },
   statValue: { fontFamily: fontFamilies.bold, fontSize: 34 },
   actions: { marginTop: spacing.lg, gap: spacing.sm },
+  choose: { gap: spacing.sm },
+  person: {
+    minHeight: 68,
+    borderRadius: 18,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  personName: { fontFamily: fontFamilies.semibold, fontSize: 20, lineHeight: 26, flexShrink: 1 },
   undo: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   button: { minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });

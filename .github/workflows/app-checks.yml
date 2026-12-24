@@ -45,6 +45,10 @@ jobs:
       - run: npm install --no-save --legacy-peer-deps --no-audit --no-fund react-native-web@0.21.2 metro-runtime@0.83.3 playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: npx expo export --platform web --output-dir /tmp/web
+        env:
+          # Placeholders: the click-through answers these calls itself.
+          EXPO_PUBLIC_SUPABASE_URL: https://bundle-check.example
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_bundlecheck
       - name: Click through the app
         run: node qa/screens.mjs /tmp/web /tmp/shots
       - name: Build the Coach app for the browser

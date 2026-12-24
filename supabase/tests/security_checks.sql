@@ -1258,6 +1258,129 @@ do $$ begin
   exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
 end $$;
 
+-- 19) Easy sign-in: tap a name, family scan, kids at sign-up -------------------
+reset role;
+insert into auth.users (id, email, aud, role, email_confirmed_at, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000ea21', 'easy.pending@test.local', 'authenticated', 'authenticated', now(), '{"full_name":"Waiting Parent","age_group":"adult"}'),
+  ('00000000-0000-0000-0000-00000000ea22', 'easy.turned.away@test.local', 'authenticated', 'authenticated', now(), '{"full_name":"Turned Away","age_group":"adult"}');
+insert into public.academy_memberships (academy_id, user_id, role, status) values
+  ('academy-test-k', '00000000-0000-0000-0000-00000000ea21', 'member', 'pending'),
+  ('academy-test-k', '00000000-0000-0000-0000-00000000ea22', 'member', 'pending');
+delete from public.attendance where class_id in ('00000000-0000-0000-0000-00000000e0c1', '00000000-0000-0000-0000-00000000e0c2');
+update public.coach_classes set status = 'cancelled' where id = '00000000-0000-0000-0000-00000000e0c2';
+insert into public.attendance (class_id, family_member_id, member_name, status, created_at)
+values ('00000000-0000-0000-0000-00000000e0c1', '00000000-0000-0000-0000-00000000e0f1', 'Kid One', 'reserved', now() - interval '1 day');
+select set_config('test.scan', '00000000-0000-0000-0000-00000000e0c1.' || public.checkin_window() || '.'
+  || public.checkin_signature('00000000-0000-0000-0000-00000000e0c1', public.checkin_window()), true);
+set local role authenticated;
+
+-- Students can't use the iPad's functions or the coach's list.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000e2');
+do $$ declare f text; begin
+  foreach f in array array[
+    $q$select public.kiosk_roster('academy-test-k')$q$,
+    $q$select public.kiosk_tap('academy-test-k', 'family', '00000000-0000-0000-0000-00000000e0f1')$q$,
+    $q$select public.list_new_students('academy-test-k')$q$,
+    $q$select public.checkin_trains('00000000-0000-0000-0000-0000000000e1')$q$,
+    $q$select public.scan_pass_signature('00000000-0000-0000-0000-00000000e0c1', 9999999999, auth.uid())$q$,
+    $q$select public.gym_week('academy-test-a')$q$,
+    $q$select public.save_family_plan('academy-test-a', true, '{Sneaky Kid}')$q$
+  ] loop
+    begin
+      execute f;
+      raise exception 'FAIL: a member could run %', f;
+    exception when insufficient_privilege then null; end;
+  end loop;
+end $$;
+
+-- Someone waiting can add kids, once each and up to 12, but can't use them yet.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000ea21');
+do $$ declare n int; begin
+  n := public.save_family_plan('academy-test-k', false, array['Emma  Waiting', 'emma waiting', '', 'Leo Waiting']);
+  if n <> 2 then raise exception 'FAIL: saved % kids, expected 2', n; end if;
+  if public.save_family_plan('academy-test-k', false, array['Emma Waiting']) <> 0 then raise exception 'FAIL: same kid twice'; end if;
+  perform public.save_family_plan('academy-test-k', false, (select array_agg('Kid ' || i) from generate_series(1, 40) i));
+  select count(*) into n from public.family_members;
+  if n <> 12 then raise exception 'FAIL: % kids, expected 12', n; end if;
+  if public.gym_week('academy-test-k') -> 0 ->> 'title' is distinct from 'Kids class' then raise exception 'FAIL: someone waiting can''t see class times'; end if;
+  begin
+    perform public.member_reserve_for_family('00000000-0000-0000-0000-00000000e0c1', (select id from public.family_members limit 1));
+    raise exception 'FAIL: someone waiting booked a class';
+  exception when insufficient_privilege or raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+  if public.member_scan(current_setting('test.scan')) ->> 'status' = 'choose' then raise exception 'FAIL: someone waiting got the check-in list'; end if;
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000ea22');
+select public.save_family_plan('academy-test-k', true, array['Gone Kid']);
+
+-- The iPad.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000e4');
+do $$ declare v json; g text := 'academy-test-k'; kid uuid := '00000000-0000-0000-0000-00000000e0f1'; m uuid; begin
+  v := public.kiosk_roster(g);
+  if json_array_length(v) <> 1 or v -> 0 ->> 'name' <> 'Kid O.' or (v -> 0 ->> 'here')::boolean then raise exception 'FAIL: roster: %', v; end if;
+  if public.kiosk_find_names(g, 'waiting')::text <> '[]' then raise exception 'FAIL: someone waiting is on the iPad'; end if;
+  -- The old setting says names need a PIN. A tap still works.
+  perform public.set_kiosk_settings(g, true, '2468');
+  v := public.kiosk_tap(g, 'family', kid);
+  if v ->> 'status' <> 'checked_in' or json_array_length(v -> 'more') <> 1 or v -> 'more' -> 0 ->> 'name' <> 'Paula K.' then raise exception 'FAIL: tap: %', v; end if;
+  if not (public.kiosk_roster(g) -> 0 ->> 'here')::boolean then raise exception 'FAIL: roster does not show who is here'; end if;
+  perform public.kiosk_undo(g, array[(v -> 'undo' ->> 0)::uuid]);
+  if (public.kiosk_roster(g) -> 0 ->> 'here')::boolean then raise exception 'FAIL: undo did nothing'; end if;
+  if public.kiosk_tap(g, 'member', '00000000-0000-0000-0000-00000000ea21') ->> 'status' <> 'no_match' then raise exception 'FAIL: tapped in someone waiting'; end if;
+
+  -- New students, with kids. One tap lets them in; turning away removes the kids too.
+  v := public.list_new_students(g);
+  if json_array_length(v) <> 3 then raise exception 'FAIL: new students: %', v; end if;
+  if not exists (select 1 from json_array_elements(v) x where x ->> 'name' = 'Waiting Parent' and json_array_length(x -> 'kids') = 12 and not (x ->> 'trains')::boolean) then
+    raise exception 'FAIL: kids are missing for the coach: %', v;
+  end if;
+  select (x ->> 'membership_id')::uuid into m from json_array_elements(v) x where x ->> 'name' = 'Turned Away';
+  perform public.review_academy_member(m, false);
+  if exists (select 1 from public.family_members where full_name = 'Gone Kid') then raise exception 'FAIL: kids stay after turning someone away'; end if;
+  select (x ->> 'membership_id')::uuid into m from json_array_elements(v) x where x ->> 'name' = 'Waiting Parent';
+  perform public.review_academy_member(m, true);
+  if json_array_length(public.kiosk_find_names(g, 'emma')) <> 1 then raise exception 'FAIL: approved kid is missing on the iPad'; end if;
+  if public.kiosk_find_names(g, 'waiting')::text ~ 'Waiting P' then raise exception 'FAIL: a parent who does not train is listed'; end if;
+end $$;
+
+-- The parent scans with a phone and picks who's here.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000e1');
+do $$ declare v json; kid uuid := '00000000-0000-0000-0000-00000000e0f1'; pass text; begin
+  v := public.member_scan(current_setting('test.scan'));
+  if v ->> 'status' <> 'choose' or json_array_length(v -> 'people') <> 2 then raise exception 'FAIL: scan list: %', v; end if;
+  pass := v ->> 'pass';
+  perform set_config('test.pass', pass, true);
+  begin
+    perform public.member_check_in_people(pass, array['00000000-0000-0000-0000-0000000000e2'::uuid]);
+    raise exception 'FAIL: checked in a stranger';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin
+    perform public.member_check_in_people(split_part(pass, '.', 1) || '.9999999999.' || split_part(pass, '.', 3), array[kid]);
+    raise exception 'FAIL: made a pass last longer';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+  v := public.member_check_in_people(pass, array[kid]);
+  if v -> 'names' ->> 0 <> 'Kid' or (v ->> 'includes_you')::boolean then raise exception 'FAIL: family check-in: %', v; end if;
+  if exists (select 1 from public.attendance where member_id = auth.uid() and class_id = '00000000-0000-0000-0000-00000000e0c1') then
+    raise exception 'FAIL: the parent was checked in too';
+  end if;
+  perform set_config('test.row', v -> 'undo' ->> 0, true);
+end $$;
+-- Someone else can't use that pass or undo that check-in. With no family, a scan checks you straight in.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000e2');
+do $$ begin
+  begin
+    perform public.member_check_in_people(current_setting('test.pass'), array[auth.uid()]);
+    raise exception 'FAIL: used someone else''s pass';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+  perform public.member_undo_people(array[current_setting('test.row')::uuid]);
+  if public.member_scan(current_setting('test.scan')) ->> 'status' <> 'checked_in' then raise exception 'FAIL: a plain scan stopped working'; end if;
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000e1');
+do $$ begin
+  if not exists (select 1 from public.attendance where id = current_setting('test.row')::uuid and status = 'present') then raise exception 'FAIL: a stranger undid a check-in'; end if;
+  perform public.member_undo_people(array[current_setting('test.row')::uuid]);
+  if not exists (select 1 from public.attendance where id = current_setting('test.row')::uuid and status = 'reserved') then raise exception 'FAIL: undo lost the booking'; end if;
+end $$;
+
 -- 14) Every table with row rules is readable by signed-in users where a rule
 --     says so. Catches "permission denied" bugs that only appear on the live
 --     database, which doesn't grant new tables automatically.

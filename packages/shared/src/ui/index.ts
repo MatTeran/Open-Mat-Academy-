@@ -13,3 +13,4 @@ export type { ScreenProps } from './Screen';
 export { Spacer } from './Spacer';
 export { Text } from './Text';
 export type { AppTextProps } from './Text';
+export { CODE_LENGTH, CodeField } from './CodeField';

@@ -19,11 +19,11 @@ import { createDemoSession, findDemoAccount } from '../demo/accounts';
 import {
   getSession,
   onAuthStateChange,
-  resetPasswordForEmail,
   saveAgeAnswer,
+  sendCode as sendCodeRequest,
   signInWithEmail,
   signOut as signOutRequest,
-  signUpWithEmail,
+  verifyCode as verifyCodeRequest,
 } from '../../services/supabase/auth';
 import { isSupabaseConfigured } from '../../services/supabase/client';
 import type {
@@ -32,7 +32,7 @@ import type {
   AuthSession,
   AuthStatus,
   AuthUser,
-  RegisterPayload,
+  NewProfile,
 } from '../../types';
 
 interface AuthContextValue {
@@ -44,12 +44,11 @@ interface AuthContextValue {
   isGuest: boolean;
   isLoading: boolean;
   signIn: (credentials: AuthCredentials) => Promise<void>;
-  signUp: (
-    payload: RegisterPayload,
-  ) => Promise<{ needsEmailConfirmation: boolean }>;
+  /** Emails a 6-digit code. Give a profile to make a new account. */
+  sendCode: (email: string, profile?: NewProfile) => Promise<void>;
+  verifyCode: (email: string, code: string, profile?: NewProfile) => Promise<void>;
   saveAge: (age: AgeAnswer) => Promise<void>;
   continueAsGuest: () => Promise<void>;
-  resetPassword: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -168,16 +167,23 @@ export function AuthProvider({ children }: PropsWithChildren) {
     [clearGuestMode, isConfigured],
   );
 
-  const signUp = useCallback(
-    async (payload: RegisterPayload) => {
-      await clearGuestMode();
-      const result = await signUpWithEmail(payload);
-      if (result.session && result.user) {
-        setSession(result.session);
-        setUser(result.user);
-        setStatus('authenticated');
+  const sendCode = useCallback(
+    async (email: string, profile?: NewProfile) => {
+      if (!isConfigured) {
+        throw new Error('This version of My Gi can’t reach the server. Please update the app.');
       }
-      return { needsEmailConfirmation: result.needsEmailConfirmation };
+      await sendCodeRequest(email, profile);
+    },
+    [isConfigured],
+  );
+
+  const verifyCode = useCallback(
+    async (email: string, code: string, profile?: NewProfile) => {
+      await clearGuestMode();
+      const result = await verifyCodeRequest(email, code, profile);
+      setSession(result.session);
+      setUser(result.user);
+      setStatus('authenticated');
     },
     [clearGuestMode],
   );
@@ -192,10 +198,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const continueAsGuest = useCallback(async () => {
     await enterGuestMode();
   }, [enterGuestMode]);
-
-  const resetPassword = useCallback(async (email: string) => {
-    await resetPasswordForEmail(email);
-  }, []);
 
   const signOut = useCallback(async () => {
     const wasGuest = isGuestRef.current;
@@ -224,22 +226,22 @@ export function AuthProvider({ children }: PropsWithChildren) {
       isGuest,
       isLoading: status === 'loading',
       signIn,
-      signUp,
+      sendCode,
+      verifyCode,
       saveAge,
       continueAsGuest,
-      resetPassword,
       signOut,
     }),
     [
       continueAsGuest,
       isConfigured,
       isGuest,
-      resetPassword,
       saveAge,
       session,
       signIn,
       signOut,
-      signUp,
+      sendCode,
+      verifyCode,
       status,
       user,
     ],

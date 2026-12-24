@@ -17,6 +17,8 @@ import {
   type JoinResult,
   type MyMembership,
 } from '../../services/supabase/academies';
+import { saveFamilyPlan } from '../../services/supabase/liveData';
+import { forgetPlan, rememberedPlan } from '../familyPlan';
 import { useAuth } from './AuthProvider';
 
 const PENDING_LINK_KEY = '@my-gi/pending-join-link';
@@ -42,6 +44,8 @@ interface MembershipContextValue {
   /** A join code or invite opened from a link, waiting to be confirmed. */
   pendingLink: PendingJoinLink | null;
   refresh: () => Promise<void>;
+  /** Quietly look again while waiting for the gym to let them in. */
+  checkApproval: () => Promise<void>;
   join: (input: {
     academyId?: string;
     joinCode?: string;
@@ -89,6 +93,20 @@ export function parseJoinLink(url: string | null | undefined): PendingJoinLink |
     return null;
   } catch {
     return null;
+  }
+}
+
+/** Who's training was answered before there was a gym to save it to. */
+async function sendPlan(userId: string, memberships: MyMembership[]): Promise<void> {
+  const plan = await rememberedPlan(userId);
+  if (!plan || memberships.length === 0) {
+    return;
+  }
+  try {
+    await saveFamilyPlan(memberships[0].academyId, plan.trains, plan.kids);
+    await forgetPlan(userId);
+  } catch {
+    // Still on this phone; it's sent the next time the app opens.
   }
 }
 
@@ -146,6 +164,8 @@ export function MembershipProvider({ children }: PropsWithChildren) {
     };
   }, [storeLink]);
 
+  const userId = user?.id ?? null;
+
   const refresh = useCallback(async () => {
     if (!liveMode) {
       setMemberships([]);
@@ -154,7 +174,11 @@ export function MembershipProvider({ children }: PropsWithChildren) {
     }
     setLoadState('loading');
     try {
-      setMemberships(await fetchMyMemberships());
+      const next = await fetchMyMemberships();
+      if (userId) {
+        await sendPlan(userId, next);
+      }
+      setMemberships(next);
       setLoadState('loaded');
     } catch (error) {
       if (error instanceof AcademyServiceError && error.notDeployed) {
@@ -165,7 +189,18 @@ export function MembershipProvider({ children }: PropsWithChildren) {
       }
       setLoadState('error');
     }
-  }, [liveMode]);
+  }, [liveMode, userId]);
+
+  const checkApproval = useCallback(async () => {
+    try {
+      const next = await fetchMyMemberships();
+      if (next.length > 0) {
+        setMemberships(next);
+      }
+    } catch {
+      // Offline: the next check will catch up.
+    }
+  }, []);
 
   useEffect(() => {
     void refresh();
@@ -216,6 +251,7 @@ export function MembershipProvider({ children }: PropsWithChildren) {
       pendingMembership,
       pendingLink: liveMode ? pendingLink : null,
       refresh,
+      checkApproval,
       join,
       dismissPendingLink,
     }),
@@ -228,6 +264,7 @@ export function MembershipProvider({ children }: PropsWithChildren) {
       liveMode,
       pendingLink,
       refresh,
+      checkApproval,
       join,
       dismissPendingLink,
       liveAcademyId,

@@ -182,22 +182,6 @@ export async function resetPasswordForEmail(email: string): Promise<void> {
   }
 }
 
-/** Emails a one-tap sign-in link. Says nothing about whether the account exists. */
-export async function sendSignInLink(email: string, path: string): Promise<void> {
-  const supabase = requireClient();
-  const { error } = await supabase.auth.signInWithOtp({
-    email: email.trim().toLowerCase(),
-    options: { shouldCreateUser: false, emailRedirectTo: Linking.createURL(path) },
-  });
-  if (error && !/not found|signups not allowed/i.test(error.message)) {
-    throw new AuthServiceError(
-      /rate|too many|seconds/i.test(error.message)
-        ? 'We just sent you an email. Wait a minute, then try again.'
-        : 'We couldn’t send the email just now. Please try again.',
-    );
-  }
-}
-
 export async function finishSignInLink(
   tokenHash: string,
 ): Promise<{ session: AuthSession; user: AuthUser }> {
@@ -205,6 +189,47 @@ export async function finishSignInLink(
   const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'email' });
   if (error || !data.session || !data.user) {
     throw new AuthServiceError('That link expired or was already used. Send yourself a new one.');
+  }
+  return { session: mapAuthSession(data.session)!, user: mapAuthUser(data.user)! };
+}
+
+/**
+ * Emails a 6-digit code. Says nothing about whether the account exists. The
+ * address after "openmat" only tells the email template to leave out the link.
+ */
+export async function sendSignInCode(email: string, codeAddress: string): Promise<void> {
+  const { error } = await requireClient().auth.signInWithOtp({
+    email: email.trim().toLowerCase(),
+    options: { shouldCreateUser: false, emailRedirectTo: codeAddress },
+  });
+  // "You can only request this after 42 seconds": the last code is still good.
+  if (!error || /not found|signups not allowed|after \d+ second/i.test(error.message)) {
+    return;
+  }
+  throw new AuthServiceError(
+    /failed to fetch|network/i.test(error.message)
+      ? 'No connection. Check your internet and try again.'
+      : /rate|too many/i.test(error.message)
+        ? 'Lots of people are signing in right now. Wait a few minutes, then try again.'
+        : 'We couldn’t send the code just now. Please try again.',
+  );
+}
+
+export async function verifySignInCode(
+  email: string,
+  code: string,
+): Promise<{ session: AuthSession; user: AuthUser }> {
+  const { data, error } = await requireClient().auth.verifyOtp({
+    email: email.trim().toLowerCase(),
+    token: code,
+    type: 'email',
+  });
+  if (error || !data.session || !data.user) {
+    throw new AuthServiceError(
+      /failed to fetch|network/i.test(error?.message ?? '')
+        ? 'No connection. Check your internet and try again.'
+        : 'That code didn’t work. Use the newest email, or send a new code.',
+    );
   }
   return { session: mapAuthSession(data.session)!, user: mapAuthUser(data.user)! };
 }

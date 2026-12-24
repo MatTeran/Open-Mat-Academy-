@@ -92,6 +92,7 @@ export default async function AddMembersPage({
               >
                 <div>
                   <p className="text-lg font-semibold text-white">{person.name}</p>
+                  {person.kids?.length ? <p className="text-base text-white">Kids: {person.kids.join(', ')}</p> : null}
                   <p className="text-sm text-mute">
                     {person.email && person.email !== person.name ? `${person.email} · ` : ''}
                     asked {timeAgo(person.requestedAt)}

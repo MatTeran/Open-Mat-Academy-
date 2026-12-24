@@ -11,33 +11,38 @@ import { QrCode } from '../../components/QrCode';
 import { checkInUrl } from '../../lib/live/frontDesk';
 import {
   liveKiosk,
+  type KioskClass,
   type KioskClasses,
-  type KioskFamilyPerson,
   type KioskName,
-  type KioskRequest,
-  type KioskResult,
+  type KioskPerson,
 } from '../../lib/live/kiosk';
 import { sampleKiosk } from '../../lib/mocks/sampleKiosk';
+import { gymInitials } from '../../lib/names';
 import { useCoachData } from '../../lib/providers/CoachDataProvider';
 import { Keypad } from './Keypad';
 import { NameSearch } from './NameSearch';
 
-type Done = Extract<KioskResult, { status: 'checked_in' }>;
-type PickClass = Extract<KioskResult, { status: 'pick_class' }>;
+type Who = Pick<KioskName, 'kind' | 'id'>;
+/** Everyone checked in so far this turn, so a family can keep going. */
+interface Done {
+  names: string[];
+  undo: string[];
+  already: boolean;
+  more: KioskName[];
+}
 
 type View_ =
-  | { name: 'start' }
-  | { name: 'pin'; person: KioskName }
-  | { name: 'family'; pin: string; people: KioskFamilyPerson[]; chosen: string[] }
-  | { name: 'pickClass'; request: KioskRequest; classes: PickClass['classes'] }
-  | { name: 'done'; result: Done }
-  | { name: 'exit' };
+  | { name: 'home' | 'find' | 'guest' | 'exit' }
+  | { name: 'pickClass'; person: Who; classes: Pick<KioskClass, 'id' | 'title' | 'starts_at' | 'instructor_name'>[]; before: Done | null }
+  | { name: 'done'; done: Done };
 
-const START: View_ = { name: 'start' };
+const HOME: View_ = { name: 'home' };
 /** A code is good for 30–60 seconds, so an old one comes off the screen. */
 const STALE_MS = 45_000;
 const REFRESH_MS = 10_000;
 const DONE_MS = 5_000;
+/** Longer when there's a brother or sister to tap. */
+const FAMILY_MS = 15_000;
 const IDLE_MS = 30_000;
 const MAX_MISSES = 5;
 const PAUSE_MS = 20_000;
@@ -51,8 +56,9 @@ function list(names: string[]): string {
 }
 
 /**
- * The front-desk iPad: scan the code, enter a PIN, or tap your name.
- * Shows every class open for check-in. Leaving it needs the coach PIN.
+ * The iPad by the door: tap your name and you're checked in. No PIN. People who
+ * didn't book find their name, and phones can scan the code. Only leaving this
+ * screen needs a PIN, and that one is the coach's.
  */
 export function KioskScreen() {
   const { colors } = useAppTheme();
@@ -80,18 +86,18 @@ export function KioskScreen() {
     [academyId, isSample],
   );
 
-  const [desk, setDesk] = useState<{ data: KioskClasses; at: number } | null>(null);
+  const [desk, setDesk] = useState<{ data: KioskClasses; people: KioskPerson[]; at: number } | null>(null);
   const [offline, setOffline] = useState(false);
   const [now, setNow] = useState(Date.now());
-  const [view, setView] = useState<View_>(START);
-  const [mode, setMode] = useState<'pin' | 'name'>('pin');
-  const [pin, setPin] = useState('');
+  const [view, setView] = useState<View_>(HOME);
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tapped, setTapped] = useState<string | null>(null);
+  const [pin, setPin] = useState('');
   const [misses, setMisses] = useState(0);
   const [pausedUntil, setPausedUntil] = useState(0);
-  const [qrClass, setQrClass] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
 
   // The iPad stays on, and Android's Back button doesn't leave.
   useEffect(() => {
@@ -105,7 +111,8 @@ export function KioskScreen() {
 
   const load = useCallback(async () => {
     try {
-      setDesk({ data: await api.classes(), at: Date.now() });
+      const [data, people] = await Promise.all([api.classes(), api.people()]);
+      setDesk({ data, people, at: Date.now() });
       setOffline(false);
     } catch {
       setOffline(true);
@@ -122,72 +129,63 @@ export function KioskScreen() {
     };
   }, [load]);
 
-  const reset = useCallback(() => {
-    setView(START);
-    setMode('pin');
+  const go = useCallback((next: View_) => {
+    setView(next);
     setPin('');
     setQuery('');
     setMessage(null);
   }, []);
+  const home = useCallback(() => go(HOME), [go]);
 
   // Clears itself for the next person, and if someone walks away halfway.
   useEffect(() => {
-    if (view.name === 'start' && !pin && !query && mode === 'pin' && !message) return undefined;
-    const wait = setTimeout(reset, view.name === 'done' ? DONE_MS : IDLE_MS);
+    if (view.name === 'home' && !message) return undefined;
+    const wait = setTimeout(
+      home,
+      view.name === 'done' ? (view.done.more.length ? FAMILY_MS : DONE_MS) : view.name === 'guest' ? 8_000 : IDLE_MS,
+    );
     return () => clearTimeout(wait);
-  }, [message, mode, pin, query, reset, view]);
+  }, [home, message, pin, query, view]);
 
-  const send = async (request: KioskRequest, person?: KioskName) => {
+  const classes = desk?.data.classes ?? [];
+  const shown = classes.find((item) => item.id === picked) ?? classes[0] ?? null;
+
+  const tap = async (person: Who, classId: string | undefined, before: Done | null = null) => {
+    if (busy) return;
     setBusy(true);
+    setTapped(person.id);
     setMessage(null);
     try {
-      const result = await api.checkIn(request);
-      setPin('');
-      if (result.status === 'no_match') {
-        const next = misses + 1;
-        setMisses(next >= MAX_MISSES ? 0 : next);
-        if (next >= MAX_MISSES) setPausedUntil(Date.now() + PAUSE_MS);
-        setMessage('That PIN didn’t match. Try again or ask a coach.');
-        return;
-      }
-      setMisses(0);
+      const result = await api.tap({ kind: person.kind, id: person.id, classId });
       switch (result.status) {
-        case 'need_pin':
-          if (person) setView({ name: 'pin', person });
-          break;
-        case 'family':
-          setView({
-            name: 'family',
-            pin: request.pin ?? '',
-            people: result.people,
-            chosen: result.people.filter((item) => !item.is_parent).map((item) => item.id),
+        case 'checked_in':
+          go({
+            name: 'done',
+            done: {
+              names: [...(before?.names ?? []), ...result.names],
+              undo: [...(before?.undo ?? []), ...result.undo],
+              already: result.already && !before,
+              more: result.more,
+            },
           });
+          void load();
           break;
         case 'pick_class':
-          setView({ name: 'pickClass', request, classes: result.classes });
+          go({ name: 'pickClass', person, classes: result.classes, before });
           break;
         case 'no_class':
-          setView(START);
+          home();
           setMessage('No class is open for check-in right now.');
           void load();
           break;
-        case 'checked_in':
-          setView({ name: 'done', result });
-          break;
+        default:
+          setMessage('That didn’t work. Please ask a coach.');
       }
     } catch (err) {
-      setPin('');
       setMessage(err instanceof Error ? err.message : 'That didn’t work. Please try again.');
     } finally {
       setBusy(false);
-    }
-  };
-
-  const enterPin = (next: string, person?: KioskName) => {
-    setPin(next);
-    setMessage(null);
-    if (next.length === 4) {
-      void send(person ? { pin: next, kind: person.kind, id: person.id } : { pin: next });
+      setTapped(null);
     }
   };
 
@@ -195,9 +193,10 @@ export function KioskScreen() {
     setBusy(true);
     try {
       await api.undo(ids);
-      reset();
+      home();
+      void load();
     } catch {
-      reset();
+      home();
       setMessage('Couldn’t undo that. Please tell your coach.');
     } finally {
       setBusy(false);
@@ -207,18 +206,17 @@ export function KioskScreen() {
   const leave = () => {
     if (!isSample) {
       // Bring the roster up to date for the coach.
-      for (const item of desk?.data.classes ?? []) void loadAttendanceForClass(item.id);
+      for (const item of classes) void loadAttendanceForClass(item.id);
     }
     navigation.goBack();
   };
 
   const wide = width >= 900;
+  const phone = width < 600;
   const paused = pausedUntil > now;
-  const classes = desk?.data.classes ?? [];
-  const shown = classes.find((item) => item.id === qrClass) ?? classes[0] ?? null;
   const fresh = desk ? now - desk.at < STALE_MS : false;
-  const keyHeight = Math.max(58, Math.min(80, Math.round((height - 440) / 4.6)));
-  const find = api.find;
+  const people = (desk?.people ?? []).filter((person) => person.class_id === shown?.id);
+  const gym = desk?.data.academy_name ?? liveAcademy?.academyName ?? '';
 
   const frame = (children: React.ReactNode) => (
     <ScrollView
@@ -233,71 +231,52 @@ export function KioskScreen() {
     </ScrollView>
   );
 
-  const note = (text: string | null, tone: 'plain' | 'error' = 'plain') => (
-    <Text variant="body" accessibilityLiveRegion="polite" style={[styles.note, { color: tone === 'error' ? colors.error : colors.secondaryText }]}>
-      {text}
+  const problem = message ? (
+    <Text accessibilityLiveRegion="polite" style={[styles.big, styles.centerText, { color: colors.error }]}>
+      {message}
     </Text>
-  );
-  const pinNote = paused
-    ? note(`Too many tries. Wait ${Math.max(1, Math.ceil((pausedUntil - now) / 1000))} seconds or ask a coach.`, 'error')
-    : message
-      ? note(message, 'error')
-      : null;
+  ) : null;
 
-  if (view.name === 'done') {
-    const { names, already, undo: ids, class_title, starts_at, classes_this_month: month } = view.result;
+  if (view.name === 'done' || view.name === 'guest') {
+    const done = view.name === 'done' ? view.done : null;
     return frame(
       <>
-        <Svg width={112} height={112} viewBox="0 0 120 120" style={styles.tick}>
+        <Svg width={phone ? 104 : 148} height={phone ? 104 : 148} viewBox="0 0 120 120" style={styles.tick}>
           <Circle cx={60} cy={60} r={60} fill={colors.success} />
           <Path d="M36 62l17 17 32-36" fill="none" stroke="#06210F" strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
-        <Text accessibilityLiveRegion="assertive" style={[styles.hero, styles.centerText]}>
-          {list(names)} {names.length > 1 ? 'are' : 'is'} {already ? 'already ' : ''}checked in
+        <Text accessibilityLiveRegion="assertive" style={[phone ? styles.hero : styles.heroBig, styles.centerText]}>
+          {done ? `Hi ${list(done.names)}!` : 'Welcome!'}
         </Text>
-        <Text style={[styles.big, styles.centerText]} muted>
-          {class_title}, {clock(starts_at)}
-          {month ? `\n${month} ${month === 1 ? 'class' : 'classes'} this month` : ''}
+        <Text style={[styles.bigger, styles.centerText]} muted>
+          {!done
+            ? 'Glad you came. Say hi to a coach and they’ll get you started.'
+            : done.already
+              ? 'You’re already checked in. Have a great class.'
+              : 'You’re checked in. Have a great class.'}
         </Text>
-        <Button label="Next person" onPress={reset} />
-        {ids.length > 0 ? <Button label="Not you? Undo" variant="secondary" loading={busy} onPress={() => void undo(ids)} /> : null}
-      </>,
-    );
-  }
-
-  if (view.name === 'family') {
-    return frame(
-      <>
-        <Text style={[styles.hero, styles.centerText]}>Who’s training?</Text>
-        {view.people.map((person) => {
-          const on = view.chosen.includes(person.id);
-          return (
-            <Pressable
-              key={person.id}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: on }}
-              accessibilityLabel={person.name}
-              onPress={() =>
-                setView({ ...view, chosen: on ? view.chosen.filter((id) => id !== person.id) : [...view.chosen, person.id] })
-              }
-            >
-              <View style={[styles.option, { backgroundColor: on ? colors.text : colors.elevatedSurface }]}>
-                <Text style={[styles.optionTitle, { color: on ? colors.primaryBackground : colors.text }]}>{person.name}</Text>
-                <Text variant="body" style={{ color: on ? colors.primaryBackground : colors.text }}>
-                  {on ? 'Training' : 'Not today'}
-                </Text>
-              </View>
-            </Pressable>
-          );
-        })}
-        {message ? note(message, 'error') : null}
-        <Button
-          label={view.chosen.length ? `Check in ${view.chosen.length}` : 'Pick someone'}
-          disabled={view.chosen.length === 0}
-          loading={busy}
-          onPress={() => void send({ pin: view.pin, people: view.chosen })}
-        />
-        <Button label="Cancel" variant="secondary" onPress={reset} />
+        {done && done.more.length > 0 ? (
+          <View style={styles.more}>
+            <Text style={[styles.bigger, styles.strong, styles.centerText]}>Anyone else here?</Text>
+            {done.more.map((person) => (
+              <Row
+                key={person.id}
+                title={person.name}
+                note={tapped === person.id ? 'Checking in…' : 'Tap to check in'}
+                label={`Check in ${person.name}`}
+                disabled={busy}
+                onPress={() => void tap(person, classes.length > 1 ? undefined : shown?.id, done)}
+              />
+            ))}
+          </View>
+        ) : null}
+        {problem}
+        <View style={styles.more}>
+          <Button label="Done" onPress={home} />
+          {done && done.undo.length > 0 ? (
+            <Button label="Oops, that’s not me" variant="ghost" disabled={busy} onPress={() => void undo(done.undo)} />
+          ) : null}
+        </View>
       </>,
     );
   }
@@ -307,47 +286,35 @@ export function KioskScreen() {
       <>
         <Text style={[styles.hero, styles.centerText]}>Which class?</Text>
         {view.classes.map((item) => (
-          <Pressable
+          <Row
             key={item.id}
-            accessibilityRole="button"
-            accessibilityLabel={`${item.title}, ${clock(item.starts_at)}`}
+            title={item.title}
+            note={clock(item.starts_at)}
+            label={`${item.title}, ${clock(item.starts_at)}`}
             disabled={busy}
-            onPress={() => void send({ ...view.request, classId: item.id })}
-          >
-            {({ pressed }) => (
-              <View style={[styles.option, { backgroundColor: pressed ? colors.goldMuted : colors.elevatedSurface }]}>
-                <View style={styles.flex}>
-                  <Text style={styles.optionTitle}>{item.title}</Text>
-                  <Text variant="body" muted>
-                    {clock(item.starts_at)}
-                    {item.instructor_name ? ` with ${item.instructor_name}` : ''}
-                  </Text>
-                </View>
-              </View>
-            )}
-          </Pressable>
+            onPress={() => void tap(view.person, item.id, view.before)}
+          />
         ))}
-        {message ? note(message, 'error') : null}
-        <Button label="Cancel" variant="secondary" onPress={reset} />
+        {problem}
+        <Button label="Back" variant="secondary" onPress={home} />
       </>,
     );
   }
 
-  if (view.name === 'exit' || view.name === 'pin') {
-    const person = view.name === 'pin' ? view.person : null;
+  if (view.name === 'exit') {
     return frame(
       <View style={[styles.panel, { backgroundColor: colors.elevatedSurface }]}>
-        <Text style={[styles.big, styles.centerText, styles.strong]}>{person ? `Enter your PIN, ${person.name}` : 'Coach PIN'}</Text>
-        {pinNote ?? note(person ? 'A parent’s PIN works too.' : 'This keeps students out of the rest of the app.')}
+        <Text style={[styles.bigger, styles.centerText, styles.strong]}>Coach PIN</Text>
+        <Text variant="body" accessibilityLiveRegion="polite" muted={!message && !paused} style={[styles.centerText, message || paused ? { color: colors.error } : null]}>
+          {paused
+            ? `Too many tries. Wait ${Math.max(1, Math.ceil((pausedUntil - now) / 1000))} seconds.`
+            : (message ?? 'Only coaches need this. Students just tap their name.')}
+        </Text>
         <Keypad
           value={pin}
-          keyHeight={keyHeight}
-          disabled={busy || paused}
+          keyHeight={Math.max(58, Math.min(80, Math.round((height - 440) / 4.6)))}
+          disabled={paused}
           onChange={(next) => {
-            if (person) {
-              enterPin(next, person);
-              return;
-            }
             setMessage(null);
             if (next.length < 4) {
               setPin(next);
@@ -362,189 +329,310 @@ export function KioskScreen() {
             }
           }}
         />
-        <Button label="Back to check-in" variant="ghost" onPress={reset} />
+        <Button label="Back to check-in" variant="secondary" onPress={home} />
       </View>,
     );
   }
 
-  const tabs: { key: 'pin' | 'name'; label: string }[] = [
-    { key: 'pin', label: 'PIN' },
-    { key: 'name', label: 'My name' },
-  ];
+  const pad = {
+    paddingTop: insets.top + (phone ? 12 : 28),
+    paddingBottom: insets.bottom + (phone ? 12 : 24),
+    paddingLeft: insets.left + (phone ? 16 : 32),
+    paddingRight: insets.right + (phone ? 16 : 32),
+  };
 
-  return (
-    <ScrollView
-      style={{ backgroundColor: colors.primaryBackground }}
-      contentContainerStyle={[
-        styles.page,
-        wide && styles.pageWide,
-        {
-          minHeight: height,
-          paddingTop: insets.top + 24,
-          paddingBottom: insets.bottom + 24,
-          paddingLeft: insets.left + (wide ? 32 : 20),
-          paddingRight: insets.right + (wide ? 32 : 20),
-        },
-      ]}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={[styles.left, wide && styles.leftWide]}>
-        <View style={styles.heading}>
-          <Text variant="body" muted>
-            {desk?.data.academy_name ?? liveAcademy?.academyName ?? ''}
+  if (view.name === 'find') {
+    return (
+      <View style={[styles.page, pad, { backgroundColor: colors.primaryBackground }]}>
+        <View style={[styles.findBox, wide && styles.findWide]}>
+          <View style={styles.findHead}>
+            <Button label="Back" variant="secondary" fullWidth={false} onPress={home} />
+            <Text style={phone ? styles.big : styles.hero}>Find your name</Text>
+          </View>
+          <Text style={styles.big} muted>
+            Didn’t book? No problem, you can still train.
           </Text>
-          {shown ? (
-            <>
-              <Text style={styles.hero}>{shown.title}</Text>
-              <Text style={styles.big} muted>
-                {clock(shown.starts_at)} – {clock(shown.ends_at)}
-                {shown.instructor_name ? ` with ${shown.instructor_name}` : ''}
-              </Text>
-            </>
-          ) : desk ? (
-            <>
-              <Text style={styles.hero}>{desk.data.next ? `Next: ${desk.data.next.title}` : 'No classes coming up'}</Text>
-              {desk.data.next ? (
-                <Text style={styles.big} muted>
-                  {new Date(desk.data.next.starts_at).toLocaleDateString([], { weekday: 'long' })} at {clock(desk.data.next.starts_at)}
-                </Text>
-              ) : null}
-            </>
-          ) : null}
-          {classes.length > 1 ? (
-            <View style={styles.chips}>
-              {classes.map((item) => {
-                const on = item.id === shown?.id;
-                return (
-                  <Pressable
-                    key={item.id}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                    accessibilityLabel={`Show the code for ${item.title}`}
-                    onPress={() => setQrClass(item.id)}
-                  >
-                    <View style={[styles.chip, { borderColor: on ? colors.text : colors.border, backgroundColor: on ? colors.text : 'transparent' }]}>
-                      <Text variant="body" style={{ color: on ? colors.primaryBackground : colors.text }}>
-                        {item.title}
-                      </Text>
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
+          {problem}
+          <NameSearch
+            query={query}
+            onQuery={setQuery}
+            find={api.find}
+            busy={busy}
+            keyHeight={phone || height < 900 ? 52 : 74}
+            onPick={(person) => void tap(person, undefined)}
+          />
         </View>
-
-        {shown && fresh && width >= 600 ? (
-          <View style={styles.qr}>
-            <View style={styles.qrCard}>
-              <QrCode value={checkInUrl(shown.token)} size={wide ? Math.min(300, height * 0.38) : 200} />
-            </View>
-            <Text style={[styles.big, styles.strong]}>Scan with your phone camera</Text>
-          </View>
-        ) : null}
-        {offline ? note(fresh ? null : 'No connection. Check the Wi-Fi. This screen fixes itself once it’s back.', 'error') : null}
-        {wide ? <Button label="Coaches: leave this screen" variant="ghost" fullWidth={false} style={styles.leave} onPress={() => { reset(); setView({ name: 'exit' }); }} /> : null}
       </View>
+    );
+  }
 
-      {shown ? (
-        <View style={[styles.panel, wide && styles.panelWide, { backgroundColor: colors.elevatedSurface }]}>
-          <Text style={[styles.big, styles.strong]}>No phone? Check in here</Text>
-          <View style={[styles.tabs, { backgroundColor: colors.primaryBackground }]}>
-            {tabs.map((tab) => {
-              const on = tab.key === mode;
-              return (
-                <Pressable
-                  key={tab.key}
-                  style={styles.flex}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={tab.label}
-                  onPress={() => {
-                    setMode(tab.key);
-                    setPin('');
-                    setQuery('');
-                    setMessage(null);
-                  }}
-                >
-                  <View style={[styles.tab, { backgroundColor: on ? colors.text : 'transparent' }]}>
-                    <Text style={[styles.tabLabel, { color: on ? colors.primaryBackground : colors.text }]}>{tab.label}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-          {mode === 'pin' ? (
-            <>
-              {pinNote ?? note('Enter your 4-digit PIN')}
-              <Keypad value={pin} onChange={(next) => enterPin(next)} disabled={busy || paused} keyHeight={keyHeight} />
-              {note('Your PIN is in the My Gi app, under Profile.')}
-            </>
-          ) : (
-            <>
-              {message ? note(message, 'error') : null}
-              <NameSearch
-                query={query}
-                onQuery={setQuery}
-                find={find}
-                busy={busy}
-                onPick={(person) => void send({ kind: person.kind, id: person.id }, person)}
-              />
-            </>
-          )}
+  const header = (
+    <View style={styles.header}>
+      {gym ? (
+        <View style={[styles.logo, { backgroundColor: colors.text }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          <Text style={[styles.logoText, { color: colors.primaryBackground }]} numberOfLines={1}>
+            {gymInitials(gym)}
+          </Text>
         </View>
-      ) : (
-        <View style={[styles.panel, wide && styles.panelWide, styles.closed, { backgroundColor: colors.elevatedSurface }]}>
-          <Text style={[styles.big, styles.strong, styles.centerText]}>
+      ) : null}
+      <View style={styles.flex}>
+        <Text style={[styles.big, styles.strong]} numberOfLines={1}>
+          {gym}
+        </Text>
+        {shown ? (
+          <Text style={styles.sub} muted numberOfLines={2}>
+            {shown.title}, {clock(shown.starts_at)}
+          </Text>
+        ) : null}
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Coaches: leave this screen"
+        hitSlop={8}
+        style={styles.coaches}
+        onPress={() => go({ name: 'exit' })}
+      >
+        <Text style={styles.sub} muted>
+          Coaches
+        </Text>
+      </Pressable>
+    </View>
+  );
+
+  const connection =
+    offline && !fresh ? (
+      <Text style={[styles.sub, { color: colors.error }]}>
+        No connection. Check the Wi-Fi. This screen fixes itself once it’s back.
+      </Text>
+    ) : null;
+
+  if (!shown) {
+    return (
+      <View style={[styles.page, pad, { backgroundColor: colors.primaryBackground }]}>
+        {header}
+        <View style={styles.closed}>
+          <Text style={[phone ? styles.hero : styles.heroBig, styles.centerText]}>
             {desk ? 'Check-in isn’t open yet' : 'Getting today’s classes…'}
           </Text>
-          {desk ? (
-            <Text variant="body" muted style={styles.centerText}>
-              {desk.data.next ? `It opens at ${clock(desk.data.next.opens_at)}, 30 minutes before class. ` : ''}This screen switches on by itself.
+          {desk?.data.next ? (
+            <Text style={[styles.bigger, styles.centerText]} muted>
+              Next: {desk.data.next.title},{' '}
+              {new Date(desk.data.next.starts_at).toLocaleDateString([], { weekday: 'long' })} at {clock(desk.data.next.starts_at)}.{'\n'}
+              Check-in opens at {clock(desk.data.next.opens_at)}.
             </Text>
           ) : null}
+          {desk ? (
+            <Text style={[styles.big, styles.centerText]} muted>
+              This screen switches on by itself.
+            </Text>
+          ) : null}
+          {problem}
+          {connection}
+        </View>
+      </View>
+    );
+  }
+
+  const chips =
+    classes.length > 1 ? (
+      <View style={styles.chips}>
+        {classes.map((item) => {
+          const on = item.id === shown.id;
+          return (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={`Show names for ${item.title}`}
+              onPress={() => setPicked(item.id)}
+            >
+              <View style={[styles.chip, { borderColor: on ? colors.text : colors.border, backgroundColor: on ? colors.text : 'transparent' }]}>
+                <Text style={[styles.sub, { color: on ? colors.primaryBackground : colors.text }]}>
+                  {item.title}, {clock(item.starts_at)}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+    ) : null;
+
+  const tiles = (
+    <ScrollView style={styles.flex} contentContainerStyle={styles.tiles}>
+      {people.length === 0 ? (
+        <Text style={[styles.bigger, styles.empty]} muted>
+          Nobody booked this class. Tap “I’m not on the list” to check in.
+        </Text>
+      ) : (
+        people.map((person) => (
+          <Pressable
+            key={person.id}
+            style={phone ? styles.tileFull : styles.tileHalf}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: person.here }}
+            accessibilityLabel={`${person.name}${person.note ? `, ${person.note}` : ''}${person.here ? ', already here' : ''}`}
+            disabled={person.here || busy}
+            onPress={() => void tap(person, shown.id)}
+          >
+            {({ pressed }) => (
+              <View
+                style={[
+                  styles.tile,
+                  phone && styles.tilePhone,
+                  {
+                    backgroundColor: person.here ? '#0F2417' : pressed || tapped === person.id ? colors.goldMuted : colors.elevatedSurface,
+                  },
+                ]}
+              >
+                <View style={[styles.circle, { backgroundColor: person.here ? colors.success : colors.text }]}>
+                  <Text style={[styles.initial, { color: person.here ? '#06210F' : colors.primaryBackground }]}>
+                    {person.here ? '✓' : person.name[0]?.toUpperCase()}
+                  </Text>
+                </View>
+                <View style={styles.flex}>
+                  <Text style={styles.tileName} numberOfLines={1}>
+                    {person.name}
+                  </Text>
+                  {person.here ? (
+                    <Text style={[styles.sub, { color: '#7BE0A0' }]}>Here</Text>
+                  ) : person.note ? (
+                    <Text style={styles.sub} muted>
+                      {person.note}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            )}
+          </Pressable>
+        ))
+      )}
+    </ScrollView>
+  );
+
+  const other = (
+    <View style={[styles.other, phone && styles.otherPhone]}>
+      <View style={styles.flexButton}>
+        <Button label="I’m not on the list" onPress={() => go({ name: 'find' })} />
+      </View>
+      <View style={styles.flexButton}>
+        <Button label="First time here?" variant="secondary" onPress={() => go({ name: 'guest' })} />
+      </View>
+    </View>
+  );
+
+  const code =
+    fresh && !phone ? (
+      <View style={[styles.code, wide && styles.codeWide, { backgroundColor: colors.elevatedSurface }]}>
+        <View style={styles.qrCard}>
+          <QrCode value={checkInUrl(shown.token)} size={wide ? Math.min(260, height * 0.34) : 176} />
+        </View>
+        <View style={wide ? null : styles.flex}>
+          <Text style={[styles.bigger, styles.strong]}>Or scan with your phone</Text>
+          <Text style={styles.big} muted>
+            Parents can check in everyone at once.
+          </Text>
+        </View>
+      </View>
+    ) : null;
+
+  return (
+    <View style={[styles.page, pad, { backgroundColor: colors.primaryBackground }]}>
+      {header}
+      {chips}
+      <View style={[styles.flex, styles.gap, wide && styles.columns]}>
+        <View style={[styles.flex, styles.gap]}>
+          <Text style={phone ? styles.hero : styles.heroBig}>Tap your name</Text>
+          {problem}
+          {connection}
+          {tiles}
+          {other}
+        </View>
+        {code}
+      </View>
+    </View>
+  );
+}
+
+/** A wide button with a name and what tapping it does. */
+function Row({
+  title,
+  note,
+  label,
+  disabled,
+  onPress,
+}: {
+  title: string;
+  note: string;
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useAppTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress}>
+      {({ pressed }) => (
+        <View style={[styles.option, { backgroundColor: pressed ? colors.goldMuted : colors.elevatedSurface }]}>
+          <Text style={[styles.tileName, styles.shrink]}>{title}</Text>
+          <Text style={styles.sub} muted>
+            {note}
+          </Text>
         </View>
       )}
-      {wide ? null : <Button label="Coaches: leave this screen" variant="ghost" onPress={() => { reset(); setView({ name: 'exit' }); }} />}
-    </ScrollView>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { gap: 24, alignItems: 'stretch' },
-  pageWide: { flexDirection: 'row', gap: 40 },
+  page: { flex: 1, gap: 20 },
+  gap: { gap: 20 },
+  columns: { flexDirection: 'row', gap: 32 },
   center: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
-  narrow: { width: '100%', maxWidth: 560, gap: 14 },
-  left: { gap: 20 },
-  leftWide: { flex: 1, justifyContent: 'space-between' },
-  heading: { gap: 6 },
-  hero: { fontFamily: fontFamilies.display, fontSize: 38, lineHeight: 46 },
-  big: { fontSize: 21 },
+  narrow: { width: '100%', maxWidth: 560, gap: 18 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  logo: { minWidth: 68, height: 68, borderRadius: 18, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
+  logoText: { fontFamily: fontFamilies.display, fontSize: 24, lineHeight: 32 },
+  coaches: { minHeight: 52, justifyContent: 'center', paddingLeft: 12 },
+  heroBig: { fontFamily: fontFamilies.display, fontSize: 54, lineHeight: 64 },
+  hero: { fontFamily: fontFamilies.display, fontSize: 36, lineHeight: 44 },
+  bigger: { fontSize: 25, lineHeight: 34 },
+  big: { fontSize: 21, lineHeight: 29 },
+  sub: { fontSize: 18, lineHeight: 25 },
   strong: { fontWeight: '600' },
   centerText: { textAlign: 'center' },
-  note: { textAlign: 'center' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingTop: 8 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 18, minHeight: 46, justifyContent: 'center' },
-  qr: { gap: 14, alignItems: 'flex-start' },
-  qrCard: { backgroundColor: '#FFFFFF', borderRadius: 26, padding: 14 },
-  leave: { alignSelf: 'flex-start' },
+  empty: { padding: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 18, minHeight: 50, justifyContent: 'center' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 },
+  tileHalf: { width: '49%' },
+  tileFull: { width: '100%' },
+  tile: { height: 100, borderRadius: 24, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 16 },
+  tilePhone: { height: 80 },
+  circle: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
+  initial: { fontSize: 27, lineHeight: 34, fontWeight: '600' },
+  tileName: { fontSize: 26, lineHeight: 33, fontWeight: '600' },
+  other: { flexDirection: 'row', gap: 14 },
+  otherPhone: { flexDirection: 'column', gap: 10 },
+  flexButton: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
+  code: { borderRadius: 28, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 24 },
+  codeWide: { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', width: 330 },
+  qrCard: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 12 },
+  closed: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18 },
+  more: { gap: 12, marginTop: 8 },
   panel: { borderRadius: 28, padding: 24, gap: 18 },
-  panelWide: { width: '50%', maxWidth: 600 },
-  closed: { justifyContent: 'center', minHeight: 220 },
-  tabs: { flexDirection: 'row', gap: 6, borderRadius: 18, padding: 6 },
-  tab: { minHeight: 50, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  tabLabel: { fontSize: 18, fontWeight: '600' },
+  findBox: { flex: 1, gap: 16 },
+  findWide: { width: '100%', maxWidth: 860, alignSelf: 'center' },
+  findHead: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   flex: { flex: 1 },
+  shrink: { flexShrink: 1 },
   option: {
-    minHeight: 78,
-    borderRadius: 20,
-    paddingHorizontal: 22,
+    minHeight: 84,
+    borderRadius: 22,
+    paddingHorizontal: 24,
     paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
-  optionTitle: { fontSize: 22, fontWeight: '600' },
   tick: { alignSelf: 'center' },
 });

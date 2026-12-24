@@ -563,48 +563,99 @@ export type QrCheckInResult =
     }
   | { status: 'join'; academy_id: string; academy_name: string; join_code: string | null };
 
-export async function qrCheckIn(token: string): Promise<QrCheckInResult> {
-  const supabase = requireClient();
-  const { data, error } = await supabase.rpc('member_qr_check_in', { p_token: token });
-  if (error) {
-    throw friendly(error);
-  }
-  return data as QrCheckInResult;
-}
-
-export interface CheckInPin {
-  kind: 'member' | 'family';
+export interface ScanPerson {
   id: string;
   name: string;
-  pin: string;
+  is_you: boolean;
+  here: boolean;
+  booked: boolean;
 }
 
-/** My front-desk PIN and my family's. Made the first time they're asked for. */
-export async function fetchMyCheckInPins(academyId: string): Promise<CheckInPin[]> {
-  const supabase = requireClient();
-  const { data, error } = await supabase.rpc('my_checkin_pins', { p_academy_id: academyId });
+/** A parent scanned: pick who's here. The pass is good for a few minutes. */
+export interface ScanChoice {
+  status: 'choose';
+  academy_id: string;
+  academy_name: string;
+  class_id: string;
+  class_title: string;
+  starts_at: string;
+  pass: string;
+  people: ScanPerson[];
+}
+
+export interface FamilyCheckIn {
+  status: 'family_checked_in';
+  names: string[];
+  undo: string[];
+  class_id: string;
+  class_title: string;
+  starts_at: string;
+  includes_you: boolean;
+}
+
+export async function scanCheckIn(token: string): Promise<QrCheckInResult | ScanChoice> {
+  const { data, error } = await requireClient().rpc('member_scan', { p_token: token });
   if (error) {
     throw friendly(error);
   }
-  return (data ?? []) as CheckInPin[];
+  return data as QrCheckInResult | ScanChoice;
 }
 
-export async function saveMyCheckInPin(
-  academyId: string,
-  person: Pick<CheckInPin, 'kind' | 'id'>,
-  pin: string,
-): Promise<CheckInPin[]> {
-  const supabase = requireClient();
-  const { data, error } = await supabase.rpc('set_my_checkin_pin', {
+export async function checkInPeople(pass: string, people: string[]): Promise<FamilyCheckIn> {
+  const { data, error } = await requireClient().rpc('member_check_in_people', { p_pass: pass, p_people: people });
+  if (error) {
+    throw friendly(error);
+  }
+  return data as FamilyCheckIn;
+}
+
+export async function undoPeople(ids: string[]): Promise<void> {
+  const { error } = await requireClient().rpc('member_undo_people', { p_ids: ids });
+  if (error) {
+    throw friendly(error);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Who's training: just me, me and my kids, or just my kids.
+
+export async function saveFamilyPlan(academyId: string, trains: boolean, kids: string[]): Promise<void> {
+  const { error } = await requireClient().rpc('save_family_plan', {
     p_academy_id: academyId,
-    p_kind: person.kind,
-    p_id: person.id,
-    p_pin: pin,
+    p_trains: trains,
+    p_kids: kids,
   });
   if (error) {
     throw friendly(error);
   }
-  return (data ?? []) as CheckInPin[];
+}
+
+/** False for a parent who only brings their kids. */
+export async function fetchTrains(userId: string): Promise<boolean> {
+  const { data, error } = await requireClient()
+    .from('member_settings')
+    .select('trains')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) {
+    throw friendly(error);
+  }
+  return (data as { trains: boolean } | null)?.trains ?? true;
+}
+
+export interface GymWeekClass {
+  id: string;
+  title: string;
+  starts_at: string;
+}
+
+/** Class names and times for the next 7 days, even while waiting to be let in. */
+export async function fetchGymWeek(academyId: string): Promise<GymWeekClass[]> {
+  const { data, error } = await requireClient().rpc('gym_week', { p_academy_id: academyId });
+  if (error) {
+    throw friendly(error);
+  }
+  return (data ?? []) as GymWeekClass[];
 }
 
 /** Reads a check-in code from openmat://checkin?t=… or https://…/c/<code>. */

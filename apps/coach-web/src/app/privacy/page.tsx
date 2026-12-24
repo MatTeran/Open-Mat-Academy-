@@ -10,11 +10,11 @@ export const metadata: Metadata = {
 const CONTACT = 'valley.mat1@gmail.com';
 
 const COLLECTED: [what: string, examples: string, from: string][] = [
-  ['Account details', 'Name, email address, password (stored encrypted by our sign-in provider)', 'You, when you sign up'],
+  ['Account details', 'Name, email address, and a password if you choose one (stored encrypted by our sign-in provider)', 'You, when you sign up'],
   ['Gym membership', 'Which gym you joined, your role (member, coach, owner), join date, approval status', 'You and your gym'],
   [
     'Training information',
-    'Belt rank and stripes, classes reserved and attended, check-ins, your front-desk check-in PIN, training log entries, achievements, coach notes and promotions',
+    'Belt rank and stripes, whether you train or only bring your kids, classes reserved and attended, check-ins, your front-desk check-in PIN, training log entries, achievements, coach notes and promotions',
     'You, your coaches and the app as you use it',
   ],
   [

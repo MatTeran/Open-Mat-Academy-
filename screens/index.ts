@@ -1,7 +1,6 @@
 export { JoinAcademyScreen } from './onboarding/JoinAcademyScreen';
 export { PendingApprovalScreen } from './onboarding/PendingApprovalScreen';
 export { AgeGateScreen } from './auth/AgeGateScreen';
-export { ForgotPasswordScreen } from './auth/ForgotPasswordScreen';
 export { LoginScreen } from './auth/LoginScreen';
 export { RegisterScreen } from './auth/RegisterScreen';
 export { SplashScreen } from './auth/SplashScreen';
@@ -14,7 +13,6 @@ export { JourneyScreen } from './journey/JourneyScreen';
 export { HomeScreen } from './main/HomeScreen';
 export { ScheduleScreen } from './main/ScheduleScreen';
 export { AttendanceScreen } from './profile/AttendanceScreen';
-export { CheckInPinScreen } from './profile/CheckInPinScreen';
 export { MyProgressScreen } from './profile/MyProgressScreen';
 export { BeltRankScreen } from './profile/BeltRankScreen';
 export { LinkedFamilyScreen } from './profile/LinkedFamilyScreen';

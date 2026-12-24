@@ -7,74 +7,58 @@ import { useAuth } from '../../hooks';
 import { spacing } from '../../lib/theme';
 import { clearParentRequest } from '../../services/parentPermission';
 import type { AgeAnswer, AuthStackParamList } from '../../types';
+import { getEmailError, getNameError } from '../../utils';
 import { AgeGate } from './AgeGate';
-import {
-  getAuthErrorMessage,
-  getConfirmPasswordError,
-  getEmailError,
-  getNameError,
-  getPasswordError,
-} from '../../utils';
+import { CodeStep } from './CodeStep';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
+/** Age, then name and email, then a code from that email. No password. */
 export function RegisterScreen({ navigation }: Props) {
-  const { signUp, isConfigured } = useAuth();
+  const { sendCode, verifyCode } = useAuth();
   const [age, setAge] = useState<AgeAnswer | null>(null);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const nameError = submitted ? getNameError(fullName) : null;
-  const emailError = submitted ? getEmailError(email) : null;
-  const passwordError = submitted ? getPasswordError(password) : null;
-  const confirmError = submitted
-    ? getConfirmPasswordError(password, confirmPassword)
-    : null;
+  const toSignIn = () => navigation.navigate('Login');
 
   // Everyone answers this before making an account.
   if (!age) {
-    return <AgeGate onDone={setAge} exitLabel="Already have an account? Sign in" onExit={() => navigation.navigate('Login')} />;
+    return <AgeGate onDone={setAge} onBack={toSignIn} exitLabel="I already have an account" onExit={toSignIn} />;
   }
 
-  const handleRegister = async () => {
+  const profile = { fullName, age };
+
+  if (codeSent) {
+    return (
+      <CodeStep
+        email={email.trim()}
+        onBack={() => setCodeSent(false)}
+        onResend={() => sendCode(email, profile)}
+        onVerify={async (code) => {
+          await verifyCode(email, code, profile);
+          await clearParentRequest();
+        }}
+      />
+    );
+  }
+
+  const send = async () => {
     setSubmitted(true);
     setFormError(null);
-    setSuccessMessage(null);
-
-    if (
-      getNameError(fullName) ||
-      getEmailError(email) ||
-      getPasswordError(password) ||
-      getConfirmPasswordError(password, confirmPassword)
-    ) {
+    if (getNameError(fullName) || getEmailError(email)) {
       return;
     }
-
-    if (!isConfigured) {
-      setFormError(
-        'This version of My Gi can’t reach the server. Please update the app.',
-      );
-      return;
-    }
-
     setLoading(true);
     try {
-      const result = await signUp({ email, password, fullName, age });
-      await clearParentRequest();
-      if (result.needsEmailConfirmation) {
-        setSuccessMessage(
-          'Account created. Check your email to confirm, then sign in.',
-        );
-      }
-      // If a session is returned, RootNavigator routes to Home automatically.
+      await sendCode(email, profile);
+      setCodeSent(true);
     } catch (error) {
-      setFormError(getAuthErrorMessage(error));
+      setFormError(error instanceof Error ? error.message : 'Please try again.');
     } finally {
       setLoading(false);
     }
@@ -82,101 +66,51 @@ export function RegisterScreen({ navigation }: Props) {
 
   return (
     <AuthScreen
-      title="Join My Gi"
-      subtitle="Create your athlete profile and start logging mat time."
+      title="Make your account"
+      subtitle="No password to make up or remember."
+      onBack={() => (age.ageGroup === 'teen' ? toSignIn() : setAge(null))}
       footer={
         <View>
-          <Button
-            label="Create Account"
-            loading={loading}
-            onPress={handleRegister}
-          />
+          <Button label="Email me a code" loading={loading} onPress={() => void send()} />
           <Spacer size="sm" />
-          <Button
-            label="Already have an account"
-            variant="ghost"
-            disabled={loading}
-            onPress={() => navigation.navigate('Login')}
-          />
+          <Button label="I already have an account" variant="ghost" disabled={loading} onPress={toSignIn} />
         </View>
       }
     >
-      {!isConfigured ? (
-        <>
-          <Banner
-            tone="info"
-            message="This version of My Gi can’t reach the server. Please update the app."
-          />
-          <Spacer size="md" />
-        </>
-      ) : null}
-
       {formError ? (
         <>
           <Banner message={formError} />
           <Spacer size="md" />
         </>
       ) : null}
-
-      {successMessage ? (
-        <>
-          <Banner tone="success" message={successMessage} />
-          <Spacer size="md" />
-        </>
-      ) : null}
-
       <View style={styles.form}>
         <Input
-          label="Full name"
+          label="Your name"
+          autoCapitalize="words"
           autoComplete="name"
           textContentType="name"
           value={fullName}
           onChangeText={setFullName}
-          error={nameError}
-          placeholder="Your name"
+          error={submitted ? getNameError(fullName) : null}
+          placeholder="First and last name"
           editable={!loading}
           returnKeyType="next"
         />
         <Spacer size="md" />
         <Input
-          label="Email"
+          label="Your email"
           autoCapitalize="none"
+          autoCorrect={false}
           autoComplete="email"
           keyboardType="email-address"
           textContentType="emailAddress"
           value={email}
           onChangeText={setEmail}
-          error={emailError}
+          error={submitted ? getEmailError(email) : null}
           placeholder="you@email.com"
           editable={!loading}
-          returnKeyType="next"
-        />
-        <Spacer size="md" />
-        <Input
-          label="Password"
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
-          value={password}
-          onChangeText={setPassword}
-          error={passwordError}
-          placeholder="At least 8 characters"
-          editable={!loading}
-          returnKeyType="next"
-        />
-        <Spacer size="md" />
-        <Input
-          label="Confirm password"
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
-          value={confirmPassword}
-          onChangeText={setConfirmPassword}
-          error={confirmError}
-          placeholder="Re-enter password"
-          editable={!loading}
-          returnKeyType="done"
-          onSubmitEditing={handleRegister}
+          returnKeyType="send"
+          onSubmitEditing={() => void send()}
         />
       </View>
     </AuthScreen>

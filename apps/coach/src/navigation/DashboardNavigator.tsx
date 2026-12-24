@@ -10,6 +10,7 @@ import { TvSetupScreen } from '../screens/frontdesk/TvSetupScreen';
 import { KioskScreen } from '../screens/kiosk/KioskScreen';
 import { KioskSetupScreen } from '../screens/kiosk/KioskSetupScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
+import { NewStudentsScreen } from '../screens/members/NewStudentsScreen';
 import { ClassFormScreen } from '../screens/schedule/ClassFormScreen';
 import { coachStackScreenOptions } from './stackScreenOptions';
 import type { DashboardStackParamList } from './types';
@@ -50,6 +51,11 @@ export function DashboardNavigator() {
         name="Kiosk"
         component={KioskScreen}
         options={{ headerShown: false, gestureEnabled: false, orientation: 'all' }}
+      />
+      <Stack.Screen
+        name="NewStudents"
+        component={NewStudentsScreen}
+        options={{ title: 'New students' }}
       />
       <Stack.Screen
         name="AnnouncementForm"

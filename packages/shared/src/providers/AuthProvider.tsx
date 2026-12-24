@@ -22,14 +22,14 @@ import {
   createDemoSession,
   findDemoAccount,
 } from '../demo/accounts';
-import { SIGN_IN_PATH } from '../auth/signInLink';
 import {
   finishSignInLink as finishSignInLinkRequest,
   getSession,
   onAuthStateChange,
   resetPasswordForEmail,
-  sendSignInLink as sendSignInLinkRequest,
+  sendSignInCode,
   signInWithEmail,
+  verifySignInCode,
   signOut as signOutRequest,
   signUpWithEmail,
 } from '../services/supabase/auth';
@@ -58,7 +58,9 @@ interface AuthContextValue {
   continueAsGuest: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   /** Emails a link that opens the app already signed in. */
-  sendSignInLink: (email: string) => Promise<void>;
+  /** Emails a 6-digit code to someone who already has an account. */
+  sendCode: (email: string) => Promise<void>;
+  verifyCode: (email: string, code: string) => Promise<void>;
   finishSignInLink: (tokenHash: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -206,14 +208,27 @@ export function AuthProvider({
     await resetPasswordForEmail(email);
   }, []);
 
-  const sendSignInLink = useCallback(
+  const sendCode = useCallback(
     async (email: string) => {
       if (!isConfigured) {
-        throw new Error('Sign-in links aren’t available in this version.');
+        throw new Error('This version of the app can’t reach the server. Please update it.');
       }
-      await sendSignInLinkRequest(email, SIGN_IN_PATH);
+      await sendSignInCode(email, appRole === 'coach' ? 'openmat-coach://code' : 'openmat://code');
     },
-    [isConfigured],
+    [appRole, isConfigured],
+  );
+
+  const verifyCode = useCallback(
+    async (email: string, code: string) => {
+      const result = await verifySignInCode(email, code);
+      await clearGuestMode();
+      setSession(result.session);
+      setUser(
+        appRole === 'coach' && !result.user.role ? { ...result.user, role: 'coach' } : result.user,
+      );
+      setStatus('authenticated');
+    },
+    [appRole, clearGuestMode],
   );
 
   const finishSignInLink = useCallback(
@@ -257,7 +272,8 @@ export function AuthProvider({
       signUp,
       continueAsGuest: enterGuestMode,
       resetPassword,
-      sendSignInLink,
+      sendCode,
+      verifyCode,
       finishSignInLink,
       signOut,
     }),
@@ -267,7 +283,8 @@ export function AuthProvider({
       isConfigured,
       isGuest,
       resetPassword,
-      sendSignInLink,
+      sendCode,
+      verifyCode,
       session,
       signIn,
       signOut,

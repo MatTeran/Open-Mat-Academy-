@@ -3,7 +3,8 @@ export interface AuthCredentials {
   password: string;
 }
 
-export interface RegisterPayload extends AuthCredentials {
+/** What someone tells us when they make an account. */
+export interface NewProfile {
   fullName: string;
   age: AgeAnswer;
 }
