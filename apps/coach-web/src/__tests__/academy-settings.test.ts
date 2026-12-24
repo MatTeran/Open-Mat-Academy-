@@ -38,14 +38,14 @@ describe('academy branding isolation + draft/publish', () => {
   it('does not share profile state across academies', () => {
     saveAcademyProfile(OPEN_MAT_ACADEMY_ID, {
       name: 'Open Mat',
-      email: 'a@openmat.test',
+      email: 'a@my-gi.test',
     });
     saveAcademyProfile(TEST_ACADEMY_A_ID, {
       name: 'Academy A',
       email: 'a@other.test',
     });
 
-    expect(getAcademyProfile(OPEN_MAT_ACADEMY_ID, 'Open Mat').email).toBe('a@openmat.test');
+    expect(getAcademyProfile(OPEN_MAT_ACADEMY_ID, 'Open Mat').email).toBe('a@my-gi.test');
     expect(getAcademyProfile(TEST_ACADEMY_A_ID, 'Academy A').email).toBe('a@other.test');
   });
 });

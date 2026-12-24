@@ -141,7 +141,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     async (credentials: AuthCredentials) => {
       await clearGuestMode();
 
-      // Sample @openmat.demo people work offline. Every real email goes to the
+      // Sample @my-gi.demo people work offline. Every real email goes to the
       // live sign-in; it never falls back to sample data.
       const demo = findDemoAccount(credentials.email, credentials.password);
       if (demo) {

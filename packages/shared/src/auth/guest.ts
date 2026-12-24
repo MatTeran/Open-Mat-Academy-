@@ -7,14 +7,14 @@ export const COACH_GUEST_STORAGE_KEY = '@open-mat/coach-guest-demo-session';
 
 export const GUEST_USER: AuthUser = {
   id: 'member-1',
-  email: 'alex@openmat.demo',
+  email: 'alex@my-gi.demo',
   fullName: 'Alex Chen',
   role: 'member',
 };
 
 export const COACH_GUEST_USER: AuthUser = {
   id: 'guest-coach-user',
-  email: 'coach@openmat.demo',
+  email: 'coach@my-gi.demo',
   fullName: 'Coach Rivera',
   role: 'coach',
 };

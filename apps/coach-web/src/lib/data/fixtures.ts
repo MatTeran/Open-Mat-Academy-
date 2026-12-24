@@ -30,7 +30,7 @@ const members: CoachMemberProfile[] = [
   {
     id: 'member-1',
     fullName: 'Alex Chen',
-    email: 'alex@openmat.demo',
+    email: 'alex@my-gi.demo',
     phone: '+1 (555) 010-1001',
     avatarUrl: null,
     belt: 'blue',
@@ -112,7 +112,7 @@ const members: CoachMemberProfile[] = [
   {
     id: 'member-2',
     fullName: 'Jordan Lee',
-    email: 'jordan@openmat.demo',
+    email: 'jordan@my-gi.demo',
     phone: '+1 (555) 010-1002',
     avatarUrl: null,
     belt: 'white',
@@ -167,7 +167,7 @@ const members: CoachMemberProfile[] = [
   {
     id: 'member-3',
     fullName: 'Sam Ortiz',
-    email: 'sam@openmat.demo',
+    email: 'sam@my-gi.demo',
     phone: null,
     avatarUrl: null,
     belt: 'purple',
@@ -231,7 +231,7 @@ const members: CoachMemberProfile[] = [
   {
     id: 'member-6',
     fullName: 'Morgan Diaz',
-    email: 'morgan@openmat.demo',
+    email: 'morgan@my-gi.demo',
     phone: '+1 (555) 010-1006',
     avatarUrl: null,
     belt: 'blue',

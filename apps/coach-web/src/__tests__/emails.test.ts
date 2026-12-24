@@ -11,13 +11,13 @@ const link = 'https://coach.my-gi.app/coach-invite?token=0123456789abcdef0123456
 
 describe('coach invite email', () => {
   it('uses the real owner and gym names', () => {
-    const invite = { gym: 'Open Mat Academy', inviter: 'Maria Lopez', link };
-    expect(coachInviteSubject(invite)).toBe('Maria Lopez invited you to coach at Open Mat Academy');
+    const invite = { gym: 'My Gi Demo Gym', inviter: 'Maria Lopez', link };
+    expect(coachInviteSubject(invite)).toBe('Maria Lopez invited you to coach at My Gi Demo Gym');
     expect(coachInviteHtml(invite)).not.toContain('209');
     expect(coachInviteText(invite)).toContain(link);
   });
   it('still reads well without an owner name', () => {
-    expect(coachInviteSubject({ gym: 'Open Mat Academy', inviter: null })).toBe('Open Mat Academy invited you to coach');
+    expect(coachInviteSubject({ gym: 'My Gi Demo Gym', inviter: null })).toBe('My Gi Demo Gym invited you to coach');
   });
   it('treats names as text, never as code', () => {
     const html = coachInviteHtml({ gym: '<img src=x onerror=alert(1)>', inviter: '"><a href="https://evil.test">', link });

@@ -17,8 +17,8 @@ const now = '2026-08-13T00:00:00.000Z';
 export const FIXTURE_ORGS: Organization[] = [
   {
     id: OPEN_MAT_ORG_ID,
-    name: 'Open Mat Academy',
-    slug: 'open-mat-academy',
+    name: 'My Gi Demo Gym',
+    slug: 'my-gi-demo',
     status: 'active',
     createdAt: now,
     updatedAt: now,
@@ -44,9 +44,9 @@ export const FIXTURE_ORGS: Organization[] = [
 export const FIXTURE_ACADEMIES: Academy[] = [
   {
     id: OPEN_MAT_ACADEMY_ID,
-    name: 'Open Mat Academy',
+    name: 'My Gi Demo Gym',
     organizationId: OPEN_MAT_ORG_ID,
-    slug: 'open-mat',
+    slug: 'my-gi-demo-gym',
     status: 'active',
     primaryLocationId: OPEN_MAT_LOCATION_ID,
     createdAt: now,

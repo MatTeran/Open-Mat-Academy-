@@ -42,7 +42,7 @@ Practitioner journey/XP remains **user-owned**, not permanently owned by one aca
 
 | Entity | Action |
 | --- | --- |
-| Organization | Insert `org-open-mat` — “Open Mat Academy” |
+| Organization | Insert `org-open-mat` — “My Gi Demo Gym” |
 | Academy | Upsert `academy-open-mat` linked to `org-open-mat` (no duplicate) |
 | Location | Insert Tracy Naglee Rd location; set as academy primary |
 | `coach_classes.location_id` | Set to Tracy location where `academy_id = academy-open-mat` |

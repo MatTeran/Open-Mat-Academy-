@@ -16,61 +16,61 @@ export const DEMO_PASSWORD = 'demo1234';
 
 export const DEMO_ACCOUNTS: DemoAccount[] = [
   {
-    email: 'alex@openmat.demo',
+    email: 'alex@my-gi.demo',
     password: DEMO_PASSWORD,
     label: 'Member — Alex Chen (Blue 2)',
     app: 'member',
     user: {
       id: 'member-1',
-      email: 'alex@openmat.demo',
+      email: 'alex@my-gi.demo',
       fullName: 'Alex Chen',
       role: 'member',
     },
   },
   {
-    email: 'jordan@openmat.demo',
+    email: 'jordan@my-gi.demo',
     password: DEMO_PASSWORD,
     label: 'Member — Jordan Lee (White 4)',
     app: 'member',
     user: {
       id: 'member-2',
-      email: 'jordan@openmat.demo',
+      email: 'jordan@my-gi.demo',
       fullName: 'Jordan Lee',
       role: 'member',
     },
   },
   {
-    email: 'sam@openmat.demo',
+    email: 'sam@my-gi.demo',
     password: DEMO_PASSWORD,
     label: 'Member — Sam Ortiz (Purple 1)',
     app: 'member',
     user: {
       id: 'member-3',
-      email: 'sam@openmat.demo',
+      email: 'sam@my-gi.demo',
       fullName: 'Sam Ortiz',
       role: 'member',
     },
   },
   {
-    email: 'coach@openmat.demo',
+    email: 'coach@my-gi.demo',
     password: DEMO_PASSWORD,
     label: 'Coach — Coach Rivera',
     app: 'coach',
     user: {
       id: 'guest-coach-user',
-      email: 'coach@openmat.demo',
+      email: 'coach@my-gi.demo',
       fullName: 'Coach Rivera',
       role: 'coach',
     },
   },
   {
-    email: 'owner@openmat.demo',
+    email: 'owner@my-gi.demo',
     password: DEMO_PASSWORD,
     label: 'Owner — Chris Smith',
     app: 'coach',
     user: {
       id: 'owner-1',
-      email: 'owner@openmat.demo',
+      email: 'owner@my-gi.demo',
       fullName: 'Chris Smith',
       role: 'owner',
     },
@@ -109,6 +109,6 @@ export function createDemoSession(userId: string): AuthSession {
 }
 
 export const DEMO_HINT_MEMBER =
-  'Demo: alex@openmat.demo / demo1234 (or Continue as Guest)';
+  'Demo: alex@my-gi.demo / demo1234 (or Continue as Guest)';
 export const DEMO_HINT_COACH =
-  'Demo: coach@openmat.demo / demo1234 (or Continue as Coach Guest)';
+  'Demo: coach@my-gi.demo / demo1234 (or Continue as Coach Guest)';

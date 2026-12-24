@@ -109,7 +109,7 @@ export function resolveAcademySessionContext(options: {
   fallbackUser?: AuthUser | null;
   /**
    * Demo mode only. Without it, a user with no memberships gets NO academy
-   * access (fail closed) instead of a coach role at Open Mat Academy.
+   * access (fail closed) instead of a coach role at My Gi Demo Gym.
    */
   allowDemoFallback?: boolean;
 }): AcademySessionContext {
@@ -134,7 +134,7 @@ export function resolveAcademySessionContext(options: {
       academyName:
         academyNames[preferred.academyId] ??
         (preferred.academyId === OPEN_MAT_ACADEMY_ID
-          ? 'Open Mat Academy'
+          ? 'My Gi Demo Gym'
           : preferred.academyId),
       locationId:
         preferred.academyId === OPEN_MAT_ACADEMY_ID
@@ -162,7 +162,7 @@ export function resolveAcademySessionContext(options: {
   return {
     organizationId: OPEN_MAT_ORG_ID,
     academyId: OPEN_MAT_ACADEMY_ID,
-    academyName: 'Open Mat Academy',
+    academyName: 'My Gi Demo Gym',
     locationId: OPEN_MAT_LOCATION_ID,
     membershipRole: fallbackRole,
     memberships: [

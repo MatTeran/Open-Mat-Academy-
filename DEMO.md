@@ -20,9 +20,9 @@ Password for all accounts: **`demo1234`**
 
 | Email | Persona | What to show |
 | --- | --- | --- |
-| `alex@openmat.demo` | Alex Chen — Blue 2 | Full athlete hub (default / prefilled) |
-| `jordan@openmat.demo` | Jordan Lee — White 4 | Near blue-belt evaluation story |
-| `sam@openmat.demo` | Sam Ortiz — Purple 1 | Higher-belt competitor / assistant path |
+| `alex@my-gi.demo` | Alex Chen — Blue 2 | Full athlete hub (default / prefilled) |
+| `jordan@my-gi.demo` | Jordan Lee — White 4 | Near blue-belt evaluation story |
+| `sam@my-gi.demo` | Sam Ortiz — Purple 1 | Higher-belt competitor / assistant path |
 
 Or tap **Continue as Guest** → loads as **Alex Chen**.
 
@@ -30,8 +30,8 @@ Or tap **Continue as Guest** → loads as **Alex Chen**.
 
 | Email | Persona | What to show |
 | --- | --- | --- |
-| `coach@openmat.demo` | Coach Rivera | Dashboard, check-in, members, announcements |
-| `owner@openmat.demo` | Chris Smith (Owner) | Same coach surfaces with owner role |
+| `coach@my-gi.demo` | Coach Rivera | Dashboard, check-in, members, announcements |
+| `owner@my-gi.demo` | Chris Smith (Owner) | Same coach surfaces with owner role |
 
 Or tap **Continue as Coach Guest** → **Coach Rivera**.
 

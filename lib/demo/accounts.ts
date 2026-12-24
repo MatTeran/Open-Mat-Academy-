@@ -16,35 +16,35 @@ export const DEMO_PASSWORD = 'demo1234';
 
 export const DEMO_ACCOUNTS: DemoAccount[] = [
   {
-    email: 'alex@openmat.demo',
+    email: 'alex@my-gi.demo',
     password: DEMO_PASSWORD,
     label: 'Member — Alex Chen (Blue 2)',
     app: 'member',
     user: {
       id: 'member-1',
-      email: 'alex@openmat.demo',
+      email: 'alex@my-gi.demo',
       fullName: 'Alex Chen',
     },
   },
   {
-    email: 'jordan@openmat.demo',
+    email: 'jordan@my-gi.demo',
     password: DEMO_PASSWORD,
     label: 'Member — Jordan Lee (White 4)',
     app: 'member',
     user: {
       id: 'member-2',
-      email: 'jordan@openmat.demo',
+      email: 'jordan@my-gi.demo',
       fullName: 'Jordan Lee',
     },
   },
   {
-    email: 'sam@openmat.demo',
+    email: 'sam@my-gi.demo',
     password: DEMO_PASSWORD,
     label: 'Member — Sam Ortiz (Purple 1)',
     app: 'member',
     user: {
       id: 'member-3',
-      email: 'sam@openmat.demo',
+      email: 'sam@my-gi.demo',
       fullName: 'Sam Ortiz',
     },
   },

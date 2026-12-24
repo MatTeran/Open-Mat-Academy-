@@ -141,7 +141,7 @@ Then scan the new QR code.
 
 See [DEMO.md](../DEMO.md). Example:
 
-- Email: `alex@openmat.demo`
+- Email: `alex@my-gi.demo`
 - Password: `demo1234`
 - Or tap **Continue as Guest**
 

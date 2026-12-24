@@ -40,7 +40,7 @@ export interface CoachSession {
 
 const DEMO_USER: AuthUser = {
   id: 'guest-owner-user',
-  email: 'owner@openmat.demo',
+  email: 'owner@my-gi.demo',
   fullName: 'Owner Rivera',
   role: 'owner',
 };

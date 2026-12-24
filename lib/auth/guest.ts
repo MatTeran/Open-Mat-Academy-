@@ -7,7 +7,7 @@ export const GUEST_STORAGE_KEY = '@open-mat/guest-demo-session';
 /** Guest explores as Alex Chen — same athlete shown in the Coach roster. */
 export const GUEST_USER: AuthUser = {
   id: 'member-1',
-  email: 'alex@openmat.demo',
+  email: 'alex@my-gi.demo',
   fullName: 'Alex Chen',
 };
 

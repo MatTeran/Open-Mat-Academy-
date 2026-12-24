@@ -6,7 +6,7 @@ export interface CoachInvite {
   link: string;
 }
 
-/** "Maria Lopez invited you to coach at Open Mat Academy" */
+/** "Maria Lopez invited you to coach at My Gi Demo Gym" */
 export function coachInviteSubject({ gym, inviter }: Pick<CoachInvite, 'gym' | 'inviter'>): string {
   const line = inviter ? `${inviter} invited you to coach at ${gym}` : `${gym} invited you to coach`;
   return line.replace(/[\r\n]+/g, ' ');

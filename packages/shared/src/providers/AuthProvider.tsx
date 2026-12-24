@@ -169,8 +169,8 @@ export function AuthProvider({
     if (!isConfigured) {
       throw new Error(
         appRole === 'coach'
-          ? 'Use coach@openmat.demo / demo1234 or Continue as Coach Guest.'
-          : 'Use alex@openmat.demo / demo1234 or Continue as Guest.',
+          ? 'Use coach@my-gi.demo / demo1234 or Continue as Coach Guest.'
+          : 'Use alex@my-gi.demo / demo1234 or Continue as Guest.',
       );
     }
 
