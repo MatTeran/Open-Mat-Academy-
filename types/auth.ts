@@ -5,7 +5,13 @@ export interface AuthCredentials {
 
 export interface RegisterPayload extends AuthCredentials {
   fullName: string;
+  age: AgeAnswer;
 }
+
+/** What we keep from the age question. Never the birthday. */
+export type AgeAnswer =
+  | { ageGroup: 'adult' }
+  | { ageGroup: 'teen'; parentPermission: string };
 
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 
@@ -20,4 +26,6 @@ export interface AuthUser {
   id: string;
   email: string;
   fullName: string | null;
+  /** Missing until the person has answered the age question. */
+  ageGroup?: AgeAnswer['ageGroup'];
 }

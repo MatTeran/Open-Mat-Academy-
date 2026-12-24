@@ -15,7 +15,7 @@ import {
   setNavigationReady,
 } from '../lib/notifications';
 import { spacing } from '../lib/theme';
-import { JoinAcademyScreen, PendingApprovalScreen } from '../screens';
+import { AgeGateScreen, JoinAcademyScreen, PendingApprovalScreen } from '../screens';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabNavigator } from './MainTabNavigator';
 import type { RootStackParamList } from './types';
@@ -26,8 +26,8 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
  * Top-level navigator: Auth stack vs Main tabs from persisted Supabase session.
  */
 export function RootNavigator() {
-  const { isAuthenticated, isLoading } = useAuth();
-  const { gate, pendingLink } = useMembership();
+  const { isAuthenticated, isLoading, user } = useAuth();
+  const { gate, pendingLink, isSample } = useMembership();
   const { colors, isDark } = useAppTheme();
 
   const navigationTheme = {
@@ -71,7 +71,10 @@ export function RootNavigator() {
         <Stack.Navigator
           screenOptions={{ headerShown: false, animation: 'fade' }}
         >
-          {!isAuthenticated ? null : gate === 'needsAcademy' || pendingLink ? (
+          {!isAuthenticated ? null : (gate === 'needsAcademy' || pendingLink) && !isSample && !user?.ageGroup ? (
+            // Accounts made before the age question answer it before joining a gym.
+            <Stack.Screen name="AgeGate" component={AgeGateScreen} />
+          ) : gate === 'needsAcademy' || pendingLink ? (
             // New members pick their gym; a join link can also land here.
             <Stack.Screen name="JoinAcademy" component={JoinAcademyScreen} />
           ) : gate === 'pending' || gate === 'error' ? (

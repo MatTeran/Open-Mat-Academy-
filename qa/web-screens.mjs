@@ -88,6 +88,15 @@ await test('Web: privacy policy is public and complete', async () => {
   if (/\[[A-Z ]{4,}\]/.test(words)) throw new Error('a blank was left in the policy');
   await shot('privacy');
 });
+await test('Web: a parent says yes for a teen', async () => {
+  await open('/parent-ok', 'This link isn’t active');
+  await open(`/parent-ok?token=${'a1'.repeat(24)}`, 'Is it OK for your teen');
+  await shot('parent-ok');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Yes, they can use My Gi' }).click();
+  await page.getByRole('heading', { name: 'Thank you' }).waitFor({ timeout: 10000 });
+  await shot('parent-thanks');
+});
 await test('Web: new password needs a real reset link', async () => {
   await open('/auth/new-password', 'That link has expired');
 });

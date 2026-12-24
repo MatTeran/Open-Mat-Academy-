@@ -6,6 +6,7 @@ import { parseSignInLink } from '../../packages/shared/src/auth/signInLink';
 import { sampleProgress } from '../../lib/data/sampleGym';
 import { ACHIEVEMENT_BADGES, WEEKLY_CHALLENGES } from '../../lib/mocks/journey';
 import type { Workout } from '../../types/workout';
+import { ageGroupFor, birthYears } from '../../utils/age';
 import { buildLiveBadges, buildLiveChallenges, buildLiveStreak, weekStreaks, type JourneyVisit } from '../../utils/liveJourney';
 import { EMPTY_LOG_STATE, mergeLogs, parseLogState, withDeleted, withSaved } from '../../utils/trainingLogSync';
 import { buildWorkoutProgressMetrics } from '../../utils/workoutMetrics';
@@ -32,6 +33,23 @@ describe('saved training logs', () => {
     expect(parseLogState('{oops')).toEqual(EMPTY_LOG_STATE);
     expect(parseLogState('{"logs":5}')).toEqual(EMPTY_LOG_STATE);
   });
+});
+
+describe('age question', () => {
+  const today = new Date(2026, 11, 23);
+  it('sorts adults, teens and children', () => {
+    expect(ageGroupFor(5, 1990, today)).toBe('adult');
+    expect(ageGroupFor(5, 2011, today)).toBe('teen');
+    expect(ageGroupFor(5, 2016, today)).toBe('child');
+  });
+  it('waits until the birth month is over, so nobody is counted too old', () => {
+    expect(ageGroupFor(11, 2008, today)).toBe('adult');
+    expect(ageGroupFor(12, 2008, today)).toBe('teen');
+    expect(ageGroupFor(11, 2013, today)).toBe('teen');
+    expect(ageGroupFor(12, 2013, today)).toBe('child');
+    expect(ageGroupFor(1, 2027, today)).toBe('child');
+  });
+  it('offers this year first', () => expect(birthYears(today)[0]).toBe(2026));
 });
 
 describe('real progress numbers', () => {

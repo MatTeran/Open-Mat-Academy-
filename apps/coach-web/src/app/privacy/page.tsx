@@ -17,6 +17,12 @@ const COLLECTED: [what: string, examples: string, from: string][] = [
     'Belt rank and stripes, classes reserved and attended, check-ins, your front-desk check-in PIN, training log entries, achievements, coach notes and promotions',
     'You, your coaches and the app as you use it',
   ],
+  [
+    'Age group',
+    'Adult or teen. We ask for a birth month and year when you sign up, work out the answer on your phone, and never keep or send the date.',
+    'You, when you sign up',
+  ],
+  ['Parent’s email', 'For ages 13 to 17, the email of the parent or guardian who gives permission, and when they said yes', 'The teen or their parent'],
   ['Family members', 'Name, relationship, belt, stripes, program and check-in PIN of people you add to your account, including children', 'You, as the account holder'],
   ['Profile photo', 'A photo you choose to upload', 'You'],
   [
@@ -121,6 +127,10 @@ export default function PrivacyPage() {
               members. Gyms cannot see information from other gyms you belong to.
             </li>
             <li>
+              <B>Students at your gym.</B> Active members of your gym can find your name, photo and belt when they look for
+              a training partner. You can turn this off in Settings.
+            </li>
+            <li>
               <B>The front-desk screen.</B> If your gym uses check-in on an iPad or TV, people at the front desk may see
               your first name and last initial.
             </li>
@@ -167,7 +177,9 @@ export default function PrivacyPage() {
               account and cancels their reservations.
             </li>
             <li>
-              <B>Teens 13–17</B> may have their own account where their gym allows it, with a parent’s permission.
+              <B>Teens 13–17</B> may have their own account once a parent or guardian says yes from a link we email them. If the parent never
+              answers, we delete their email address after 7 days or soon after. A parent can take back their permission or have the account
+              deleted by emailing <Mail />.
             </li>
           </List>
           <p>If we learn we collected information from a child under 13 without a parent’s consent, we will delete it.</p>

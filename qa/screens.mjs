@@ -210,6 +210,76 @@ await test('Scanning the sample code with the phone camera works', async () => {
   await phone.getByText(/You.re checked in/).waitFor({ timeout: 8000 });
   await phone.close();
 });
+// The age question, on a phone of its own. The website's answers are stand-ins.
+const signUp = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, colorScheme: 'light' });
+const young = await signUp.newPage();
+young.setDefaultTimeout(8000);
+young.on('pageerror', (error) => { if (!/ExpoNotifications/.test(error.message)) errors.push(error.message); });
+let parentSaid = 'waiting';
+let asked = '';
+await signUp.route('**/api/parent-permission**', (route) => {
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  if (route.request().url().endsWith('/status')) return route.fulfill({ headers: cors, json: { status: parentSaid } });
+  asked = route.request().postData() ?? asked;
+  return route.fulfill({ headers: cors, json: { secret: 'f0'.repeat(24) } });
+});
+const seen = () => young.locator('body').innerText();
+const pick = async (field, value) => {
+  await young.getByRole('button', { name: new RegExp(`^${field},`) }).filter({ visible: true }).click();
+  await young.getByRole('button', { name: value, exact: true }).filter({ visible: true }).click();
+  await young.waitForTimeout(500);
+};
+const born = async (month, year) => {
+  await pick('Month', month);
+  await pick('Year', String(year));
+  await young.getByRole('button', { name: 'Continue', exact: true }).filter({ visible: true }).click();
+};
+const thisYear = new Date().getFullYear();
+await test('Sign-up asks for age first, and needs an answer', async () => {
+  await young.goto('http://localhost:4173/');
+  await young.waitForTimeout(3000);
+  await young.getByRole('button', { name: 'Create account' }).click();
+  await young.getByText('When were you born?').waitFor();
+  await young.waitForTimeout(600);
+  await young.screenshot({ path: join(shotDir, '15-age-question.png') });
+  await young.getByRole('button', { name: 'Continue', exact: true }).click();
+  await young.getByText('Choose a month and a year.').waitFor();
+  must(!/13|under|old enough/i.test(await seen()), 'the question hints at the age limit');
+});
+await test('Under 13: told how a parent adds them', async () => {
+  await born('May', thisYear - 9);
+  await young.getByText('A parent can add you').waitFor();
+  await young.screenshot({ path: join(shotDir, '16-age-under-13.png') });
+  await young.getByRole('button', { name: 'A parent is here now' }).click();
+});
+await test('Teen: a parent has to say yes by email', async () => {
+  await born('May', thisYear - 15);
+  await young.getByText('Get a parent’s OK').waitFor();
+  await young.screenshot({ path: join(shotDir, '17-age-parent-email.png') });
+  await young.getByPlaceholder('parent@email.com').fill('Parent@Example.com');
+  await young.getByRole('button', { name: 'Send the link' }).click();
+  await young.getByText('Waiting for their OK').waitFor();
+  await young.screenshot({ path: join(shotDir, '18-age-waiting.png') });
+  must(asked === '{"email":"parent@example.com"}', `sent more than the email: ${asked}`);
+  await young.waitForTimeout(6000);
+  must(/Waiting for their OK/.test(await seen()), 'moved on without a yes');
+});
+await test('Teen: closing the app keeps their place, and a yes lets them in', async () => {
+  await young.reload();
+  await young.waitForTimeout(3000);
+  await young.getByRole('button', { name: 'Create account' }).click();
+  await young.getByText('Waiting for their OK').waitFor();
+  parentSaid = 'approved';
+  await young.getByText('Join My Gi').waitFor({ timeout: 9000 });
+});
+await test('Adult: goes straight to making an account', async () => {
+  await young.evaluate(() => localStorage.clear());
+  await young.reload();
+  await young.waitForTimeout(3000);
+  await young.getByRole('button', { name: 'Create account' }).click();
+  await born('March', thisYear - 30);
+  await young.getByText('Join My Gi').waitFor();
+});
 await test('No text is cut off', async () => must(clipped.size === 0, [...clipped].join(', ')));
 await test('No crashes while clicking through', async () => must(errors.length === 0, errors[0]));
 

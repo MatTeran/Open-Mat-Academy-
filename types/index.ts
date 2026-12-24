@@ -1,4 +1,5 @@
 export type {
+  AgeAnswer,
   AuthCredentials,
   AuthSession,
   AuthStatus,

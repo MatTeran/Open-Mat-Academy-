@@ -20,12 +20,14 @@ import {
   getSession,
   onAuthStateChange,
   resetPasswordForEmail,
+  saveAgeAnswer,
   signInWithEmail,
   signOut as signOutRequest,
   signUpWithEmail,
 } from '../../services/supabase/auth';
 import { isSupabaseConfigured } from '../../services/supabase/client';
 import type {
+  AgeAnswer,
   AuthCredentials,
   AuthSession,
   AuthStatus,
@@ -45,6 +47,7 @@ interface AuthContextValue {
   signUp: (
     payload: RegisterPayload,
   ) => Promise<{ needsEmailConfirmation: boolean }>;
+  saveAge: (age: AgeAnswer) => Promise<void>;
   continueAsGuest: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -179,6 +182,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
     [clearGuestMode],
   );
 
+  const saveAge = useCallback(async (age: AgeAnswer) => {
+    const next = await saveAgeAnswer(age);
+    if (next) {
+      setUser(next);
+    }
+  }, []);
+
   const continueAsGuest = useCallback(async () => {
     await enterGuestMode();
   }, [enterGuestMode]);
@@ -215,6 +225,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       isLoading: status === 'loading',
       signIn,
       signUp,
+      saveAge,
       continueAsGuest,
       resetPassword,
       signOut,
@@ -224,6 +235,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       isConfigured,
       isGuest,
       resetPassword,
+      saveAge,
       session,
       signIn,
       signOut,

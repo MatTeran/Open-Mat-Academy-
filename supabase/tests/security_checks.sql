@@ -12,6 +12,7 @@ insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-0000000000a4', 'support@test.local', 'authenticated', 'authenticated'),
   ('00000000-0000-0000-0000-0000000000a5', 'newbie@test.local',  'authenticated', 'authenticated'),
   ('00000000-0000-0000-0000-0000000000a6', 'outsider@test.local','authenticated', 'authenticated');
+update auth.users set raw_user_meta_data = '{"age_group":"adult"}' where email like '%@test.local';
 
 insert into public.organizations (id, name, slug) values ('org-test', 'Test Org', 'test-org');
 insert into public.academies (id, name, organization_id, slug, status)
@@ -1198,6 +1199,63 @@ do $$ declare v_gym text; n int; begin
     update public.academies set is_listed = true where id = v_gym;
     raise exception 'FAIL: an unchecked gym listed itself';
   exception when insufficient_privilege then null; end;
+end $$;
+
+-- 18) Age question ------------------------------------------------------------
+reset role;
+insert into auth.users (id, email, aud, role, email_confirmed_at, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000ea11', 'noage@test.local', 'authenticated', 'authenticated', now(), '{}'),
+  ('00000000-0000-0000-0000-00000000ea12', 'teen@test.local', 'authenticated', 'authenticated', now(), '{"age_group":"teen","parent_permission":"teen-secret"}'),
+  ('00000000-0000-0000-0000-00000000ea13', 'teen2@test.local', 'authenticated', 'authenticated', now(), '{"age_group":"teen","parent_permission":"teen-secret"}');
+set local role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+do $$ declare i int; begin
+  perform public.request_parent_permission('Parent@test.local', encode(sha256('teen-secret'), 'hex'), encode(sha256('parent-link'), 'hex'));
+  if public.parent_permission_status('teen-secret') <> 'waiting' then raise exception 'FAIL: new request is not waiting'; end if;
+  -- The teen's secret is not the parent's link.
+  if public.answer_parent_permission('teen-secret', true) then raise exception 'FAIL: a teen approved themselves'; end if;
+  if public.answer_parent_permission('guess', true) then raise exception 'FAIL: a guessed link worked'; end if;
+  begin
+    perform count(*) from public.parent_permissions;
+    raise exception 'FAIL: parents'' emails are readable';
+  exception when insufficient_privilege then null; end;
+  for i in 1..2 loop
+    perform public.request_parent_permission('parent@test.local', encode(sha256(convert_to('s' || i, 'utf8')), 'hex'), encode(sha256(convert_to('a' || i, 'utf8')), 'hex'));
+  end loop;
+  begin
+    perform public.request_parent_permission('parent@test.local', encode(sha256('s9'), 'hex'), encode(sha256('a9'), 'hex'));
+    raise exception 'FAIL: a parent can be emailed without limit';
+  exception when raise_exception then
+    if sqlerrm like 'FAIL%' then raise; end if;
+  end;
+end $$;
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000ea11');
+do $$ begin
+  begin
+    perform public.join_academy(p_academy_id => 'academy-test-b');
+    raise exception 'FAIL: joined a gym without answering the age question';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000ea12');
+do $$ begin
+  begin
+    perform public.join_academy(p_academy_id => 'academy-test-b');
+    raise exception 'FAIL: a teen joined before their parent said yes';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+  if not public.answer_parent_permission('parent-link') then raise exception 'FAIL: the parent''s link does not open'; end if;
+  if public.parent_permission_status('teen-secret') <> 'waiting' then raise exception 'FAIL: opening the link counted as a yes'; end if;
+  if not public.answer_parent_permission('parent-link', true) then raise exception 'FAIL: the parent could not say yes'; end if;
+  if public.parent_permission_status('teen-secret') <> 'approved' then raise exception 'FAIL: the yes was not saved'; end if;
+  perform public.join_academy(p_academy_id => 'academy-test-b');
+end $$;
+-- One yes is for one account.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000ea13');
+do $$ begin
+  begin
+    perform public.join_academy(p_academy_id => 'academy-test-b');
+    raise exception 'FAIL: one parent''s yes worked for two accounts';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
 end $$;
 
 -- 14) Every table with row rules is readable by signed-in users where a rule
