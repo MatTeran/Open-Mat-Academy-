@@ -15,4 +15,7 @@ export const ACADEMY = {
 } as const;
 
 /** Coach Web address: gym sign-up, calendar files and check-in links. */
+export const PRIVACY_URL = 'https://my-gi.app/privacy';
+/** Until support@my-gi.app can receive mail. */
+export const HELP_EMAIL = 'valley.mat1@gmail.com';
 export const COACH_WEB_URL = process.env.EXPO_PUBLIC_COACH_WEB_URL ?? 'https://coach.my-gi.app';

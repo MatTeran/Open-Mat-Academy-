@@ -1,17 +1,20 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import {
   AppearanceSelector,
   Button,
   Card,
+  ProfileMenuGroup,
+  ProfileMenuRow,
   Screen,
   SettingToggleRow,
   Spacer,
   Text,
 } from '../../components';
 import { useAppTheme } from '../../hooks';
+import { HELP_EMAIL, PRIVACY_URL } from '../../lib/constants';
 import { useMembership } from '../../lib/providers/MembershipProvider';
 import { useProfile } from '../../lib/providers/ProfileProvider';
 import { useWorkouts } from '../../lib/providers/WorkoutProvider';
@@ -204,6 +207,36 @@ export function SettingsScreen({ navigation }: Props) {
           );
         })}
       </View>
+
+      <Spacer size="xl" />
+      <Text variant="subtitle">Help and privacy</Text>
+      <Spacer size="sm" />
+      <ProfileMenuGroup>
+        <ProfileMenuRow
+          icon="help-circle-outline"
+          label="Get help"
+          value={HELP_EMAIL}
+          onPress={() => void Linking.openURL(`mailto:${HELP_EMAIL}`).catch(() => undefined)}
+          showDivider
+        />
+        <ProfileMenuRow
+          icon="lock-closed-outline"
+          label="Privacy policy"
+          onPress={() => void Linking.openURL(PRIVACY_URL).catch(() => undefined)}
+        />
+      </ProfileMenuGroup>
+
+      <Spacer size="xl" />
+      <Text variant="subtitle">Account</Text>
+      <Spacer size="sm" />
+      <ProfileMenuGroup>
+        <ProfileMenuRow
+          icon="trash-outline"
+          label="Delete my account"
+          onPress={() => navigation.navigate('DeleteAccount')}
+        />
+      </ProfileMenuGroup>
+      <Spacer size="xl" />
     </Screen>
   );
 }

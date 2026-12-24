@@ -130,6 +130,24 @@ await test('Log: each technique is one row', async () => {
   must(box.height < 90, `row is ${Math.round(box.height)} px tall, so it is stacking`);
 });
 
+await test('Settings: delete my account explains, checks twice, and the sample gym stays', async () => {
+  await tab(/profile/i);
+  await page.getByRole('button', { name: /^Settings/ }).filter({ visible: true }).first().click();
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'Delete my account' }).filter({ visible: true }).last().click();
+  await page.getByText('Delete your account?').waitFor();
+  await page.waitForTimeout(500);
+  await shot('16-delete');
+  await page.getByRole('button', { name: 'Continue to delete' }).click();
+  const forever = page.getByRole('button', { name: 'Delete forever' });
+  must(await forever.isDisabled(), 'can delete without typing DELETE');
+  await page.locator('input').filter({ visible: true }).last().fill('delete');
+  await shot('16-delete-confirm');
+  await forever.click();
+  await page.getByText('This is the sample gym, so nothing was deleted.').waitFor();
+  await page.getByRole('button', { name: 'Done' }).filter({ visible: true }).last().click();
+  await page.waitForTimeout(600);
+});
 await test('Profile: adding a child with a kids belt works', async () => {
   await tab(/profile/i);
   await shot('07-profile');

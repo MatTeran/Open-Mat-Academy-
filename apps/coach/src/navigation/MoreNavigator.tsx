@@ -17,6 +17,7 @@ import { JourneyMemberScreen } from '../screens/journey/JourneyMemberScreen';
 import { JourneyScreen } from '../screens/journey/JourneyScreen';
 import { MediaLibraryScreen } from '../screens/media/MediaLibraryScreen';
 import { MediaUploadScreen } from '../screens/media/MediaUploadScreen';
+import { DeleteAccountScreen } from '../screens/more/DeleteAccountScreen';
 import { MoreScreen } from '../screens/more/MoreScreen';
 import { NotificationFormScreen } from '../screens/notifications/NotificationFormScreen';
 import { NotificationsScreen } from '../screens/notifications/NotificationsScreen';
@@ -36,6 +37,11 @@ export function MoreNavigator() {
         name="MoreHome"
         component={MoreScreen}
         options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="DeleteAccount"
+        component={DeleteAccountScreen}
+        options={{ title: '' }}
       />
       <Stack.Screen
         name="Announcements"

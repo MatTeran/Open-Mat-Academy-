@@ -41,6 +41,7 @@ export type ProfileStackParamList = {
   NotificationSettings: undefined;
   LinkedFamily: undefined;
   MyProgress: undefined;
+  DeleteAccount: undefined;
 };
 
 export type MainTabParamList = {

@@ -1381,6 +1381,114 @@ do $$ begin
   if not exists (select 1 from public.attendance where id = current_setting('test.row')::uuid and status = 'reserved') then raise exception 'FAIL: undo lost the booking'; end if;
 end $$;
 
+-- 20) Delete my account ---------------------------------------------------------
+reset role;
+select set_config('request.jwt.claims', '{}', true), set_config('request.jwt.claim.sub', '', true);
+insert into auth.users (id, email, aud, role, email_confirmed_at, raw_user_meta_data)
+select ('00000000-0000-0000-0000-00000000da0' || n)::uuid, 'del' || n || '@test.local', 'authenticated', 'authenticated', now(),
+       json_build_object('full_name', 'Delete Person' || n, 'age_group', 'adult')::jsonb
+from generate_series(1, 5) n;
+insert into public.academies (id, name) values ('academy-test-d', 'Delete Test Gym'), ('academy-test-e', 'Closing Test Gym');
+insert into public.academy_memberships (academy_id, user_id, role, status) values
+  ('academy-test-d', '00000000-0000-0000-0000-00000000da01', 'owner', 'active'),
+  ('academy-test-e', '00000000-0000-0000-0000-00000000da01', 'owner', 'active'),
+  ('academy-test-d', '00000000-0000-0000-0000-00000000da02', 'coach', 'active'),
+  ('academy-test-d', '00000000-0000-0000-0000-00000000da03', 'member', 'active'),
+  ('academy-test-e', '00000000-0000-0000-0000-00000000da04', 'member', 'active');
+insert into public.family_members (id, parent_user_id, academy_id, full_name, relationship)
+values ('00000000-0000-0000-0000-00000000da0f', '00000000-0000-0000-0000-00000000da03', 'academy-test-d', 'Delete Kid', 'Child');
+insert into public.coach_classes (id, title, date, start_time, end_time, instructor_id, instructor_name, capacity, academy_id, gi_type, level, audience)
+select '00000000-0000-0000-0000-00000000dac1', 'Delete class', current_date - 3, '18:00', '19:00',
+       '00000000-0000-0000-0000-00000000da02', 'Delete Person2', 20, 'academy-test-d', c.gi_type, c.level, c.audience
+from public.coach_classes c limit 1;
+insert into public.attendance (class_id, member_id, family_member_id, member_name, member_email, status, checked_in_at) values
+  ('00000000-0000-0000-0000-00000000dac1', '00000000-0000-0000-0000-00000000da03', null, 'Delete Person3', 'del3@test.local', 'present', now()),
+  ('00000000-0000-0000-0000-00000000dac1', null, '00000000-0000-0000-0000-00000000da0f', 'Delete Kid', null, 'present', now());
+insert into public.coach_notes (member_id, author_id, author_name, body, academy_id) values
+  ('00000000-0000-0000-0000-00000000da03', '00000000-0000-0000-0000-00000000da02', 'Delete Person2', 'About a student', 'academy-test-d'),
+  ('00000000-0000-0000-0000-00000000da01', '00000000-0000-0000-0000-00000000da02', 'Delete Person2', 'Stays until its student goes', 'academy-test-d');
+insert into public.promotion_history (member_id, type, belt, stripe, date, coach_id, coach_name, academy_id)
+values ('00000000-0000-0000-0000-00000000da01', 'stripe', 'white', 1, current_date, '00000000-0000-0000-0000-00000000da02', 'Delete Person2', 'academy-test-d');
+set local role authenticated;
+
+-- A student goes, with their kid. Head counts stay, names don't.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000da03');
+select public.delete_my_account();
+reset role;
+do $$ begin
+  if exists (select 1 from auth.users where id = '00000000-0000-0000-0000-00000000da03')
+     or exists (select 1 from public.family_members where full_name = 'Delete Kid')
+     or exists (select 1 from public.coach_notes where body = 'About a student') then
+    raise exception 'FAIL: something about a deleted student is still here';
+  end if;
+  if (select count(*) from public.attendance where class_id = '00000000-0000-0000-0000-00000000dac1' and member_name = 'Former member'
+      and member_id is null and family_member_id is null and member_email is null) <> 2 then
+    raise exception 'FAIL: head counts lost or still named';
+  end if;
+end $$;
+
+-- An owner has to say what happens to each gym, and can't hand one to just anybody.
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000da01');
+do $$ declare g jsonb; begin
+  if json_array_length(public.delete_account_info() -> 'gyms') <> 2 then raise exception 'FAIL: owner info: %', public.delete_account_info(); end if;
+  foreach g in array array['{}', '{"academy-test-d":"close"}',
+    '{"academy-test-d":"00000000-0000-0000-0000-00000000da05","academy-test-e":"close"}',
+    '{"academy-test-d":"00000000-0000-0000-0000-00000000da02","academy-test-e":"00000000-0000-0000-0000-00000000da04"}']::jsonb[] loop
+    begin
+      perform public.delete_my_account(g);
+      raise exception 'FAIL: an owner left with %', g;
+    exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+  end loop;
+end $$;
+do $$ declare v json; begin
+  v := public.delete_my_account('{"academy-test-d":"00000000-0000-0000-0000-00000000da02","academy-test-e":"close"}');
+  if v -> 'new_owners' -> 0 ->> 'email' <> 'del2@test.local' or v -> 'closed' -> 0 -> 'emails' ->> 0 <> 'del4@test.local' then
+    raise exception 'FAIL: who to email: %', v;
+  end if;
+end $$;
+-- The closed gym's student can't open it any more. A stranger can't run the clean-up.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000da04');
+do $$ begin
+  if public.is_academy_member('academy-test-e') or exists (select 1 from public.my_academy_memberships()) then
+    raise exception 'FAIL: a closed gym still opens';
+  end if;
+  begin
+    perform public.join_academy('academy-test-e');
+    raise exception 'FAIL: joined a closed gym';
+  exception when no_data_found then null; end;
+  begin
+    perform public.remove_closed_gyms();
+    raise exception 'FAIL: anyone can run the clean-up';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+-- The new owner leaves too: their classes and belts stay as "Former coach".
+select pg_temp.act_as('00000000-0000-0000-0000-00000000da02');
+do $$ begin
+  if not public.has_academy_role('academy-test-d', 'owner') then raise exception 'FAIL: the gym was not handed over'; end if;
+  perform public.delete_my_account('{"academy-test-d":"close"}');
+end $$;
+reset role;
+do $$ begin
+  if not exists (select 1 from public.coach_classes where id = '00000000-0000-0000-0000-00000000dac1' and instructor_name = 'Former coach' and instructor_id is null) then
+    raise exception 'FAIL: a class lost its history or kept a name';
+  end if;
+  -- A My Gi admin can't remove themselves by accident.
+  if public.remove_closed_gyms() <> 0 then raise exception 'FAIL: a gym closed today was removed'; end if;
+  update public.academies set closed_at = now() - interval '91 days' where id in ('academy-test-d', 'academy-test-e');
+  if public.remove_closed_gyms() <> 2 then raise exception 'FAIL: closed gyms stay after 90 days'; end if;
+  if exists (select 1 from public.coach_classes where academy_id = 'academy-test-d') then raise exception 'FAIL: a removed gym left classes behind'; end if;
+end $$;
+insert into public.platform_admins (user_id, role) values ('00000000-0000-0000-0000-00000000da05', 'support');
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000da05');
+do $$ begin
+  perform public.delete_my_account();
+  raise exception 'FAIL: a My Gi admin deleted themselves';
+exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end $$;
+reset role;
+
 -- 14) Every table with row rules is readable by signed-in users where a rule
 --     says so. Catches "permission denied" bugs that only appear on the live
 --     database, which doesn't grant new tables automatically.

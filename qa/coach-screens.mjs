@@ -220,6 +220,26 @@ await test('iPad check-in: only the coach PIN gets out', async () => {
 for (const name of ['Dashboard', 'Schedule', 'Members']) {
   await test(`Coach: ${name} opens`, async () => { await tab(new RegExp(name, 'i')); await shot(`coach-05-${name.toLowerCase()}`); });
 }
+await test('Coach: an owner deletes their account, choosing what happens to the gym', async () => {
+  await tab(/more/i);
+  await tap('Delete my account');
+  await see('Delete your account?');
+  await page.waitForTimeout(500);
+  await shot('coach-06-delete');
+  await tap('Continue to delete');
+  await see('You own Sample gym');
+  await shot('coach-06-delete-owner');
+  await tap('Choose a coach');
+  await tap('Hand the gym to Coach Kim');
+  await see('Coach Kim becomes the owner of Sample gym.');
+  const forever = page.getByRole('button', { name: 'Delete forever' }).filter({ visible: true }).last();
+  must(await forever.isDisabled(), 'can delete without typing DELETE');
+  await page.getByLabel('Type DELETE to confirm').or(page.locator('input')).filter({ visible: true }).last().fill('delete');
+  await shot('coach-06-delete-confirm');
+  await forever.click();
+  await see('This is the sample gym, so nothing was deleted.');
+  await tap('Done');
+});
 await test('Coach: no text is cut off', async () => must(clipped.size === 0, [...clipped].join(', ')));
 await test('Coach: no crashes while clicking through', async () => must(errors.length === 0, errors[0]));
 
