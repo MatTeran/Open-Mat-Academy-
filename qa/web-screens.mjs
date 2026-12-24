@@ -81,6 +81,13 @@ await test('Web: on a phone, coaches choose the app or the website', async () =>
   await open('/coach-invite/welcome', 'You’re on the team');
   await shot('welcome');
 });
+await test('Web: privacy policy is public and complete', async () => {
+  await context.clearCookies();
+  await open('/privacy', 'Privacy policy');
+  const words = await page.locator('main').innerText();
+  if (/\[[A-Z ]{4,}\]/.test(words)) throw new Error('a blank was left in the policy');
+  await shot('privacy');
+});
 await test('Web: new password needs a real reset link', async () => {
   await open('/auth/new-password', 'That link has expired');
 });
