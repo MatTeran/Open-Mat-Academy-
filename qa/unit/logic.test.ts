@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { sampleFrontDesk } from '../../apps/coach/src/lib/mocks/sampleFrontDesk';
 import { sampleKiosk } from '../../apps/coach/src/lib/mocks/sampleKiosk';
-import { formatClock, parseClock } from '../../apps/coach/src/utils/schedule';
+import { formatClock, parseClock } from '../../apps/coach/src/utils/clock';
 import { parseSignInLink } from '../../packages/shared/src/auth/signInLink';
 import { sampleProgress } from '../../lib/data/sampleGym';
 import { ACHIEVEMENT_BADGES, WEEKLY_CHALLENGES } from '../../lib/mocks/journey';
