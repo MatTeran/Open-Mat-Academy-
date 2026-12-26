@@ -17,7 +17,11 @@ export type ButtonVariant =
   | 'secondary'
   | 'ghost'
   | 'reserved'
-  | 'outlineGold';
+  | 'outlineGold'
+  | 'danger';
+
+/** Dark enough for white text in both themes. */
+const DANGER = '#C62828';
 
 export interface ButtonProps extends Omit<PressableProps, 'children'> {
   label: string;
@@ -63,6 +67,10 @@ export function Button({
       backgroundColor: 'transparent',
       borderColor: 'transparent',
     },
+    danger: {
+      backgroundColor: DANGER,
+      borderColor: DANGER,
+    },
   } as const;
 
   const labelByVariant = {
@@ -71,6 +79,7 @@ export function Button({
     outlineGold: { color: colors.goldAccent },
     secondary: { color: colors.text },
     ghost: { color: colors.goldAccent },
+    danger: { color: '#FFFFFF' },
   } as const;
 
   return (
@@ -95,6 +104,7 @@ export function Button({
               resolvedVariant === 'primaryGold' && {
                 backgroundColor: colors.goldPressed,
               },
+            isDisabled && resolvedVariant === 'danger' && !loading && { opacity: 0.45 },
             isDisabled &&
               resolvedVariant === 'primaryGold' && {
                 backgroundColor: colors.goldTintSurface,
@@ -106,9 +116,11 @@ export function Button({
             <View style={styles.loadingRow}>
               <ActivityIndicator
                 color={
-                  resolvedVariant === 'primaryGold'
-                    ? colors.primaryBackground
-                    : colors.goldAccent
+                  resolvedVariant === 'danger'
+                    ? '#FFFFFF'
+                    : resolvedVariant === 'primaryGold'
+                      ? colors.primaryBackground
+                      : colors.goldAccent
                 }
               />
               <Text

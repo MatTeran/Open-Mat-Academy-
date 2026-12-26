@@ -1,7 +1,7 @@
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import {
   Button,
@@ -147,10 +147,7 @@ export function MoreScreen({ navigation }: Props) {
         <Text variant="subtitle">{user?.fullName ?? 'Coach'}</Text>
         <Text variant="caption" muted>
           {user?.email}
-          {isGuest ? ' · Guest demo' : ''}
-        </Text>
-        <Text variant="caption" gold>
-          Role prepared for coach permissions
+          {isGuest ? ' · Sample gym' : ''}
         </Text>
       </Card>
 
@@ -181,7 +178,23 @@ export function MoreScreen({ navigation }: Props) {
       </View>
 
       <Spacer size="xl" />
+      <Text variant="subtitle">Help and privacy</Text>
+      <Spacer size="sm" />
+      <Button
+        label="Get help"
+        variant="secondary"
+        onPress={() => void Linking.openURL('mailto:valley.mat1@gmail.com').catch(() => undefined)}
+      />
+      <Spacer size="sm" />
+      <Button
+        label="Privacy policy"
+        variant="secondary"
+        onPress={() => void Linking.openURL('https://my-gi.app/privacy').catch(() => undefined)}
+      />
+      <Spacer size="xl" />
       <Button label="Sign Out" variant="secondary" onPress={() => signOut()} />
+      <Spacer size="sm" />
+      <Button label="Delete my account" variant="ghost" onPress={() => navigation.navigate('DeleteAccount')} />
       <Spacer size="xl" />
     </Screen>
   );

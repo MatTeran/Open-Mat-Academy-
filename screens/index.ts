@@ -12,6 +12,7 @@ export { AchievementGalleryScreen } from './achievements/AchievementGalleryScree
 export { JourneyScreen } from './journey/JourneyScreen';
 export { HomeScreen } from './main/HomeScreen';
 export { ScheduleScreen } from './main/ScheduleScreen';
+export { DeleteAccountScreen } from './profile/DeleteAccountScreen';
 export { AttendanceScreen } from './profile/AttendanceScreen';
 export { MyProgressScreen } from './profile/MyProgressScreen';
 export { BeltRankScreen } from './profile/BeltRankScreen';

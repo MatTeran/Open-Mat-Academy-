@@ -65,7 +65,7 @@ export default function PrivacyPage() {
         <header className="space-y-5">
           <Image src="/sign-logo.png" alt="My Gi" width={72} height={72} className="rounded-2xl" priority />
           <h1 className="font-display text-4xl leading-tight tracking-tight text-white sm:text-5xl">Privacy policy</h1>
-          <p>Last updated December 23, 2026</p>
+          <p>Last updated December 24, 2026</p>
           <p className="rounded-2xl border border-line bg-surface px-5 py-4">
             <B>Draft, pending legal review.</B> This describes how My Gi handles information today. The wording may change
             after review.
@@ -192,8 +192,11 @@ export default function PrivacyPage() {
               <B>See and correct</B> your profile and family information in the app.
             </li>
             <li>
-              <B>Download a copy</B> of your information, or <B>delete your account</B>, by emailing <Mail />. We respond
-              within 30 days. Deleting your account removes you from every gym on My Gi.
+              <B>Download a copy</B> of your information by emailing <Mail />. We respond within 30 days.
+            </li>
+            <li>
+              <B>Delete your account</B> in the app: Settings in My Gi, or More in My Gi Coach. It happens right away. You
+              can also email <Mail />. Deleting your account removes you from every gym on My Gi.
             </li>
             <li>
               <B>Leave a gym</B> by asking the gym or emailing us.
@@ -218,11 +221,11 @@ export default function PrivacyPage() {
           <List>
             <li>
               <B>How long we keep it.</B> We keep your information while your account is active. After you delete your
-              account, we delete or anonymize it within 30 days, except records we must keep by law (such as payment
-              records, usually up to 7 years) and backups, which roll off within 30 days.
+              account, we delete it or remove your name from it right away, except records we must keep by law (such as
+              payment records, usually up to 7 years) and backups, which roll off within 30 days.
             </li>
             <li>
-              <B>When a gym leaves My Gi,</B> we delete its member information 90 days after its subscription ends, unless
+              <B>When a gym leaves My Gi,</B> we delete its records 90 days after it closes its account, unless
               the gym asks us to delete it sooner or to export it.
             </li>
             <li>

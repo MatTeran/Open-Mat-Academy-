@@ -40,6 +40,7 @@ export type MembersStackParamList = {
 
 export type MoreStackParamList = {
   MoreHome: undefined;
+  DeleteAccount: undefined;
   Announcements: undefined;
   AnnouncementForm: { announcementId?: string } | undefined;
   CommandCenter: undefined;

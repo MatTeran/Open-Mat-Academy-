@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { cleanTokenHash, commandCenterLink, linkTarget, passwordProblem } from '../lib/auth/confirmLink';
+import { accountDeletedEmail, gymClosedEmail, newOwnerEmail } from '../lib/email/accountDeleted';
 import { coachInviteHtml, coachInviteSubject, coachInviteText } from '../lib/email/coachInvite';
 import { parentPermissionHtml, parentPermissionText } from '../lib/email/parentPermission';
 import { safeNext } from '../lib/gym-signup';
@@ -26,6 +27,20 @@ describe('coach invite email', () => {
     expect(html).not.toContain('<img src=x');
     expect(html).not.toContain('href="https://evil.test"');
     expect(coachInviteSubject({ gym: 'A\r\nBcc: x@evil.test', inviter: null })).not.toMatch(/[\r\n]/);
+  });
+});
+
+describe('account deleted emails', () => {
+  it('says what happened and that dues are separate', () => {
+    expect(accountDeletedEmail().html).toContain('gym membership or dues');
+    expect(newOwnerEmail('209 Jiu Jitsu').subject).toBe('You now own 209 Jiu Jitsu on My Gi');
+  });
+  it('treats gym names as text', () => {
+    const name = '<img src=x>\r\nBcc: x@evil.test';
+    for (const email of [newOwnerEmail(name), gymClosedEmail(name)]) {
+      expect(email.html).not.toContain('<img src=x>');
+      expect(email.subject).not.toMatch(/[\r\n]/);
+    }
   });
 });
 
