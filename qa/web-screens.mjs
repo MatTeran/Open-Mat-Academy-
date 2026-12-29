@@ -131,8 +131,8 @@ await test('Web: a class on two days, then change and cancel it', async () => {
   await shot('class-new');
   await page.getByRole('button', { name: 'Add class' }).click();
   await page.waitForURL(/\/schedule$/);
-  await page.getByText('Little Lions').first().waitFor();
-  const link = page.locator('a[href^="/schedule/class-"]').first();
+  await page.goto(`${site}/schedule?view=list`);
+  const link = page.getByRole('row').filter({ hasText: 'Little Lions' }).first().getByRole('link', { name: 'Roster' });
   await page.goto(`${site}${await link.getAttribute('href')}`);
   await page.getByText('Every week').first().waitFor();
   const roster = page.url();
