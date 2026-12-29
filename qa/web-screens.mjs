@@ -107,6 +107,19 @@ await test('Web: new password page', async () => {
   await open('/auth/done?from=member-app&did=password', 'Your new password is saved');
   await shot('done');
 });
+await test('Web: owner invites a coach from Staff', async () => {
+  await context.clearCookies();
+  await page.goto(`${site}/login`);
+  await page.getByRole('button').first().click();
+  await page.waitForURL(/command-center/);
+  await open('/settings/staff', 'Invite a coach');
+  await page.getByLabel('Coach’s email').fill('new.coach@example.com');
+  await page.getByRole('button', { name: 'Send invite' }).click();
+  await page.getByRole('heading', { name: 'Waiting to join' }).waitFor({ timeout: 10000 });
+  await shot('staff');
+  await page.getByRole('button', { name: 'Cancel invite' }).first().click();
+  await page.getByText('Invite cancelled').waitFor();
+});
 await test('Web: a class on two days, then change and cancel it', async () => {
   await open('/schedule/new', 'New class');
   await page.getByLabel('Class name').fill('Little Lions');
@@ -134,19 +147,6 @@ await test('Web: a class on two days, then change and cancel it', async () => {
   await shot('class-cancel');
   await page.getByRole('button', { name: /^Every class from/ }).click();
   await page.waitForURL(/\/schedule$/);
-});
-await test('Web: owner invites a coach from Staff', async () => {
-  await context.clearCookies();
-  await page.goto(`${site}/login`);
-  await page.getByRole('button').first().click();
-  await page.waitForURL(/command-center/);
-  await open('/settings/staff', 'Invite a coach');
-  await page.getByLabel('Coach’s email').fill('new.coach@example.com');
-  await page.getByRole('button', { name: 'Send invite' }).click();
-  await page.getByRole('heading', { name: 'Waiting to join' }).waitFor({ timeout: 10000 });
-  await shot('staff');
-  await page.getByRole('button', { name: 'Cancel invite' }).first().click();
-  await page.getByText('Invite cancelled').waitFor();
 });
 await browser.close();
 process.exit(failed ? 1 : 0);
