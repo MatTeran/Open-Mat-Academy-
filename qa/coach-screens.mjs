@@ -244,6 +244,7 @@ await test('Coach: a class on three days is added once', async () => {
   await see('Pick at least one day.');
   for (const day of ['Monday', 'Wednesday', 'Friday']) await page.getByRole('button', { name: day, exact: true }).filter({ visible: true }).click();
   await see('Every Monday, Wednesday and Friday');
+  must(!(await page.getByText('Pick at least one day.').filter({ visible: true }).count()), 'the message stays after picking days');
   await page.waitForTimeout(400);
   await shot('coach-10-new-class');
   await tap('More options');

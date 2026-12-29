@@ -107,6 +107,34 @@ await test('Web: new password page', async () => {
   await open('/auth/done?from=member-app&did=password', 'Your new password is saved');
   await shot('done');
 });
+await test('Web: a class on two days, then change and cancel it', async () => {
+  await open('/schedule/new', 'New class');
+  await page.getByLabel('Class name').fill('Little Lions');
+  await page.getByRole('button', { name: 'Add class' }).click();
+  await page.getByText('Pick at least one day.').first().waitFor();
+  await page.getByRole('button', { name: 'Tuesday' }).click();
+  await page.getByRole('button', { name: 'Thursday' }).click();
+  await page.getByText('Every Tuesday and Thursday, until you stop it.').waitFor();
+  await shot('class-new');
+  await page.getByRole('button', { name: 'Add class' }).click();
+  await page.waitForURL(/\/schedule$/);
+  await page.getByText('Little Lions').first().waitFor();
+  const link = page.locator('a[href^="/schedule/class-"]').first();
+  await page.goto(`${site}${await link.getAttribute('href')}`);
+  await page.getByText('Every week').first().waitFor();
+  const roster = page.url();
+  await page.goto(`${roster}/edit`);
+  await page.getByText('Change which classes?').waitFor();
+  await shot('class-change');
+  await page.getByLabel('Class name').fill('Big Lions');
+  await page.getByRole('button', { name: /^Every class from/ }).click();
+  await page.getByRole('heading', { name: 'Big Lions' }).waitFor();
+  await page.goto(`${roster}/cancel`);
+  await page.getByText('Cancel which classes?').waitFor();
+  await shot('class-cancel');
+  await page.getByRole('button', { name: /^Every class from/ }).click();
+  await page.waitForURL(/\/schedule$/);
+});
 await test('Web: owner invites a coach from Staff', async () => {
   await context.clearCookies();
   await page.goto(`${site}/login`);

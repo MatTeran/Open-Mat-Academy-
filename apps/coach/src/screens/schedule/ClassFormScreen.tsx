@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -78,6 +78,9 @@ export function ClassFormScreen({ navigation, route }: Props) {
   const [asking, setAsking] = useState<CreateClassInput | null>(null);
 
   const repeats = !existing && weekly;
+
+  // The message goes away as soon as they fix something.
+  useEffect(() => setError(null), [title, startTime, endTime, instructorName, weekly, days, date, capacity]);
   // An untouched day keeps its exact date, even one in the past.
   const day = existing && date === formatDay(existing.date) ? existing.date : parseDay(date, today);
 
