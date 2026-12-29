@@ -47,7 +47,7 @@ export function TvSetupScreen() {
       <View style={[styles.other, { borderColor: colors.border }]}>
         <Text variant="subtitle">Using an iPad instead?</Text>
         <Text variant="body" muted>
-          Open this app on the iPad, then Digital Check-In, then Set up iPad check-in. Students can scan the code or
+          Open this app on the iPad, then Check-in, then Set up iPad check-in. Students can scan the code or
           tap their name.
         </Text>
       </View>

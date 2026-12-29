@@ -5,7 +5,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import {
   Button,
   Card,
-  IconBadge,
   Input,
   Screen,
   Spacer,
@@ -111,24 +110,6 @@ export function MembersScreen({ navigation }: Props) {
         </View>
       </View>
 
-      <Spacer size="md" />
-      <Pressable
-        onPress={() =>
-          navigation.getParent()?.navigate('More', { screen: 'Journey' })
-        }
-        style={[
-          styles.journeyLink,
-          { backgroundColor: colors.goldMuted, borderColor: colors.goldAccent },
-        ]}
-      >
-        <IconBadge name="map-outline" tint={colors.highlightGold} />
-        <View style={styles.journeyCopy}>
-          <Text variant="subtitle">Member Journey</Text>
-          <Text variant="caption" muted>
-            Read-only XP · streaks · achievements
-          </Text>
-        </View>
-      </Pressable>
 
       <Spacer size="lg" />
       <Input
@@ -237,18 +218,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radii.lg,
     padding: spacing.md,
-    gap: 2,
-  },
-  journeyLink: {
-    borderWidth: 1,
-    borderRadius: radii.lg,
-    padding: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  journeyCopy: {
-    flex: 1,
     gap: 2,
   },
   list: {

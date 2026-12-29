@@ -86,7 +86,6 @@ export function DashboardScreen({ navigation }: Props) {
     overview,
     quickCards,
     quickActions,
-    activity,
     classes,
     refresh,
     isLive,
@@ -117,9 +116,6 @@ export function DashboardScreen({ navigation }: Props) {
 
   const handleQuickAction = (id: CoachQuickActionId) => {
     switch (id) {
-      case 'openCommandCenter':
-        navigateTab(navigation, 'More', { screen: 'CommandCenter' });
-        break;
       case 'manageCheckIn':
         navigation.navigate('CheckIn', {
           classId: todaysClasses[0]?.id,
@@ -133,9 +129,6 @@ export function DashboardScreen({ navigation }: Props) {
         break;
       case 'manageMembers':
         navigateTab(navigation, 'Members');
-        break;
-      case 'uploadTechnique':
-        navigation.getParent()?.navigate('CreateModal');
         break;
       default:
         break;
@@ -332,19 +325,6 @@ export function DashboardScreen({ navigation }: Props) {
 
       <Spacer size="lg" />
 
-      <SectionHeader title="Academy Activity" subtitle="Recent movement" />
-      <View style={styles.list}>
-        {activity.map((item, index) => (
-          <FadeInItem key={item.id} index={index}>
-            <Card elevated>
-              <Text variant="subtitle">{item.title}</Text>
-              <Text variant="caption" muted>
-                {item.subtitle}
-              </Text>
-            </Card>
-          </FadeInItem>
-        ))}
-      </View>
       <Spacer size="xl" />
     </Screen>
   );

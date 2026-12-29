@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
-import type { AttendanceStatus } from '@openmat/shared/types';
+import type { AttendanceStatus, CoachClass, CreateClassInput } from '@openmat/shared/types';
 
 import { requireCoachSession } from '@/lib/auth/session';
 import { permissions } from '@/lib/auth/permissions';
@@ -115,7 +115,12 @@ export async function updateAttendanceStatusAction(formData: FormData) {
 export async function cancelClassAction(formData: FormData) {
   const classId = String(formData.get('classId') ?? '');
   const { session, data, cls } = await requireClassAccess(classId);
-  await data.classes.cancel(classId);
+  const everyLater = formData.get('scope') === 'all' && Boolean(cls.seriesId);
+  if (everyLater) {
+    await data.classes.stopFrom(classId);
+  } else {
+    await data.classes.cancel(classId);
+  }
   revalidatePath('/schedule');
   revalidatePath('/check-in');
   await recordAudit({
@@ -126,60 +131,104 @@ export async function cancelClassAction(formData: FormData) {
     targetType: 'class',
     targetId: classId,
     previous: { status: 'scheduled' },
-    next: { status: 'cancelled' },
+    next: { status: 'cancelled', every_later_class: everyLater },
   });
   redirect('/schedule');
 }
 
-export async function createClassAction(formData: FormData) {
+export interface ClassFormState {
+  error?: string;
+}
+
+/** The class as typed in the form, or what's wrong with it. */
+function readClass(formData: FormData): CreateClassInput | string {
+  const text = (name: string) => String(formData.get(name) ?? '').trim();
+  const level = text('level') as CreateClassInput['level'];
+  const input: CreateClassInput = {
+    title: text('title'),
+    date: text('date') || text('today'),
+    startTime: text('startTime').slice(0, 5),
+    endTime: text('endTime').slice(0, 5),
+    instructorName: text('instructorName'),
+    giType: (text('giType') || 'gi') as CreateClassInput['giType'],
+    level: level || 'adult_bjj',
+    audience: (text('audience') || 'adults') as CreateClassInput['audience'],
+    capacity: Number(text('capacity') || 20),
+    isOpenMat: level === 'open_mat',
+    isSeminar: level === 'seminar',
+    recurrence: 'none',
+  };
+  if (!input.title) return 'Give the class a name.';
+  if (!input.instructorName) return 'Who’s teaching?';
+  if (!/^\d\d:\d\d$/.test(input.startTime) || !/^\d\d:\d\d$/.test(input.endTime)) return 'Pick a start and end time.';
+  if (input.endTime <= input.startTime) return 'The class has to end after it starts.';
+  if (!/^\d{4}-\d\d-\d\d$/.test(input.date)) return 'Pick a day.';
+  if (!Number.isInteger(input.capacity) || input.capacity < 1) return 'Class size has to be a number above zero.';
+  return input;
+}
+
+const NOT_SAVED = 'That didn’t save. Please try again.';
+
+export async function createClassAction(_state: ClassFormState, formData: FormData): Promise<ClassFormState> {
   const session = await requireCoachSession();
   if (!permissions.canManageClasses(session.user)) {
     throw new Error('Not authorized.');
   }
-  const data = await getCoachWebDataFor(session);
-  const created = await data.classes.create(
-    {
-      title: String(formData.get('title') ?? ''),
-      description: String(formData.get('description') ?? ''),
-      date: String(formData.get('date') ?? ''),
-      startTime: String(formData.get('startTime') ?? ''),
-      endTime: String(formData.get('endTime') ?? ''),
-      instructorName: String(formData.get('instructorName') ?? session.user.fullName ?? 'Coach'),
-      giType: String(formData.get('giType') ?? 'gi') as
-        | 'gi'
-        | 'no_gi'
-        | 'gi_no_gi'
-        | 'none',
-      level: String(formData.get('level') ?? 'adult_bjj') as
-        | 'adult_bjj'
-        | 'youth_bjj'
-        | 'pee_wee_bjj'
-        | 'womens_bjj'
-        | 'boxing'
-        | 'muay_thai'
-        | 'wrestling'
-        | 'peak_performance'
-        | 'taekwondo'
-        | 'open_mat'
-        | 'seminar',
-      audience: String(formData.get('audience') ?? 'adults') as
-        | 'kids'
-        | 'adults'
-        | 'all',
-      capacity: Number(formData.get('capacity') ?? 20),
-      recurrence: String(formData.get('recurrence') ?? 'none') as
-        | 'none'
-        | 'daily'
-        | 'weekly'
-        | 'biweekly',
-      isOpenMat: formData.get('isOpenMat') === 'on',
-    },
-    {
-      instructorId: session.user.id,
-      academyId: session.academyId,
-      locationId: session.locationId,
-    },
-  );
+  const input = readClass(formData);
+  if (typeof input === 'string') {
+    return { error: input };
+  }
+  const weekly = formData.get('repeat') === 'weekly';
+  const days = formData.getAll('days').map(Number).filter((day) => day >= 1 && day <= 7);
+  if (weekly && days.length === 0) {
+    return { error: 'Pick at least one day.' };
+  }
+  const meta = {
+    instructorId: session.user.id,
+    academyId: session.academyId,
+    locationId: session.locationId,
+  };
+  try {
+    const data = await getCoachWebDataFor(session);
+    if (weekly) {
+      await data.classes.createWeekly(input, days, meta);
+    } else {
+      await data.classes.create(input, meta);
+    }
+  } catch (error) {
+    console.error('[coach-web] adding a class failed', error);
+    return { error: NOT_SAVED };
+  }
   revalidatePath('/schedule');
-  redirect(`/schedule/${created.id}`);
+  redirect('/schedule');
+}
+
+export async function updateClassAction(_state: ClassFormState, formData: FormData): Promise<ClassFormState> {
+  const classId = String(formData.get('classId') ?? '');
+  const { data, cls } = await requireClassAccess(classId);
+  const input = readClass(formData);
+  if (typeof input === 'string') {
+    return { error: input };
+  }
+  // Only what changed, so other days keep their own edits.
+  const changes = Object.fromEntries(
+    Object.entries(input).filter(([key, value]) => key !== 'recurrence' && value !== cls[key as keyof CoachClass]),
+  ) as Partial<CreateClassInput>;
+  const everyLater = formData.get('scope') === 'all' && Boolean(cls.seriesId);
+  if (everyLater && changes.date) {
+    return { error: 'To move one class to another day, choose “Just” that day.' };
+  }
+  try {
+    if (everyLater) {
+      await data.classes.updateFrom(classId, changes);
+    } else if (Object.keys(changes).length > 0) {
+      await data.classes.update(classId, changes);
+    }
+  } catch (error) {
+    console.error('[coach-web] changing a class failed', error);
+    return { error: NOT_SAVED };
+  }
+  revalidatePath('/schedule');
+  revalidatePath(`/schedule/${classId}`);
+  redirect(`/schedule/${classId}`);
 }

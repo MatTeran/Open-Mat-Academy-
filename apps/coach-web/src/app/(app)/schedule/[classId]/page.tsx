@@ -1,13 +1,18 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import {
-  cancelClassAction,
-  updateAttendanceStatusAction,
-} from '@/lib/actions/schedule';
+import { formatDay } from '@openmat/shared/data';
+
+import { updateAttendanceStatusAction } from '@/lib/actions/schedule';
 import { DataUnavailable } from '@/components/feedback/DataUnavailable';
 import { getCoachWebData } from '@/lib/data';
 import { safeLoad } from '@/lib/data/safe-load';
+
+/** "17:30" → "5:30 PM" */
+function clock(time: string) {
+  const [hour, minute] = time.split(':');
+  return `${Number(hour) % 12 || 12}:${minute} ${Number(hour) >= 12 ? 'PM' : 'AM'}`;
+}
 
 export default async function ClassRosterPage({
   params,
@@ -40,7 +45,9 @@ export default async function ClassRosterPage({
           <p className="text-xs uppercase tracking-[0.2em] text-gold">Roster</p>
           <h1 className="font-display text-3xl text-white">{classItem.title}</h1>
           <p className="text-sm text-mute">
-            {classItem.date} · {classItem.startTime}–{classItem.endTime} ·{' '}
+            {formatDay(classItem.date)} · {clock(classItem.startTime)} to {clock(classItem.endTime)} ·{' '}
+            {classItem.seriesId ? 'Every week · ' : ''}
+            {classItem.status === 'cancelled' ? 'Cancelled · ' : ''}
             {classItem.instructorName}
           </p>
         </div>
@@ -57,15 +64,14 @@ export default async function ClassRosterPage({
           >
             Edit
           </Link>
-          <form action={cancelClassAction}>
-            <input type="hidden" name="classId" value={classId} />
-            <button
-              type="submit"
+          {classItem.status !== 'cancelled' ? (
+            <Link
+              href={`/schedule/${classId}/cancel`}
               className="rounded-xl border border-red-500/40 px-3 py-2 text-sm text-red-300"
             >
               Cancel class
-            </button>
-          </form>
+            </Link>
+          ) : null}
         </div>
       </header>
 

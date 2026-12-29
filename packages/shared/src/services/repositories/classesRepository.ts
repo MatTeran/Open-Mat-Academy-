@@ -3,6 +3,7 @@ import type {
   CreateClassInput,
   UpdateClassInput,
 } from '../../types';
+import { weeklyDates } from '../../data/classDays';
 import {
   getSupabaseClient,
   isSupabaseConfigured,
@@ -24,12 +25,25 @@ export interface ClassesRepository {
   update(id: string, input: UpdateClassInput): Promise<CoachClass | null>;
   cancel(id: string): Promise<CoachClass | null>;
   duplicate(id: string, date?: string): Promise<CoachClass | null>;
+  /** Adds a class on these days (1 = Monday) every week until it's stopped. */
+  createWeekly(
+    input: CreateClassInput,
+    days: number[],
+    meta: { instructorId: string; academyId: string; locationId?: string | null },
+  ): Promise<CoachClass[]>;
+  /** Changes this class and every later one of the same weekly class. */
+  updateFrom(id: string, input: UpdateClassInput): Promise<void>;
+  /** Stops a weekly class from this day on. */
+  stopFrom(id: string): Promise<void>;
+  /** Tops the schedule up so weekly classes never run out. */
+  keepGoing(academyId: string): Promise<void>;
 }
 
 export function createMemoryClassesRepository(
   seed: CoachClass[] = [],
 ): ClassesRepository {
   let classes = [...seed];
+  let made = 0;
 
   return {
     async list(params) {
@@ -56,7 +70,7 @@ export function createMemoryClassesRepository(
     async create(input, meta) {
       const now = new Date().toISOString();
       const created: CoachClass = {
-        id: `class-${Date.now()}`,
+        id: `class-${Date.now()}-${(made += 1)}`,
         title: input.title.trim(),
         description: input.description?.trim(),
         date: input.date,
@@ -153,7 +167,7 @@ export function createMemoryClassesRepository(
           capacity: source.capacity,
           isOpenMat: source.isOpenMat,
           isSeminar: source.isSeminar,
-          recurrence: source.recurrence,
+          recurrence: 'none',
         },
         {
           instructorId: source.instructorId,
@@ -161,6 +175,55 @@ export function createMemoryClassesRepository(
         },
       );
     },
+    async createWeekly(input, days, meta) {
+      const seriesId = `series-${Date.now()}-${(made += 1)}`;
+      const added: CoachClass[] = [];
+      for (const date of weeklyDates(days, input.date)) {
+        const created = await this.create({ ...input, date, recurrence: 'weekly' }, meta);
+        added.push({ ...created, seriesId });
+      }
+      const ids = new Set(added.map((item) => item.id));
+      classes = [...classes.filter((item) => !ids.has(item.id)), ...added];
+      return added;
+    },
+    async updateFrom(id, input) {
+      const from = classes.find((item) => item.id === id);
+      if (!from?.seriesId) return;
+      const { date: _day, ...changes } = input;
+      for (const item of classes) {
+        if (item.seriesId === from.seriesId && item.date >= from.date && item.status === 'scheduled') {
+          await this.update(item.id, changes);
+        }
+      }
+    },
+    async stopFrom(id) {
+      const from = classes.find((item) => item.id === id);
+      if (!from?.seriesId) return;
+      const now = new Date().toISOString();
+      classes = classes.flatMap((item) => {
+        if (item.seriesId !== from.seriesId || item.date < from.date) return [item];
+        const booked = item.reservedCount + item.checkedInCount + item.waitlistCount > 0;
+        return booked ? [{ ...item, status: 'cancelled' as const, cancelledAt: now }] : [];
+      });
+    },
+    async keepGoing() {},
+  };
+}
+
+/** The weekly-class functions take the same names as the table's columns. */
+function classColumns(input: UpdateClassInput): Record<string, unknown> {
+  return {
+    title: input.title,
+    description: input.description,
+    start_time: input.startTime,
+    end_time: input.endTime,
+    instructor_name: input.instructorName,
+    gi_type: input.giType,
+    level: input.level,
+    audience: input.audience,
+    capacity: input.capacity,
+    is_open_mat: input.isOpenMat,
+    is_seminar: input.isSeminar,
   };
 }
 
@@ -186,6 +249,7 @@ function mapRow(row: Record<string, unknown>): CoachClass {
     isOpenMat: Boolean(row.is_open_mat),
     isSeminar: Boolean(row.is_seminar),
     recurrence: (row.recurrence as CoachClass['recurrence']) ?? 'none',
+    seriesId: (row.series_id as string | null | undefined) ?? null,
     academyId: String(row.academy_id),
     locationId: (row.location_id as string | null | undefined) ?? null,
     createdAt: String(row.created_at),
@@ -351,13 +415,55 @@ export function createSupabaseClassesRepository(
           capacity: source.capacity,
           isOpenMat: source.isOpenMat,
           isSeminar: source.isSeminar,
-          recurrence: source.recurrence,
+          recurrence: 'none',
         },
         {
           instructorId: source.instructorId,
           academyId: source.academyId,
         },
       );
+    },
+    async createWeekly(input, days, meta) {
+      const client = getClient();
+      if (!client) {
+        throw new Error('Supabase is not configured.');
+      }
+      const { data, error } = await client.rpc('create_weekly_class', {
+        p_academy_id: meta.academyId,
+        p_days: days,
+        p_start: input.date,
+        p_class: { ...classColumns(input), location_id: meta.locationId ?? null },
+      });
+      if (error) {
+        throw error;
+      }
+      return ((data ?? []) as Record<string, unknown>[]).map(mapRow);
+    },
+    async updateFrom(id, input) {
+      const client = getClient();
+      if (!client) {
+        throw new Error('Supabase is not configured.');
+      }
+      const { error } = await client.rpc('change_weekly_class', { p_class_id: id, p_changes: classColumns(input) });
+      if (error) {
+        throw error;
+      }
+    },
+    async stopFrom(id) {
+      const client = getClient();
+      if (!client) {
+        throw new Error('Supabase is not configured.');
+      }
+      const { error } = await client.rpc('stop_weekly_class', { p_class_id: id });
+      if (error) {
+        throw error;
+      }
+    },
+    async keepGoing(academyId) {
+      const { error } = (await getClient()?.rpc('keep_classes_going', { p_academy_id: academyId })) ?? {};
+      if (error) {
+        throw error;
+      }
     },
   };
 }

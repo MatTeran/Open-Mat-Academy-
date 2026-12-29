@@ -598,28 +598,14 @@ export const QUICK_CARDS: CoachQuickCard[] = [
   {
     id: 'announcements',
     title: 'Announcements',
-    subtitle: 'Live in community',
+    subtitle: 'Students can see these',
     value: '2',
     icon: 'megaphone',
     tint: '#F5F5F5',
   },
-  {
-    id: 'academyActivity',
-    title: 'Academy Activity',
-    subtitle: 'Last 24 hours',
-    value: '18',
-    icon: 'pulse',
-    tint: '#A78BFA',
-  },
 ];
 
 export const QUICK_ACTIONS: CoachQuickAction[] = [
-  {
-    id: 'openCommandCenter',
-    label: 'Command Center',
-    icon: 'pulse',
-    tint: '#F5F5F5',
-  },
   {
     id: 'manageCheckIn',
     label: 'Manage Check-In',
@@ -644,19 +630,13 @@ export const QUICK_ACTIONS: CoachQuickAction[] = [
     icon: 'people-outline',
     tint: '#22C55E',
   },
-  {
-    id: 'uploadTechnique',
-    label: 'Upload Technique',
-    icon: 'videocam-outline',
-    tint: '#FB7185',
-  },
 ];
 
 export const CREATE_SHEET_ACTIONS: CreateSheetAction[] = [
   {
     id: 'newClass',
     title: 'New Class',
-    subtitle: 'Schedule a class or open mat',
+    subtitle: 'One time or every week',
     icon: 'calendar-outline',
     tint: '#FFFFFF',
     available: true,
@@ -664,33 +644,9 @@ export const CREATE_SHEET_ACTIONS: CreateSheetAction[] = [
   {
     id: 'announcement',
     title: 'Announcement',
-    subtitle: 'Post to the community feed',
+    subtitle: 'Post news to your students',
     icon: 'megaphone-outline',
     tint: '#F5F5F5',
-    available: true,
-  },
-  {
-    id: 'event',
-    title: 'Event',
-    subtitle: 'Seminar, competition, or academy gathering',
-    icon: 'ticket-outline',
-    tint: '#38BDF8',
-    available: true,
-  },
-  {
-    id: 'challenge',
-    title: 'Challenge',
-    subtitle: 'Weekly or monthly member challenge',
-    icon: 'trophy-outline',
-    tint: '#A78BFA',
-    available: true,
-  },
-  {
-    id: 'technique',
-    title: 'Technique',
-    subtitle: 'Upload to the technique library',
-    icon: 'videocam-outline',
-    tint: '#FB7185',
     available: true,
   },
 ];

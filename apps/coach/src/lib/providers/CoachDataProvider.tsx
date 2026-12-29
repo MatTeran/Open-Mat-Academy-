@@ -102,6 +102,11 @@ interface CoachDataContextValue {
   updateClass: (id: string, input: UpdateClassInput) => Promise<CoachClass | null>;
   cancelClass: (id: string) => Promise<CoachClass | null>;
   duplicateClass: (id: string, date?: string) => Promise<CoachClass | null>;
+  /** One class on several days (1 = Monday), every week until it's stopped. */
+  createWeeklyClass: (input: CreateClassInput, days: number[]) => Promise<CoachClass[]>;
+  /** This class and every later one of the same weekly class. */
+  updateClassesFrom: (id: string, input: UpdateClassInput) => Promise<void>;
+  stopClassesFrom: (id: string) => Promise<void>;
   checkIn: (input: CheckInInput) => Promise<AttendanceRecord>;
   updateAttendanceStatus: (
     id: string,
@@ -320,12 +325,14 @@ export function CoachDataProvider({ children }: PropsWithChildren) {
     const id = liveAcademy.academyId;
     setIsLoadingData(true);
     try {
+      // Weekly classes stay 8 weeks ahead. If this fails, the schedule still loads.
+      await liveRepos.classes.keepGoing(id).catch(() => undefined);
       const today = new Date();
       const [nextClasses, nextAnnouncements, nextMembers] = await Promise.all([
         liveRepos.classes.list({
           academyId: id,
           from: localDateKey(addDays(today, -14)),
-          to: localDateKey(addDays(today, 42)),
+          to: localDateKey(addDays(today, 56)),
         }),
         liveRepos.announcements.list(id),
         fetchAcademyMembers(id),
@@ -544,6 +551,35 @@ export function CoachDataProvider({ children }: PropsWithChildren) {
     [classesRepo],
   );
 
+  const createWeeklyClass = useCallback(
+    async (input: CreateClassInput, days: number[]) => {
+      const added = await classesRepo.createWeekly(input, days, {
+        instructorId: user?.id ?? 'guest-coach-user',
+        academyId,
+        locationId: isLive ? null : COACH_LOCATION_ID,
+      });
+      setClasses((current) => [...current, ...added]);
+      return added;
+    },
+    [academyId, classesRepo, isLive, user?.id],
+  );
+
+  const updateClassesFrom = useCallback(
+    async (id: string, input: UpdateClassInput) => {
+      await classesRepo.updateFrom(id, input);
+      await refresh();
+    },
+    [classesRepo, refresh],
+  );
+
+  const stopClassesFrom = useCallback(
+    async (id: string) => {
+      await classesRepo.stopFrom(id);
+      await refresh();
+    },
+    [classesRepo, refresh],
+  );
+
   const updateAttendanceStatus = useCallback(
     async (id: string, status: AttendanceRecord['status']) => {
       const updated = await attendanceRepo.updateStatus(id, status);
@@ -734,6 +770,9 @@ export function CoachDataProvider({ children }: PropsWithChildren) {
       updateClass: friendly(updateClass),
       cancelClass: friendly(cancelClass),
       duplicateClass: friendly(duplicateClass),
+      createWeeklyClass: friendly(createWeeklyClass),
+      updateClassesFrom: friendly(updateClassesFrom),
+      stopClassesFrom: friendly(stopClassesFrom),
       checkIn: friendly(checkIn),
       updateAttendanceStatus: friendly(updateAttendanceStatus),
       createAnnouncement: friendly(createAnnouncement),
@@ -754,6 +793,9 @@ export function CoachDataProvider({ children }: PropsWithChildren) {
       createAnnouncement,
       createClass,
       duplicateClass,
+      createWeeklyClass,
+      updateClassesFrom,
+      stopClassesFrom,
       getAttendanceForClass,
       getClass,
       getMember,

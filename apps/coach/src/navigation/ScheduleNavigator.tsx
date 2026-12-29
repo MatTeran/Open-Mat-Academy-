@@ -39,7 +39,7 @@ export function ScheduleNavigator() {
       <Stack.Screen
         name="CheckIn"
         component={CheckInScreen}
-        options={{ title: 'Digital Check-In' }}
+        options={{ title: 'Check-in' }}
       />
       <Stack.Screen
         name="FrontDesk"
