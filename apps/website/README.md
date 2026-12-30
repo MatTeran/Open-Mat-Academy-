@@ -14,8 +14,9 @@ To look at it, run `npx serve apps/website`.
 `site.js` posts to `https://coach.my-gi.app/api/early-access` (`apps/coach-web`), which saves to `website_signups` in Supabase and emails us.
 To read the list, open `website_signups` in the Supabase table editor.
 
-## Before my-gi.app switches to this site
+## Going live
 
-- Add the TestFlight links once Apple approves outside testers.
-- Remove the `noindex` tag and the preview note in `index.html`.
-- Point my-gi.app here and keep `/privacy` working (`apps/coach-web/src/lib/publicSite.ts`).
+Coach Web answers for my-gi.app and copies this folder in when it builds (`apps/coach-web/next.config.js`), so merging to main updates the site.
+New files at the top level need adding there and in `apps/coach-web/src/lib/publicSite.ts`. Files in `img/` don't.
+
+Still to do: add the TestFlight links once Apple approves outside testers.
