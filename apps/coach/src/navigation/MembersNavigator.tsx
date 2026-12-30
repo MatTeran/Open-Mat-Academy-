@@ -7,6 +7,7 @@ import { AddStripeScreen } from '../screens/members/AddStripeScreen';
 import { CompetitionProfileEditScreen } from '../screens/members/CompetitionProfileEditScreen';
 import { MemberDetailScreen } from '../screens/members/MemberDetailScreen';
 import { MembersScreen } from '../screens/members/MembersScreen';
+import { InviteStudentsScreen } from '../screens/gym/InviteStudentsScreen';
 import { NewStudentsScreen } from '../screens/members/NewStudentsScreen';
 import { PromoteBeltScreen } from '../screens/members/PromoteBeltScreen';
 import { coachStackScreenOptions } from './stackScreenOptions';
@@ -23,6 +24,11 @@ export function MembersNavigator() {
         name="MembersHome"
         component={MembersScreen}
         options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="InviteStudents"
+        component={InviteStudentsScreen}
+        options={{ title: 'Invite students' }}
       />
       <Stack.Screen
         name="NewStudents"

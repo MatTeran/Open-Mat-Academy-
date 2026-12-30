@@ -15,7 +15,7 @@ import {
   setNavigationReady,
 } from '../lib/notifications';
 import { spacing } from '../lib/theme';
-import { AgeGateScreen, JoinAcademyScreen, PendingApprovalScreen } from '../screens';
+import { AgeGateScreen, GymWelcomeScreen, JoinAcademyScreen, PendingApprovalScreen } from '../screens';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabNavigator } from './MainTabNavigator';
 import type { RootStackParamList } from './types';
@@ -27,7 +27,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
  */
 export function RootNavigator() {
   const { isAuthenticated, isLoading, user } = useAuth();
-  const { gate, pendingLink, isSample } = useMembership();
+  const { gate, pendingLink, isSample, welcoming } = useMembership();
   const { colors, isDark } = useAppTheme();
 
   const navigationTheme = {
@@ -79,6 +79,8 @@ export function RootNavigator() {
             <Stack.Screen name="JoinAcademy" component={JoinAcademyScreen} />
           ) : gate === 'pending' || gate === 'error' ? (
             <Stack.Screen name="PendingApproval" component={PendingApprovalScreen} />
+          ) : welcoming ? (
+            <Stack.Screen name="GymWelcome" component={GymWelcomeScreen} />
           ) : (
             <Stack.Screen name="Main" component={MainTabNavigator} />
           )}
@@ -87,7 +89,7 @@ export function RootNavigator() {
           )}
         </Stack.Navigator>
       </NavigationContainer>
-      {isAuthenticated && gate === 'ready' && !pendingLink ? <NotificationHost /> : null}
+      {isAuthenticated && gate === 'ready' && !pendingLink && !welcoming ? <NotificationHost /> : null}
     </View>
   );
 }

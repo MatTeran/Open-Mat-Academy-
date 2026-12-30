@@ -53,7 +53,7 @@ export default async function SettingsOverviewPage() {
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {[
             ['/settings/profile', 'Edit academy profile'],
-            ['/settings/branding', 'Open Branding Studio'],
+            ['/settings/branding', 'Add your logo and banner'],
             ['/settings/media', 'Media Library'],
             ['/settings/integrations', 'Connect tools'],
             ['/settings/security', 'Security Center'],

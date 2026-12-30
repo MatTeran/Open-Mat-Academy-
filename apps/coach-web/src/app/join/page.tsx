@@ -21,7 +21,7 @@ export default async function JoinPage({
     : code
       ? `openmat://join?code=${code}`
       : 'openmat://';
-  const downloadUrl = process.env.NEXT_PUBLIC_MEMBER_APP_DOWNLOAD_URL;
+  const downloadUrl = process.env.NEXT_PUBLIC_MEMBER_APP_DOWNLOAD_URL || 'https://testflight.apple.com/join/XmVDa42Y';
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-ink px-6 py-10">

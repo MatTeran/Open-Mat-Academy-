@@ -10,6 +10,7 @@ export type RootStackParamList = {
   AgeGate: undefined;
   JoinAcademy: undefined;
   PendingApproval: undefined;
+  GymWelcome: undefined;
 };
 
 declare global {

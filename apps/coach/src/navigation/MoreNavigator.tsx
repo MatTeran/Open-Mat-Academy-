@@ -5,6 +5,8 @@ import { useAppTheme } from '@openmat/shared';
 
 import { AnnouncementFormScreen } from '../screens/announcements/AnnouncementFormScreen';
 import { AnnouncementsScreen } from '../screens/announcements/AnnouncementsScreen';
+import { GymPageScreen } from '../screens/gym/GymPageScreen';
+import { InviteStudentsScreen } from '../screens/gym/InviteStudentsScreen';
 import { DeleteAccountScreen } from '../screens/more/DeleteAccountScreen';
 import { MoreScreen } from '../screens/more/MoreScreen';
 import { coachStackScreenOptions } from './stackScreenOptions';
@@ -26,6 +28,16 @@ export function MoreNavigator() {
         name="MoreHome"
         component={MoreScreen}
         options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="InviteStudents"
+        component={InviteStudentsScreen}
+        options={{ title: 'Invite students' }}
+      />
+      <Stack.Screen
+        name="GymPage"
+        component={GymPageScreen}
+        options={{ title: 'Your gym’s page' }}
       />
       <Stack.Screen
         name="DeleteAccount"

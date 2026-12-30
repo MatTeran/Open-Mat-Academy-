@@ -78,22 +78,6 @@ export async function searchAcademies(query: string): Promise<AcademyListing[]> 
   return ((data ?? []) as ListingRow[]).map(mapListing);
 }
 
-export async function previewAcademyJoin(input: {
-  joinCode?: string;
-  inviteToken?: string;
-}): Promise<AcademyListing | null> {
-  const supabase = requireClient();
-  const { data, error } = await supabase.rpc('preview_academy_join', {
-    p_join_code: input.joinCode?.trim() || null,
-    p_invite_token: input.inviteToken?.trim() || null,
-  });
-  if (error) {
-    throw toError(error);
-  }
-  const rows = (data ?? []) as ListingRow[];
-  return rows.length > 0 ? mapListing(rows[0]) : null;
-}
-
 export async function joinAcademy(input: {
   academyId?: string;
   joinCode?: string;

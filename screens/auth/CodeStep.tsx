@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AuthScreen, Banner, Button, CODE_LENGTH, CodeField, Spacer, Text } from '../../components';
+import { useAppTheme } from '../../hooks';
+import { fontFamilies, spacing } from '../../lib/theme';
 
 interface CodeStepProps {
   email: string;
-  /** Shown under the code when it may never arrive. */
-  hint?: string;
+  /** Signing in: there may be no account, so offer to make one. */
+  onMakeAccount?: () => void;
   onBack: () => void;
   onResend: () => Promise<void>;
   onVerify: (code: string) => Promise<void>;
@@ -15,7 +17,8 @@ interface CodeStepProps {
 /** The email service sends one code a minute to each person. */
 const RESEND_SECONDS = 60;
 
-export function CodeStep({ email, hint, onBack, onResend, onVerify }: CodeStepProps) {
+export function CodeStep({ email, onMakeAccount, onBack, onResend, onVerify }: CodeStepProps) {
+  const { colors } = useAppTheme();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
@@ -67,10 +70,28 @@ export function CodeStep({ email, hint, onBack, onResend, onVerify }: CodeStepPr
   return (
     <AuthScreen
       title="Type the code"
-      subtitle={`We sent 6 numbers to ${email}`}
+      subtitle={onMakeAccount ? 'If you have an account, 6 numbers are on the way to' : 'We sent 6 numbers to'}
       onBack={onBack}
-      footer={<Button label="Continue" loading={busy} onPress={() => void verify(code)} />}
+      footer={
+        <View>
+          {onMakeAccount ? (
+            <>
+              <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.secondaryBackground }]}>
+                <Text style={[styles.newHere, { color: colors.text }]}>New to My Gi?</Text>
+                <Text variant="bodyMuted">You need an account before we can send a code.</Text>
+                <Button label="Make an account" variant="secondary" disabled={busy} onPress={onMakeAccount} />
+              </View>
+              <Spacer size="md" />
+            </>
+          ) : null}
+          <Button label="Continue" loading={busy} onPress={() => void verify(code)} />
+        </View>
+      }
     >
+      <View style={[styles.card, styles.email, { borderColor: colors.border, backgroundColor: colors.secondaryBackground }]}>
+        <Text style={[styles.address, { color: colors.text }]}>{email}</Text>
+        <Button label="Wrong email? Fix it" variant="secondary" disabled={busy} onPress={onBack} />
+      </View>
       {error ? (
         <>
           <Banner message={error} />
@@ -94,17 +115,9 @@ export function CodeStep({ email, hint, onBack, onResend, onVerify }: CodeStepPr
         }}
       />
       <Spacer size="md" />
-      <Text variant="bodyMuted">Not there? Check your Promotions and spam folders.</Text>
-      {hint ? (
-        <>
-          <Spacer size="xs" />
-          <Text variant="bodyMuted">{hint}</Text>
-        </>
-      ) : null}
+      <Text variant="bodyMuted">Not there? Check the email above for typos, then look in Promotions and spam.</Text>
       <Spacer size="lg" />
       <View>
-        <Button label="Wrong email? Fix it" variant="secondary" disabled={busy} onPress={onBack} />
-        <Spacer size="sm" />
         <Button
           label={wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
           variant="secondary"
@@ -116,3 +129,10 @@ export function CodeStep({ email, hint, onBack, onResend, onVerify }: CodeStepPr
     </AuthScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  card: { borderWidth: 1, borderRadius: 18, padding: spacing.lg, gap: spacing.md },
+  email: { marginBottom: spacing.lg },
+  address: { fontFamily: fontFamilies.semibold, fontSize: 21, lineHeight: 28 },
+  newHere: { fontFamily: fontFamilies.semibold, fontSize: 19, lineHeight: 25 },
+});

@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 
 import { getSupabaseClient } from '@openmat/shared';
 
+import { fetchRecentStudents, removeRecentStudent, type RecentStudent } from './gymLook';
 import { useCoachData } from '../providers/CoachDataProvider';
 
 /** Someone who signed up and is waiting to be let in, with the kids they added. */
@@ -21,6 +22,54 @@ let sample: NewStudent[] = [
   { membership_id: 's2', name: 'Ava Reyes', email: null, teen: false, trains: true, kids: [] },
   { membership_id: 's3', name: 'Noah Tran', email: null, teen: true, trains: true, kids: [] },
 ];
+
+let sampleRecent: RecentStudent[] = [
+  { membership_id: 'r1', name: 'Chris Smith', joined_via: 'code', kids: ['Emma', 'Leo'] },
+  { membership_id: 'r2', name: 'Dana Cole', joined_via: 'code', kids: [] },
+];
+
+/** "Used your code, with Emma and Leo" */
+export function aboutRecent(student: RecentStudent): string {
+  const how =
+    student.joined_via === 'code' ? 'Used your code' : student.joined_via === 'invite' ? 'Used your invite' : 'You let them in';
+  const { kids } = student;
+  if (kids.length === 0) return how;
+  return `${how}, with ${kids.length < 2 ? kids[0] : `${kids.slice(0, -1).join(', ')} and ${kids[kids.length - 1]}`}`;
+}
+
+/** Who joined in the last 7 days, so a coach can spot someone who shouldn't be here. */
+export function useRecentStudents() {
+  const { isSample, liveAcademy, refresh } = useCoachData();
+  const academyId = liveAcademy?.academyId ?? null;
+  const [recent, setRecent] = useState<RecentStudent[]>([]);
+
+  const load = useCallback(async () => {
+    if (isSample) setRecent(sampleRecent);
+    else if (academyId) await fetchRecentStudents(academyId).then(setRecent).catch(() => undefined);
+  }, [academyId, isSample]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const remove = useCallback(
+    async (student: RecentStudent) => {
+      if (isSample) {
+        sampleRecent = sampleRecent.filter((item) => item.membership_id !== student.membership_id);
+        setRecent(sampleRecent);
+        return;
+      }
+      await removeRecentStudent(student.membership_id);
+      setRecent((current) => current.filter((item) => item.membership_id !== student.membership_id));
+      void refresh();
+    },
+    [isSample, refresh],
+  );
+
+  return { recent, load, remove };
+}
 
 /** "With Emma and Leo", "Just them" */
 export function aboutStudent(student: NewStudent): string {

@@ -31,7 +31,10 @@ export function LoginScreen({ navigation }: Props) {
     return (
       <CodeStep
         email={email.trim()}
-        hint="New to My Gi? Go back and make an account first."
+        onMakeAccount={() => {
+          setCodeSent(false);
+          navigation.navigate('Register', { email: email.trim() });
+        }}
         onBack={() => setCodeSent(false)}
         onResend={() => sendCode(email)}
         onVerify={(code) => verifyCode(email, code)}

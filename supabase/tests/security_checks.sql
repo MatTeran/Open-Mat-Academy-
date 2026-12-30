@@ -1574,6 +1574,93 @@ do $$ begin
     raise exception 'FAIL: a weekly class kept a deleted coach''s name'; end if;
 end $$;
 
+-- 13c) The gym's code lets adults in, teens and searchers wait, and each gym
+--      controls only its own look.
+reset role;
+select set_config('request.jwt.claims', '', true);
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000f201', 'look1@test.local', '{"full_name":"Look Owner","staff":true}'),
+  ('00000000-0000-0000-0000-00000000f202', 'look2@test.local', '{"full_name":"Look Coach","staff":true}'),
+  ('00000000-0000-0000-0000-00000000f203', 'look3@test.local', '{"full_name":"Look Adult","age_group":"adult"}'),
+  ('00000000-0000-0000-0000-00000000f204', 'look4@test.local', '{"full_name":"Look Teen","age_group":"teen","parent_permission":"look-teen-secret"}'),
+  ('00000000-0000-0000-0000-00000000f205', 'look5@test.local', '{"full_name":"Look Stranger","age_group":"adult"}');
+insert into public.academies (id, name, organization_id, slug, status, is_listed, requires_member_approval) values
+  ('academy-test-l', 'Look Gym', 'org-test', 'test-l', 'active', true, true), ('academy-test-m', 'Other Look Gym', 'org-test', 'test-m', 'active', true, true);
+insert into public.academy_memberships (academy_id, user_id, role, status, approved_at) values
+  ('academy-test-l', '00000000-0000-0000-0000-00000000f201', 'owner', 'active', now()),
+  ('academy-test-l', '00000000-0000-0000-0000-00000000f202', 'coach', 'active', now());
+insert into public.parent_permissions (parent_email, secret_hash, approve_hash, approved_at)
+  values ('parent@test.local', public.token_fingerprint('look-teen-secret'), public.token_fingerprint('look-teen-approve'), now());
+select set_config('test.look', (select join_code from public.academies where id = 'academy-test-l'), true);
+
+set local role authenticated;
+do $$ declare s text; q text; begin
+  -- An adult who searched waits; then the gym's code ends the wait.
+  perform pg_temp.act_as('00000000-0000-0000-0000-00000000f203');
+  select membership_status into s from public.join_academy(p_academy_id => 'academy-test-l');
+  if s <> 'pending' then raise exception 'FAIL: a searcher got in without a coach: %', s; end if;
+  if public.gym_look('academy-test-l') ->> 'name' <> 'Look Gym' then raise exception 'FAIL: someone waiting can''t see the gym'; end if;
+  select membership_status into s from public.join_academy(p_join_code => current_setting('test.look'));
+  if s <> 'active' then raise exception 'FAIL: the gym code didn''t let an adult in: %', s; end if;
+  -- A teen waits, even with the code.
+  perform pg_temp.act_as('00000000-0000-0000-0000-00000000f204');
+  if not (public.gym_look(p_join_code => current_setting('test.look')) ->> 'waits')::boolean then raise exception 'FAIL: a teen isn''t told they''ll wait'; end if;
+  select membership_status into s from public.join_academy(p_join_code => current_setting('test.look'));
+  if s <> 'pending' then raise exception 'FAIL: a teen got in with only the code: %', s; end if;
+  -- Strangers and students can't see or change what isn't theirs.
+  foreach q in array array['00000000-0000-0000-0000-00000000f203', '00000000-0000-0000-0000-00000000f205', '00000000-0000-0000-0000-00000000f202'] loop
+    perform pg_temp.act_as(q::uuid);
+    begin
+      perform public.set_gym_look('academy-test-l', 'academy-test-l/x.jpg');
+      raise exception 'FAIL: % changed the gym''s look', q;
+    exception when insufficient_privilege then null; end;
+  end loop;
+  perform pg_temp.act_as('00000000-0000-0000-0000-00000000f205');
+  if public.gym_look('academy-test-l') is not null then raise exception 'FAIL: a stranger sees a gym by its id'; end if;
+  foreach q in array array['select public.list_recent_students(''academy-test-l'')'] loop
+    begin execute q; raise exception 'FAIL: a stranger ran %', q; exception when insufficient_privilege then null; end;
+  end loop;
+end $$;
+
+do $$ declare v json; begin
+  perform pg_temp.act_as('00000000-0000-0000-0000-00000000f201');
+  perform public.set_gym_look('academy-test-l', 'academy-test-l/logo-1.jpg', 'academy-test-l/banner-1.jpg', 'Glad you''re here');
+  perform public.set_gym_look('academy-test-l', p_banner_path => '');
+  v := public.gym_look('academy-test-l');
+  if v ->> 'logo_path' <> 'academy-test-l/logo-1.jpg' or v ->> 'banner_path' is not null or v ->> 'welcome_message' <> 'Glad you''re here' then
+    raise exception 'FAIL: the look didn''t save: %', v; end if;
+  begin
+    perform public.set_gym_look('academy-test-l', 'academy-test-m/logo.jpg');
+    raise exception 'FAIL: used another gym''s picture';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin
+    perform public.set_gym_look('academy-test-m', 'academy-test-m/logo.jpg');
+    raise exception 'FAIL: changed another gym''s look';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+-- A coach sees who came in, and can undo it. They can't remove the owner.
+do $$ declare v json; begin
+  perform pg_temp.act_as('00000000-0000-0000-0000-00000000f202');
+  v := public.list_recent_students('academy-test-l');
+  if json_array_length(v) <> 1 or v -> 0 ->> 'name' <> 'Look Adult' or v -> 0 ->> 'joined_via' <> 'code' then
+    raise exception 'FAIL: wrong list of new students: %', v; end if;
+  perform set_config('test.look_member', v -> 0 ->> 'membership_id', true);
+  perform public.remove_recent_student((v -> 0 ->> 'membership_id')::uuid);
+  if json_array_length(public.list_recent_students('academy-test-l')) <> 0 then raise exception 'FAIL: the student wasn''t removed'; end if;
+end $$;
+reset role;
+select set_config('test.look_member', (select id::text from public.academy_memberships where academy_id = 'academy-test-l' and role = 'owner'), true);
+set local role authenticated;
+do $$ begin
+  perform pg_temp.act_as('00000000-0000-0000-0000-00000000f202');
+  begin
+    perform public.remove_recent_student(current_setting('test.look_member')::uuid);
+    raise exception 'FAIL: a coach removed the owner';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
 -- 14) Every table with row rules is readable by signed-in users where a rule
 --     says so. Catches "permission denied" bugs that only appear on the live
 --     database, which doesn't grant new tables automatically.

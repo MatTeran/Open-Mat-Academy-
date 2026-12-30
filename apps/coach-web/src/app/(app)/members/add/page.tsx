@@ -16,8 +16,8 @@ import { getGymAccess } from '@/lib/gym-access/service';
 const DONE: Record<string, (name?: string) => string> = {
   approved: (name) => `✓ ${name ?? 'They'} can now use the app.`,
   declined: (name) => `${name ?? 'That request'} was removed.`,
-  approval_on: () => '✓ Saved. You’ll approve new members before they can join.',
-  approval_off: () => '✓ Saved. Anyone with your code can join right away.',
+  approval_on: () => '✓ Saved. Your code lets adults straight in. You approve everyone else.',
+  approval_off: () => '✓ Saved. Everyone can join right away.',
   new_code: () => '✓ New code made. The old code no longer works.',
 };
 
@@ -222,14 +222,14 @@ export default async function AddMembersPage({
             {[
               {
                 value: 'no',
-                title: 'Anyone with our code can join right away',
-                body: 'Easiest. Recommended for most gyms.',
+                title: 'Everyone can join right away',
+                body: 'Even people who find your gym by searching the app.',
                 checked: !gym.requiresApproval,
               },
               {
                 value: 'yes',
-                title: 'I approve each new member first',
-                body: 'New people wait until a coach clicks “Let them in” on this page.',
+                title: 'Our code lets people straight in (recommended)',
+                body: 'You approve anyone who found you by searching, and teens who sign up on their own.',
                 checked: gym.requiresApproval,
               },
             ].map((option) => (
@@ -260,8 +260,8 @@ export default async function AddMembersPage({
         ) : (
           <p>
             {gym.requiresApproval
-              ? 'New members wait for a coach to let them in (see the top of this page).'
-              : 'Anyone with your gym code can join right away.'}{' '}
+              ? 'Your gym code lets adults straight in. A coach approves people who found you by searching, and teens who sign up on their own.'
+              : 'Everyone can join right away.'}{' '}
             Your gym owner can change this.
           </p>
         )}

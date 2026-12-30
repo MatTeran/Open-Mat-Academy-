@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 
-import { AuthScreen, Banner, Button, Input, Spacer, Text } from '../../components';
+import { AuthScreen, Banner, Button, GymLogo, Input, Spacer, Text } from '../../components';
 import { useAuth } from '../../hooks';
 import { useMembership } from '../../lib/providers/MembershipProvider';
 import { useAppTheme } from '../../lib/providers/ThemeProvider';
@@ -17,10 +17,10 @@ import { COACH_WEB_URL } from '../../lib/constants';
 import { rememberedPlan, rememberPlan, type FamilyPlan } from '../../lib/familyPlan';
 import { fontFamilies, spacing } from '../../lib/theme';
 import {
-  previewAcademyJoin,
   searchAcademies,
   type AcademyListing,
 } from '../../services/supabase/academies';
+import { fetchGymLook, type GymLook } from '../../services/supabase/gymLook';
 import { KidsStep, WhoStep } from './FamilySteps';
 
 type Mode = 'search' | 'code';
@@ -59,7 +59,7 @@ export function JoinAcademyScreen() {
   const [searching, setSearching] = useState(false);
   const [code, setCode] = useState('');
   const [selected, setSelected] = useState<AcademyListing | null>(null);
-  const [linkPreview, setLinkPreview] = useState<AcademyListing | null>(null);
+  const [linkPreview, setLinkPreview] = useState<GymLook | null>(null);
   const [linkLoading, setLinkLoading] = useState(false);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +67,7 @@ export function JoinAcademyScreen() {
 
   const alreadyMember = gate === 'ready';
   // Teens join for themselves, so there's nothing to ask.
-  const skipWho = alreadyMember || user?.ageGroup === 'teen';
+  const skipWho = alreadyMember || gate === 'pending' || user?.ageGroup === 'teen';
   const userId = user?.id ?? null;
 
   // Someone who closed the app halfway keeps their answers.
@@ -102,7 +102,7 @@ export function JoinAcademyScreen() {
     }
     setLinkLoading(true);
     setError(null);
-    previewAcademyJoin(pendingLink)
+    fetchGymLook(pendingLink)
       .then((preview) => {
         if (!active) {
           return;
@@ -189,23 +189,19 @@ export function JoinAcademyScreen() {
         <ActivityIndicator color={colors.goldAccent} />
       ) : linkPreview ? (
         <>
-          <Text variant="caption" style={{ color: colors.goldAccent, fontFamily: fontFamilies.semibold }}>
-            {pendingLink.inviteToken ? 'YOU’RE INVITED' : 'JOIN CODE'}
-          </Text>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>{linkPreview.academyName}</Text>
-          {placeLabel(linkPreview) ? (
-            <Text variant="caption" style={{ color: colors.secondaryText }}>
-              {placeLabel(linkPreview)}
+          <View style={styles.linkGym}>
+            <GymLogo name={linkPreview.name} url={linkPreview.logoUrl} size={104} />
+            <Text style={[styles.cardTitle, { color: colors.text }]}>{linkPreview.name}</Text>
+            {linkPreview.place ? <Text variant="bodyMuted">{linkPreview.place}</Text> : null}
+            <Text variant="body" style={styles.center}>
+              {linkPreview.waits
+                ? 'A coach will say yes before you can book.'
+                : 'You’re using the gym’s own link, so you can start right away.'}
             </Text>
-          ) : null}
-          {linkPreview.requiresApproval ? (
-            <Text variant="caption" style={{ color: colors.secondaryText, marginTop: spacing.xs }}>
-              The gym approves new members before they get full access.
-            </Text>
-          ) : null}
+          </View>
           <Spacer size="md" />
           <Button
-            label={`Join ${linkPreview.academyName}`}
+            label={`Join ${linkPreview.name}`}
             loading={joining}
             onPress={() => void doJoin(pendingLink)}
           />
@@ -316,7 +312,7 @@ export function JoinAcademyScreen() {
             <>
               <Input
                 label="Gym name or city"
-                placeholder="e.g. Open Mat or Tracy"
+                placeholder="e.g. Valley Jiu Jitsu or Stockton"
                 value={query}
                 onChangeText={(text) => {
                   setQuery(text);
@@ -360,7 +356,7 @@ export function JoinAcademyScreen() {
                           {placeLabel(listing) ? (
                             <Text variant="caption" style={{ color: colors.secondaryText }}>
                               {placeLabel(listing)}
-                              {listing.requiresApproval ? ' · approval required' : ''}
+                              {listing.requiresApproval ? ' · a coach says yes first' : ''}
                             </Text>
                           ) : null}
                         </View>
@@ -415,7 +411,7 @@ export function JoinAcademyScreen() {
               />
               <Spacer size="sm" />
               <Text variant="caption" style={{ color: colors.secondaryText }}>
-                Your gym can find its code in the Coach app or Coach Web.
+                Ask the front desk. The code lets you straight in.
               </Text>
               <Spacer size="lg" />
               <Button
@@ -444,6 +440,8 @@ const styles = StyleSheet.create({
     fontSize: 22,
     marginTop: 4,
   },
+  linkGym: { alignItems: 'center', gap: spacing.xs },
+  center: { textAlign: 'center' },
   segment: {
     flexDirection: 'row',
     gap: spacing.sm,

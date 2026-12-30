@@ -120,6 +120,39 @@ await test('Web: owner invites a coach from Staff', async () => {
   await page.getByRole('button', { name: 'Cancel invite' }).first().click();
   await page.getByText('Invite cancelled').waitFor();
 });
+await test('Web: a new gym adds its logo and banner', async () => {
+  const picture = Buffer.from(
+    await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 900;
+      c.height = 600;
+      const pen = c.getContext('2d');
+      pen.fillStyle = '#8E2C25';
+      pen.fillRect(0, 0, 900, 600);
+      pen.fillStyle = '#FFFFFF';
+      pen.font = 'bold 220px sans-serif';
+      pen.fillText('209', 250, 380);
+      return c.toDataURL('image/png').split(',')[1];
+    }),
+    'base64',
+  );
+  await open('/start/look?code=K7M2QX', 'Make it yours');
+  await shot('look-empty');
+  await page.getByLabel('Add your logo').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: picture });
+  await page.getByText('Fit your logo in the circle').waitFor();
+  await page.getByLabel('Zoom').fill('1.5');
+  await shot('look-fit');
+  await page.getByRole('button', { name: 'Use this logo' }).click();
+  await page.getByLabel('Add a banner').setInputFiles({ name: 'mats.png', mimeType: 'image/png', buffer: picture });
+  await page.getByRole('button', { name: 'Use this banner' }).click();
+  await page.getByAltText('Your logo').waitFor();
+  await page.getByAltText('Your banner').waitFor();
+  await shot('look-done');
+  await page.getByRole('button', { name: 'Looks good' }).click();
+  await page.getByText('Your gym is ready').waitFor({ timeout: 10000 });
+  await open('/settings/branding', 'Your gym’s page');
+  await shot('look-settings');
+});
 await test('Web: a class on two days, then change and cancel it', async () => {
   await open('/schedule/new', 'New class');
   await page.getByLabel('Class name').fill('Little Lions');

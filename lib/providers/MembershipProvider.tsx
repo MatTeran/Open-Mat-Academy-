@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -17,6 +18,7 @@ import {
   type JoinResult,
   type MyMembership,
 } from '../../services/supabase/academies';
+import { fetchGymLook, type GymLook } from '../../services/supabase/gymLook';
 import { saveFamilyPlan } from '../../services/supabase/liveData';
 import { forgetPlan, rememberedPlan } from '../familyPlan';
 import { useAuth } from './AuthProvider';
@@ -30,6 +32,8 @@ const PENDING_LINK_KEY = '@my-gi/pending-join-link';
  * error         — memberships couldn't be loaded (offline etc.)
  */
 export type MembershipGate = 'loading' | 'ready' | 'needsAcademy' | 'pending' | 'error';
+
+export type StartTab = 'Home' | 'Schedule';
 
 export interface PendingJoinLink {
   joinCode?: string;
@@ -52,6 +56,13 @@ interface MembershipContextValue {
     inviteToken?: string;
   }) => Promise<JoinResult>;
   dismissPendingLink: () => Promise<void>;
+  /** The gym's logo, banner and address, once loaded. */
+  look: GymLook | null;
+  /** Just let in: show them their gym before the rest of the app. */
+  welcoming: boolean;
+  finishWelcome: (tab: StartTab) => void;
+  /** The tab the app opens on after the welcome screen. */
+  startTab: StartTab;
   /**
    * Set when the app should read and write live academy data: a real signed-in
    * account (not guest / offline demo) with an active academy membership.
@@ -115,6 +126,11 @@ export function MembershipProvider({ children }: PropsWithChildren) {
   const [memberships, setMemberships] = useState<MyMembership[]>([]);
   const [loadState, setLoadState] = useState<'idle' | 'loading' | 'loaded' | 'error' | 'skipped'>('idle');
   const [pendingLink, setPendingLink] = useState<PendingJoinLink | null>(null);
+  const [look, setLook] = useState<GymLook | null>(null);
+  const [welcomeTo, setWelcomeTo] = useState<string | null>(null);
+  const [startTab, setStartTab] = useState<StartTab>('Home');
+  // Gyms this person was waiting on, to notice when one lets them in.
+  const waitingOn = useRef(new Set<string>());
 
   const liveMode =
     isAuthenticated && !isGuest && isConfigured && !isLocalDemoSession(session?.accessToken);
@@ -191,6 +207,13 @@ export function MembershipProvider({ children }: PropsWithChildren) {
     }
   }, [liveMode, userId]);
 
+  // From waiting (or from no gym at all) to in: that's when the welcome shows.
+  useEffect(() => {
+    const letIn = memberships.find((m) => m.status === 'active' && waitingOn.current.has(m.academyId));
+    waitingOn.current = new Set(memberships.filter((m) => m.status === 'pending').map((m) => m.academyId));
+    if (letIn) setWelcomeTo(letIn.academyId);
+  }, [memberships]);
+
   const checkApproval = useCallback(async () => {
     try {
       const next = await fetchMyMemberships();
@@ -210,17 +233,39 @@ export function MembershipProvider({ children }: PropsWithChildren) {
   const join = useCallback(
     async (input: { academyId?: string; joinCode?: string; inviteToken?: string }) => {
       const result = await joinAcademyRequest(input);
+      const already = memberships.some((m) => m.academyId === result.academyId && m.status === 'active');
+      if (result.status === 'active' && !already) setWelcomeTo(result.academyId);
       await storeLink(null);
       await refresh();
       return result;
     },
-    [refresh, storeLink],
+    [memberships, refresh, storeLink],
   );
 
   const dismissPendingLink = useCallback(() => storeLink(null), [storeLink]);
 
   const activeMembership = memberships.find((m) => m.status === 'active') ?? null;
   const pendingMembership = memberships.find((m) => m.status === 'pending') ?? null;
+
+  const lookFor = liveMode ? ((activeMembership ?? pendingMembership)?.academyId ?? null) : null;
+  useEffect(() => {
+    let mounted = true;
+    setLook((current) => (current?.academyId === lookFor ? current : null));
+    if (lookFor) {
+      fetchGymLook({ academyId: lookFor })
+        .then((next) => mounted && setLook(next))
+        .catch(() => undefined); // The standard look stays.
+    }
+    return () => {
+      mounted = false;
+    };
+  }, [lookFor]);
+
+  const finishWelcome = useCallback((tab: StartTab) => {
+    setStartTab(tab);
+    setWelcomeTo(null);
+  }, []);
+  const welcoming = Boolean(welcomeTo && activeMembership?.academyId === welcomeTo);
 
   let gate: MembershipGate;
   if (!isAuthenticated || loadState === 'skipped') {
@@ -254,6 +299,10 @@ export function MembershipProvider({ children }: PropsWithChildren) {
       checkApproval,
       join,
       dismissPendingLink,
+      look,
+      welcoming,
+      finishWelcome,
+      startTab,
     }),
     [
       gate,
@@ -269,6 +318,10 @@ export function MembershipProvider({ children }: PropsWithChildren) {
       dismissPendingLink,
       liveAcademyId,
       liveUserId,
+      look,
+      welcoming,
+      finishWelcome,
+      startTab,
     ],
   );
 

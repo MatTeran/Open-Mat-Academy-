@@ -43,7 +43,7 @@ export async function createGym(formData: FormData) {
   const gym = cleanLine(formData.get('gym'), 80);
   const path = startPath(gym);
   if (gym.length < 2) redirect(withParam(path, 'error', 'missing'));
-  if (isDemoMode()) redirect('/start?done=DEMO42');
+  if (isDemoMode()) redirect('/start/look?code=DEMO42');
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc('register_my_gym', {
@@ -62,5 +62,5 @@ export async function createGym(formData: FormData) {
   const result = data as { academy_id: string; join_code: string };
   const jar = await cookies();
   jar.set(ACADEMY_COOKIE, result.academy_id, { httpOnly: true, sameSite: 'lax', path: '/' });
-  redirect(`/start?done=${encodeURIComponent(result.join_code)}`);
+  redirect(`/start/look?code=${encodeURIComponent(result.join_code)}`);
 }
