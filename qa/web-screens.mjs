@@ -149,7 +149,7 @@ await test('Web: a new gym adds its logo and banner', async () => {
   await page.getByAltText('Your banner').waitFor();
   await shot('look-done');
   await page.getByRole('button', { name: 'Looks good' }).click();
-  await page.getByText('Your gym is ready').waitFor({ timeout: 10000 });
+  await page.getByRole('heading', { name: 'Your gym is ready' }).waitFor({ timeout: 10000 });
   await open('/settings/branding', 'Your gym’s page');
   await shot('look-settings');
 });
