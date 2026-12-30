@@ -70,21 +70,21 @@ export function CodeStep({ email, onMakeAccount, onBack, onResend, onVerify }: C
   return (
     <AuthScreen
       title="Type the code"
-      subtitle={onMakeAccount ? 'If you have an account, 6 numbers are on the way to' : 'We sent 6 numbers to'}
+      subtitle={onMakeAccount ? 'If you have an account, we sent 6 numbers to:' : 'We sent 6 numbers to:'}
       onBack={onBack}
       footer={
         <View>
+          <Button label="Continue" loading={busy} onPress={() => void verify(code)} />
           {onMakeAccount ? (
             <>
+              <Spacer size="lg" />
               <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.secondaryBackground }]}>
                 <Text style={[styles.newHere, { color: colors.text }]}>New to My Gi?</Text>
                 <Text variant="bodyMuted">You need an account before we can send a code.</Text>
                 <Button label="Make an account" variant="secondary" disabled={busy} onPress={onMakeAccount} />
               </View>
-              <Spacer size="md" />
             </>
           ) : null}
-          <Button label="Continue" loading={busy} onPress={() => void verify(code)} />
         </View>
       }
     >

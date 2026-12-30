@@ -205,7 +205,7 @@ export function GymLookForm({ look, doneHref, skipHref }: { look: GymLookNow; do
         <input
           value={welcome}
           maxLength={140}
-          placeholder="Glad you’re here. Pick a first class."
+          placeholder="Glad you’re here!"
           onChange={(event) => {
             setWelcome(event.target.value);
             setState('idle');

@@ -88,8 +88,8 @@ await test('Coach: new students, kids included, get in with one tap', async () =
   await page.waitForTimeout(600);
   await shot('coach-01b-new-students');
   // One tap for the grown-ups. The teen still gets a look.
-  await page.getByRole('button', { name: 'Let all 2 in' }).click();
-  await page.getByText('Dana Brooks').waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'Let both in' }).click();
+  await page.getByRole('button', { name: 'Let Dana Brooks in' }).waitFor({ state: 'detached' });
   await page.getByRole('button', { name: 'Let Noah Tran in' }).click();
   await page.getByText('Used your code, with Emma and Leo').waitFor();
   await page.getByText('Nobody is waiting. You’re all caught up.').waitFor();

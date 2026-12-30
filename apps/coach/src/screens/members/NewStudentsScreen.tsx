@@ -99,9 +99,14 @@ export function NewStudentsScreen() {
         <Text variant="subtitle">Nobody is waiting. You’re all caught up.</Text>
       ) : (
         <View style={styles.list}>
+          {grownUps.length > 1 && grownUps.length < (students?.length ?? 0) ? (
+            <Text variant="body" muted>
+              Teens who signed up on their own aren’t included. Look at each one below.
+            </Text>
+          ) : null}
           {grownUps.length > 1 ? (
             <Button
-              label={`Let all ${grownUps.length} in`}
+              label={grownUps.length === 2 ? 'Let both in' : `Let all ${grownUps.length} in`}
               loading={busy === 'all'}
               disabled={busy !== null}
               onPress={() => void letAllIn()}
