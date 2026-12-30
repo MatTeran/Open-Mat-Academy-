@@ -16,6 +16,8 @@ const server = createServer((req, res) => {
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, colorScheme: 'light' });
+// Always a Tuesday evening, so "today's" classes don't depend on when this runs.
+await page.clock.install({ time: new Date('2026-12-29T18:30:00') });
 page.setDefaultTimeout(8000);
 const errors = [];
 // Push notifications don't exist in a browser; that error can't happen on a phone.
