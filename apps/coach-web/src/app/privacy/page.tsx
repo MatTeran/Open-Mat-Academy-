@@ -31,6 +31,7 @@ const COLLECTED: [what: string, examples: string, from: string][] = [
     'You, your gym and payment providers',
   ],
   ['Device and usage information', 'App version, device type, crash reports, notification settings, and basic logs of how the Service is used', 'Your device'],
+  ['Early access list', 'If you ask to try My Gi on our website: your name, email, gym, whether you’re a student or parent, and whether you have an iPhone or iPad. Email us to be taken off the list.', 'You'],
   ['Messages to us', 'Support emails and feedback', 'You'],
 ];
 
@@ -65,7 +66,7 @@ export default function PrivacyPage() {
         <header className="space-y-5">
           <Image src="/sign-logo.png" alt="My Gi" width={72} height={72} className="rounded-2xl" priority />
           <h1 className="font-display text-4xl leading-tight tracking-tight text-white sm:text-5xl">Privacy policy</h1>
-          <p>Last updated December 24, 2026</p>
+          <p>Last updated December 29, 2026</p>
           <p className="rounded-2xl border border-line bg-surface px-5 py-4">
             <B>Draft, pending legal review.</B> This describes how My Gi handles information today. The wording may change
             after review.

@@ -1677,6 +1677,39 @@ do $$ declare t record; missing text := ''; begin
   if missing <> '' then raise exception 'FAIL: signed-in users have no access to:%', missing; end if;
 end $$;
 
+-- Early access list from the website -----------------------------------------
+set local role anon;
+do $$ declare i int; refused boolean; begin
+  perform public.join_early_access(' Alex  Chen ', 'Alex@Early.local', 'Sample Gym', 'student', 'no', true);
+  perform public.join_early_access('Alex C', 'alex@early.local', 'Sample Gym', 'parent', 'maybe', null);
+  begin
+    perform count(*) from public.website_signups;
+    raise exception 'FAIL: visitors can read the early access list';
+  exception when insufficient_privilege then null; end;
+  refused := false;
+  begin perform public.join_early_access('A', 'not-an-email', 'Gym', 'student', 'yes', true);
+  exception when sqlstate 'P0001' then refused := true; end;
+  if not refused then raise exception 'FAIL: a bad email joined the list'; end if;
+  refused := false;
+  begin perform public.join_early_access('  ', 'b@early.local', 'Gym', 'student', 'yes', true);
+  exception when sqlstate 'P0001' then refused := true; end;
+  if not refused then raise exception 'FAIL: someone without a name joined the list'; end if;
+  refused := false;
+  begin
+    for i in 1..120 loop
+      perform public.join_early_access('Bot', 'bot' || i || '@early.local', 'Gym', 'student', 'yes', true);
+    end loop;
+  exception when sqlstate 'P0001' then refused := true; end;
+  if not refused then raise exception 'FAIL: no limit on early access sign-ups'; end if;
+end $$;
+reset role;
+do $$ declare r public.website_signups; begin
+  select * into strict r from public.website_signups where email = 'alex@early.local';
+  if r.name <> 'Alex C' or r.role <> 'parent' or r.gym_on_my_gi <> 'unsure' or r.has_iphone or r.times <> 2 then
+    raise exception 'FAIL: signing up again did not update the one entry';
+  end if;
+end $$;
+
 rollback;
 
 \echo 'All security checks passed.'

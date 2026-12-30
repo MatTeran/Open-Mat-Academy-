@@ -272,13 +272,15 @@
 <form id="form" class="stack">
 <fieldset><legend>I’m a</legend><div class="pick p2" data-key="role"><button type="button">Student</button><button type="button">Parent</button><button type="button">Coach</button><button type="button">Gym owner</button></div></fieldset>
 <div id="trains" class="stack">
-<label class="f">Your name<input id="name" type="text" autocomplete="name" required></label>
-<label class="f">Email<input id="email" type="email" autocomplete="email" required></label>
-<label class="f">Your gym and city<input id="gym" type="text" required></label>
+<label class="f">Your name<input id="name" type="text" maxlength="100" autocomplete="name" required></label>
+<label class="f">Email<input id="email" type="email" maxlength="200" autocomplete="email" required></label>
+<label class="f">Your gym and city<input id="gym" type="text" maxlength="160" required></label>
 <fieldset><legend>Is your gym on My Gi?</legend><div class="pick p3" data-key="on"><button type="button">Yes</button><button type="button">Not yet</button><button type="button">Not sure</button></div></fieldset>
 <label class="ck"><input id="phone" type="checkbox">I have an iPhone or iPad</label>
-<button class="go" type="submit">GET EARLY ACCESS</button>
-<p class="sm">This is a preview, so nothing you type is sent or saved.</p>
+<label class="hp" aria-hidden="true">Website<input id="website" type="text" tabindex="-1" autocomplete="off"></label>
+<button class="go" type="submit" id="send">GET EARLY ACCESS</button>
+<p class="sm" id="oops" role="alert" hidden></p>
+<p class="sm">We use this only to get you set up. <a href="https://my-gi.app/privacy">Privacy policy</a></p>
 </div>
 <div id="runs" class="stack tight" hidden><h2>You don’t have to wait.</h2><p>Set up your gym on the website now and get your join code right away. It’s free for 30 days, no card needed.</p><a class="go" href="https://coach.my-gi.app/start">SET UP YOUR GYM</a><p class="sm">Coach at someone else’s gym? Ask the owner to set it up, then they can invite you.</p></div>
 </form>
