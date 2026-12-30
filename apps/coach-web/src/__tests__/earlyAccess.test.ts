@@ -43,7 +43,7 @@ describe('early access sign-up', () => {
       p_has_iphone: true,
     });
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ to: 'valley.mat1@gmail.com', reply_to: 'alex@example.com' });
+    expect(sent[0]).toMatchObject({ to: 'mat.teran6@gmail.com', reply_to: 'alex@example.com' });
     expect(sent[0].html).toContain('Not yet');
   });
 

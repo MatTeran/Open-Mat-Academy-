@@ -2,7 +2,7 @@ import type { Email } from './accountDeleted';
 import { emailHtml, escapeHtml } from './layout';
 
 /** Where new sign-ups are announced. Change this when mat@my-gi.app is ready. */
-export const SIGNUP_INBOX = 'valley.mat1@gmail.com';
+export const SIGNUP_INBOX = 'mat.teran6@gmail.com';
 
 export interface EarlyAccessSignup {
   name: string;
