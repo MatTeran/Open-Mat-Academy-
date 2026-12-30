@@ -2,24 +2,33 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   Text,
+  formatDay,
   radii,
   spacing,
   useAppTheme,
   type Weekday,
 } from '@openmat/shared';
 
-import { WEEKDAYS, getWeekDates } from '../../utils/schedule';
+import { WEEKDAYS, getWeekDates, toISODate } from '../../utils/schedule';
+
+/** Weekly classes are always on the schedule this far ahead. */
+const WEEKS_AHEAD = 7;
 
 interface WeeklyCalendarProps {
   selected: Weekday;
   onSelect: (day: Weekday) => void;
   weekAnchor?: Date;
+  /** Weeks from now: 0 is this week. */
+  week?: number;
+  onWeek?: (week: number) => void;
 }
 
 export function WeeklyCalendar({
   selected,
   onSelect,
   weekAnchor = new Date(),
+  week = 0,
+  onWeek,
 }: WeeklyCalendarProps) {
   const { colors } = useAppTheme();
   const weekDates = getWeekDates(weekAnchor);
@@ -39,9 +48,15 @@ export function WeeklyCalendar({
       ]}
     >
       <View style={styles.header}>
-        <Text variant="label" gold>
-          This Week
+        <Arrow label="Earlier week" text="‹" disabled={week <= 0} onPress={() => onWeek?.(week - 1)} />
+        <Text variant="subtitle">
+          {week === 0
+            ? 'This week'
+            : week === 1
+              ? 'Next week'
+              : `Week of ${formatDay(toISODate(weekDates.mon)).split(', ')[1]}`}
         </Text>
+        <Arrow label="Later week" text="›" disabled={week >= WEEKS_AHEAD} onPress={() => onWeek?.(week + 1)} />
       </View>
       <View style={styles.row}>
         {WEEKDAYS.map((day) => {
@@ -52,6 +67,9 @@ export function WeeklyCalendar({
           return (
             <Pressable
               key={day.key}
+              accessibilityRole="button"
+              accessibilityLabel={formatDay(toISODate(weekDates[day.key]))}
+              accessibilityState={{ selected: active }}
               onPress={() => onSelect(day.key)}
               style={[
                 styles.day,
@@ -89,7 +107,28 @@ export function WeeklyCalendar({
   );
 }
 
+function Arrow({ label, text, disabled, onPress }: { label: string; text: string; disabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.arrow, { opacity: disabled ? 0.25 : 1 }]}
+    >
+      <Text variant="title">{text}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  arrow: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   card: {
     borderRadius: radii.lg,
     borderWidth: 1,
@@ -102,8 +141,10 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   header: {
-    paddingHorizontal: spacing.sm,
-    marginBottom: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.xs,
   },
   row: {
     flexDirection: 'row',

@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { sampleFrontDesk } from '../../apps/coach/src/lib/mocks/sampleFrontDesk';
 import { sampleKiosk } from '../../apps/coach/src/lib/mocks/sampleKiosk';
 import { formatClock, parseClock } from '../../apps/coach/src/utils/clock';
+import { formatDay, listDays, parseDay, weeklyDates } from '../../packages/shared/src/data/classDays';
+import { createMemoryClassesRepository } from '../../packages/shared/src/services/repositories/classesRepository';
 import { parseSignInLink } from '../../packages/shared/src/auth/signInLink';
 import { sampleProgress } from '../../lib/data/sampleGym';
 import { ACHIEVEMENT_BADGES, WEEKLY_CHALLENGES } from '../../lib/mocks/journey';
@@ -149,6 +151,33 @@ describe('class times', () => {
     expect(['5:30 PM', '5:30pm', '5 pm', '17:30', '12:00 AM', '12 pm'].map(parseClock)).toEqual(['17:30', '17:30', '17:00', '17:30', '00:00', '12:00']);
     expect(['', '5', '25:00', '13 PM', '5:75 PM', 'noon'].map(parseClock)).toEqual([null, null, null, null, null, null]);
     expect(formatClock('05:30')).toBe('5:30 AM');
+  });
+});
+
+describe('weekly classes', () => {
+  const kids = { title: 'Kids', date: '2026-12-29', startTime: '17:00', endTime: '17:45', instructorName: 'Coach', giType: 'gi', level: 'youth_bjj', audience: 'kids', capacity: 20 } as const;
+  const meta = { instructorId: 'c', academyId: 'a' };
+  it('land on the right days for 8 weeks, over New Year', () => {
+    const dates = weeklyDates([1, 3, 5], '2026-12-29'); // a Tuesday
+    expect(dates.slice(0, 4)).toEqual(['2026-12-30', '2027-01-01', '2027-01-04', '2027-01-06']);
+    expect(dates).toHaveLength(24);
+  });
+  it('reads and writes days the way people do', () => {
+    const today = '2026-12-29';
+    expect(['Jan 6', 'Wed, January 6', '1/6', '1/6/27', '2027-01-06', 'january 6th'].map((text) => parseDay(text, today))).toEqual(Array(6).fill('2027-01-06'));
+    expect(parseDay('Dec 29', today)).toBe(today);
+    expect(['', 'soon', 'Feb 30', '13/2', 'Monday'].map((text) => parseDay(text, today))).toEqual([null, null, null, null, null]);
+    expect(formatDay('2027-01-06')).toBe('Wed, Jan 6');
+    expect([listDays([5, 1, 3]), listDays([2]), listDays([])]).toEqual(['Monday, Wednesday and Friday', 'Tuesday', '']);
+  });
+  it('change or stop from one day on, and leave earlier days alone', async () => {
+    const repo = createMemoryClassesRepository();
+    const added = await repo.createWeekly(kids, [1, 3, 5], meta);
+    await repo.updateFrom(added[2].id, { startTime: '17:30' });
+    expect((await repo.list()).map((item) => item.startTime).slice(0, 4)).toEqual(['17:00', '17:00', '17:30', '17:30']);
+    await repo.update(added[4].id, { capacity: 21 });
+    await repo.stopFrom(added[3].id);
+    expect((await repo.list()).map((item) => item.date)).toEqual(['2026-12-30', '2027-01-01', '2027-01-04']);
   });
 });
 

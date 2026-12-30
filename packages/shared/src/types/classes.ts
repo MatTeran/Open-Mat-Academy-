@@ -53,6 +53,8 @@ export interface CoachClass {
   isOpenMat: boolean;
   isSeminar: boolean;
   recurrence: RecurrenceRule;
+  /** Set when this class is part of one that repeats every week. */
+  seriesId?: string | null;
   academyId: string;
   /** Optional physical site under the academy. */
   locationId?: string | null;

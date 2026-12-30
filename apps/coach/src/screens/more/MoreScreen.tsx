@@ -18,6 +18,7 @@ import {
 } from '@openmat/shared';
 
 import { FadeInItem } from '../../components/ui/Motion';
+import { useCoachData } from '../../lib/providers/CoachDataProvider';
 import type {
   MainTabParamList,
   MoreStackParamList,
@@ -40,22 +41,15 @@ const LINKS: Array<{
   onPress: (navigation: Nav) => void;
 }> = [
   {
-    title: 'Command Center',
-    subtitle: 'Mission control · what needs attention now',
-    icon: 'pulse-outline',
-    tint: '#F5F5F5',
-    onPress: (navigation) => navigation.navigate('CommandCenter'),
-  },
-  {
     title: 'Announcements',
-    subtitle: 'Draft, schedule, and publish',
+    subtitle: 'Post news to your students',
     icon: 'megaphone-outline',
     tint: '#F5F5F5',
     onPress: (navigation) => navigation.navigate('Announcements'),
   },
   {
-    title: 'Digital Check-In',
-    subtitle: 'Manage today’s attendance',
+    title: 'Check-in',
+    subtitle: 'Mark who’s here, iPad and QR code',
     icon: 'qr-code-outline',
     tint: '#38BDF8',
     onPress: (navigation) =>
@@ -65,8 +59,8 @@ const LINKS: Array<{
       }),
   },
   {
-    title: 'Class Management',
-    subtitle: 'Schedule and roster tools',
+    title: 'Classes',
+    subtitle: 'Your weekly schedule',
     icon: 'calendar-outline',
     tint: '#FFFFFF',
     onPress: (navigation) =>
@@ -74,72 +68,27 @@ const LINKS: Array<{
   },
   {
     title: 'Members',
-    subtitle: 'Profiles, notes, and history',
+    subtitle: 'Belts, stripes and private notes',
     icon: 'people-outline',
     tint: '#22C55E',
     onPress: (navigation) =>
       (navigation.navigate as (name: string) => void)('Members'),
   },
-  {
-    title: 'Techniques',
-    subtitle: 'Coach library and favorites',
-    icon: 'book-outline',
-    tint: '#FB7185',
-    onPress: (navigation) => navigation.navigate('Techniques'),
-  },
-  {
-    title: 'Challenges',
-    subtitle: 'XP goals and badges',
-    icon: 'trophy-outline',
-    tint: '#A78BFA',
-    onPress: (navigation) => navigation.navigate('Challenges'),
-  },
-  {
-    title: 'Achievements',
-    subtitle: 'Badge catalog and awards',
-    icon: 'ribbon-outline',
-    tint: '#FFFFFF',
-    onPress: (navigation) => navigation.navigate('Achievements'),
-  },
-  {
-    title: 'Events',
-    subtitle: 'Seminars, closures, and RSVPs',
-    icon: 'ticket-outline',
-    tint: '#38BDF8',
-    onPress: (navigation) => navigation.navigate('Events'),
-  },
-  {
-    title: 'Media Library',
-    subtitle: 'Albums and recent uploads',
-    icon: 'albums-outline',
-    tint: '#22C55E',
-    onPress: (navigation) => navigation.navigate('MediaLibrary'),
-  },
-  {
-    title: 'Member Journey',
-    subtitle: 'Read-only XP and progress',
-    icon: 'map-outline',
-    tint: '#F59E0B',
-    onPress: (navigation) => navigation.navigate('Journey'),
-  },
-  {
-    title: 'Notifications',
-    subtitle: 'Draft and simulate sends',
-    icon: 'notifications-outline',
-    tint: '#38BDF8',
-    onPress: (navigation) => navigation.navigate('Notifications'),
-  },
 ];
+
+/** Shown in the sample gym only, so nobody expects them on day one. */
+const COMING_SOON = ['Techniques', 'Challenges', 'Badges', 'Gym events', 'Photos and videos', 'Student progress'];
 
 export function MoreScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
   const { user, signOut, isGuest } = useAuth();
+  const { isSample } = useCoachData();
 
   return (
     <Screen scroll>
       <Text variant="hero">More</Text>
       <Text variant="body" muted>
-        Academy tools and account
+        Your gym’s tools and your account
       </Text>
 
       <Spacer size="lg" />
@@ -177,6 +126,24 @@ export function MoreScreen({ navigation }: Props) {
         ))}
       </View>
 
+      {isSample ? (
+        <>
+          <Spacer size="xl" />
+          <Text variant="subtitle">What’s next</Text>
+          <Spacer size="sm" />
+          <Card>
+            {COMING_SOON.map((name, index) => (
+              <View key={name} style={[styles.soon, index ? { borderTopWidth: 1, borderTopColor: colors.border } : null]}>
+                <Text variant="body">{name}</Text>
+                <Text variant="caption" muted>
+                  Coming soon
+                </Text>
+              </View>
+            ))}
+          </Card>
+        </>
+      ) : null}
+
       <Spacer size="xl" />
       <Text variant="subtitle">Help and privacy</Text>
       <Spacer size="sm" />
@@ -211,6 +178,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+  },
+  soon: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
   },
   copy: {
     flex: 1,

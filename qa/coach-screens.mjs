@@ -95,9 +95,9 @@ await test('Coach: new students, kids included, get in with one tap', async () =
   const words = await page.locator('body').innerText();
   must(!/\b\d{2}:\d{2}–\d{2}:\d{2}/.test(words), 'a time is not written like 5:30 PM');
 });
-await test('Coach: More > Digital Check-In has the QR button', async () => {
+await test('Coach: More > Check-in has the QR button', async () => {
   await tab(/more/i);
-  await page.getByText('Digital Check-In').filter({ visible: true }).first().click();
+  await page.getByText('Check-in', { exact: true }).filter({ visible: true }).first().click();
   await page.waitForTimeout(900);
   await shot('coach-02-check-in');
   await page.getByRole('button', { name: /front-desk QR/i }).filter({ visible: true }).first().click();
@@ -220,6 +220,76 @@ await test('iPad check-in: only the coach PIN gets out', async () => {
 for (const name of ['Dashboard', 'Schedule', 'Members']) {
   await test(`Coach: ${name} opens`, async () => { await tab(new RegExp(name, 'i')); await shot(`coach-05-${name.toLowerCase()}`); });
 }
+const go = async (label) => { await page.getByText(label).filter({ visible: true }).first().click(); await page.waitForTimeout(700); };
+await test('Coach: only finished tools show, the rest say Coming soon', async () => {
+  await tab(/more/i);
+  await see('Mark who’s here, iPad and QR code');
+  await see('What’s next');
+  await shot('coach-09-more');
+  const words = await page.locator('body').innerText();
+  must(!/Command Center|Media Library|Member Journey|Notifications/.test(words), 'an unfinished tool is still listed');
+  must((words.match(/Coming soon/g) ?? []).length === 6, 'the Coming soon list is missing something');
+  await tab(/create/i);
+  await see('One time or every week');
+  await shot('coach-09-add');
+  must(!/Challenge|Technique/.test(await page.getByText('Add something').locator('xpath=ancestor::*[4]').first().innerText()), 'an unfinished thing can be added');
+  await go('New class');
+});
+await test('Coach: a class on three days is added once', async () => {
+  await see('How often?');
+  await tap('Add class');
+  await see('Give the class a name.');
+  await page.getByPlaceholder('Kids Jiu Jitsu').filter({ visible: true }).fill('Little Lions');
+  await tap('Add class');
+  await see('Pick at least one day.');
+  for (const day of ['Monday', 'Wednesday', 'Friday']) await page.getByRole('button', { name: day, exact: true }).filter({ visible: true }).click();
+  await see('Every Monday, Wednesday and Friday');
+  must(!(await page.getByText('Pick at least one day.').filter({ visible: true }).count()), 'the message stays after picking days');
+  await page.waitForTimeout(400);
+  await shot('coach-10-new-class');
+  await tap('More options');
+  await see('Who’s it for?');
+  await shot('coach-10-options');
+  await tap('Add class');
+  await see('Added to your schedule');
+  must((await page.getByText('Little Lions').filter({ visible: true }).count()) === 4, 'the next four classes are not listed');
+  await shot('coach-10-added');
+  await tap('Done');
+});
+const openLion = async () => {
+  await tab(/schedule/i);
+  await tap('Later week');
+  await see('Next week');
+  await page.getByRole('button', { name: /^Wed, / }).filter({ visible: true }).click();
+  await page.waitForTimeout(500);
+  await see('Little Lions');
+  await shot('coach-10-next-week');
+  await page.getByText('Little Lions').filter({ visible: true }).first().locator('xpath=ancestor::*[.//*[text()="Manage"]][1]').getByText('Manage').first().click();
+  await page.waitForTimeout(700);
+};
+await test('Coach: change one weekly class or all of them', async () => {
+  await openLion();
+  await see('Change class');
+  await tap('Change class');
+  await page.locator('input[value="6:00 PM"]').filter({ visible: true }).fill('5:30 PM');
+  await tap('Save changes');
+  await see('Change which classes?');
+  await page.waitForTimeout(400);
+  await shot('coach-11-change');
+  await tap(/^Every class from/);
+  await see(/5:30 PM/);
+});
+await test('Coach: cancel a weekly class', async () => {
+  await tap('Cancel class');
+  await see('Cancel which classes?');
+  await page.waitForTimeout(400);
+  await shot('coach-12-cancel');
+  await tap('Keep the class');
+  await tap('Cancel class');
+  await tap(/^Every class from/);
+  await page.waitForTimeout(600);
+  must(!(await page.getByText('Little Lions').filter({ visible: true }).count()), 'the class is still on the schedule');
+});
 await test('Coach: an owner deletes their account, choosing what happens to the gym', async () => {
   await tab(/more/i);
   await tap('Delete my account');

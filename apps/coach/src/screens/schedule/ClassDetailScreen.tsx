@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useEffect } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import {
   Button,
@@ -8,14 +8,16 @@ import {
   Screen,
   Spacer,
   Text,
+  formatDay,
   spacing,
   useAppTheme,
 } from '@openmat/shared';
 
 import { SectionHeader, StatusPill } from '../../components/ui/Motion';
-import { formatTimeRange } from '../../utils/schedule';
+import { formatClock, formatTimeRange } from '../../utils/schedule';
 import { useCoachData } from '../../lib/providers/CoachDataProvider';
 import type { ScheduleStackParamList } from '../../navigation/types';
+import { WeeklyChoice } from './WeeklyChoice';
 
 type Props = NativeStackScreenProps<ScheduleStackParamList, 'ClassDetail'>;
 
@@ -27,7 +29,9 @@ export function ClassDetailScreen({ navigation, route }: Props) {
     loadAttendanceForClass,
     cancelClass,
     duplicateClass,
+    stopClassesFrom,
   } = useCoachData();
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     void loadAttendanceForClass(route.params.classId);
@@ -41,6 +45,37 @@ export function ClassDetailScreen({ navigation, route }: Props) {
       <Screen>
         <Text variant="title">Class not found</Text>
       </Screen>
+    );
+  }
+
+  if (cancelling) {
+    const booked = classItem.reservedCount;
+    return (
+      <WeeklyChoice
+        title={classItem.seriesId ? 'Cancel which classes?' : 'Cancel this class?'}
+        subtitle={`${classItem.title}, ${formatClock(classItem.startTime)}`}
+        date={classItem.date}
+        oneNote={
+          booked
+            ? `${booked} ${booked === 1 ? 'student' : 'students'} booked. It will say Cancelled in their app.`
+            : 'Nobody has booked this one yet.'
+        }
+        allNote="Takes it off your schedule. Past attendance is kept."
+        keepLabel="Keep the class"
+        onOne={async () => {
+          await cancelClass(classItem.id);
+          setCancelling(false);
+        }}
+        onAll={
+          classItem.seriesId
+            ? async () => {
+                await stopClassesFrom(classItem.id);
+                navigation.popToTop();
+              }
+            : undefined
+        }
+        onKeep={() => setCancelling(false)}
+      />
     );
   }
 
@@ -63,7 +98,8 @@ export function ClassDetailScreen({ navigation, route }: Props) {
       <Text variant="hero">{classItem.title}</Text>
       <Spacer size="xs" />
       <Text variant="body" muted>
-        {classItem.date} · {formatTimeRange(classItem.startTime, classItem.endTime)}
+        {formatDay(classItem.date)} · {classItem.seriesId ? 'Every week · ' : ''}
+        {formatTimeRange(classItem.startTime, classItem.endTime)}
       </Text>
       <Spacer size="sm" />
       <View style={styles.pills}>
@@ -154,14 +190,14 @@ export function ClassDetailScreen({ navigation, route }: Props) {
 
       <Spacer size="lg" />
       <Button
-        label="Start Check-In"
+        label="Start check-in"
         onPress={() =>
           navigation.navigate('CheckIn', { classId: classItem.id })
         }
       />
       <Spacer size="sm" />
       <Button
-        label="Edit Class"
+        label="Change class"
         variant="secondary"
         onPress={() =>
           navigation.navigate('ClassForm', { classId: classItem.id })
@@ -169,7 +205,7 @@ export function ClassDetailScreen({ navigation, route }: Props) {
       />
       <Spacer size="sm" />
       <Button
-        label="Duplicate Class"
+        label="Copy class"
         variant="outlineGold"
         onPress={async () => {
           const copy = await duplicateClass(classItem.id);
@@ -180,21 +216,10 @@ export function ClassDetailScreen({ navigation, route }: Props) {
       />
       <Spacer size="sm" />
       <Button
-        label="Cancel Class"
+        label="Cancel class"
         variant="ghost"
         disabled={classItem.status === 'cancelled'}
-        onPress={() => {
-          Alert.alert('Cancel class?', 'Members will see this class as cancelled.', [
-            { text: 'Keep', style: 'cancel' },
-            {
-              text: 'Cancel Class',
-              style: 'destructive',
-              onPress: async () => {
-                await cancelClass(classItem.id);
-              },
-            },
-          ]);
-        }}
+        onPress={() => setCancelling(true)}
       />
       <Spacer size="xl" />
     </Screen>

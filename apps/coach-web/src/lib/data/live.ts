@@ -87,6 +87,14 @@ export function scopeClassesToAcademy(
     async duplicate(id, date) {
       return (await getById(id)) ? inner.duplicate(id, date) : null;
     },
+    createWeekly: (input, days, meta) => inner.createWeekly(input, days, { ...meta, academyId }),
+    async updateFrom(id, input) {
+      if (await getById(id)) await inner.updateFrom(id, input);
+    },
+    async stopFrom(id) {
+      if (await getById(id)) await inner.stopFrom(id);
+    },
+    keepGoing: () => inner.keepGoing(academyId),
   };
 }
 

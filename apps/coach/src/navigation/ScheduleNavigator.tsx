@@ -34,12 +34,12 @@ export function ScheduleNavigator() {
       <Stack.Screen
         name="ClassForm"
         component={ClassFormScreen}
-        options={{ title: 'Edit Class' }}
+        options={{ title: 'Class' }}
       />
       <Stack.Screen
         name="CheckIn"
         component={CheckInScreen}
-        options={{ title: 'Digital Check-In' }}
+        options={{ title: 'Check-in' }}
       />
       <Stack.Screen
         name="FrontDesk"

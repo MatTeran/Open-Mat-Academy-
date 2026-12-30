@@ -8,3 +8,4 @@ export type {
   OpenMatClassSeed,
   OpenMatWeekdayKey,
 } from './openMatWeeklyBoard';
+export * from './classDays';

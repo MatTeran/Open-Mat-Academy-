@@ -1489,6 +1489,91 @@ do $$ begin
 exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end $$;
 reset role;
 
+-- 13b) Weekly classes repeat, and only that gym's coaches control them.
+reset role;
+select set_config('request.jwt.claims', '', true);
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000f101', 'week1@test.local'),
+  ('00000000-0000-0000-0000-00000000f102', 'week2@test.local'), ('00000000-0000-0000-0000-00000000f103', 'week3@test.local');
+insert into public.academies (id, name, organization_id, slug, status) values
+  ('academy-test-w', 'Weekly Gym', 'org-test', 'test-w', 'active'), ('academy-test-x', 'Other Gym', 'org-test', 'test-x', 'active');
+insert into public.academy_memberships (academy_id, user_id, role) values
+  ('academy-test-w', '00000000-0000-0000-0000-00000000f101', 'coach'),
+  ('academy-test-x', '00000000-0000-0000-0000-00000000f102', 'owner'),
+  ('academy-test-w', '00000000-0000-0000-0000-00000000f103', 'member');
+create or replace function pg_temp.kids() returns jsonb language sql as
+  $$ select '{"title":"Kids","start_time":"17:00","end_time":"17:45","instructor_name":"Coach W","gi_type":"gi","level":"youth_bjj","audience":"kids","capacity":20}'::jsonb $$;
+set local role authenticated;
+do $$ declare u text; begin
+  foreach u in array array['02', '03'] loop
+    perform pg_temp.act_as(('00000000-0000-0000-0000-00000000f1' || u)::uuid);
+    begin
+      perform public.create_weekly_class('academy-test-w', array[1], current_date, pg_temp.kids());
+      raise exception 'FAIL: someone who does not coach there added a weekly class';
+    exception when insufficient_privilege then null; end;
+  end loop;
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000f101');
+do $$ declare n int; v_mid uuid; v_day date; begin
+  select count(*) into n from public.create_weekly_class('academy-test-w', array[1, 3, 5], current_date, pg_temp.kids());
+  if n not between 24 and 25 then raise exception 'FAIL: expected 8 weeks of 3 classes, got %', n; end if;
+  if exists (select 1 from public.coach_classes where academy_id = 'academy-test-w' and extract(isodow from date) not in (1, 3, 5)) then
+    raise exception 'FAIL: a class on the wrong day'; end if;
+  perform public.keep_classes_going('academy-test-w');
+  if (select count(*) from public.coach_classes where academy_id = 'academy-test-w') <> n then raise exception 'FAIL: classes were doubled'; end if;
+  -- Change from one day on: earlier days keep their time.
+  select id, date into v_mid, v_day from public.coach_classes where academy_id = 'academy-test-w' order by date offset 5 limit 1;
+  perform public.change_weekly_class(v_mid, '{"start_time":"17:30","end_time":"18:15"}');
+  if (select count(*) from public.coach_classes where academy_id = 'academy-test-w' and start_time = '17:00' and date < v_day) <> 5
+     or exists (select 1 from public.coach_classes where academy_id = 'academy-test-w' and date >= v_day and (start_time <> '17:30' or capacity <> 20)) then
+    raise exception 'FAIL: the change hit the wrong days'; end if;
+  begin
+    perform public.extend_class_series((select id from public.class_series limit 1));
+    raise exception 'FAIL: anyone can run the inside step';
+  exception when insufficient_privilege then null; end;
+end $$;
+-- The other gym's owner can't see, change or stop it.
+reset role;
+select set_config('test.weekly', (select id::text from public.coach_classes where academy_id = 'academy-test-w' order by date offset 5 limit 1), true);
+set local role authenticated;
+do $$ declare u text; q text; begin
+  foreach u in array array['02', '03'] loop
+    perform pg_temp.act_as(('00000000-0000-0000-0000-00000000f1' || u)::uuid);
+    if exists (select 1 from public.class_series) then raise exception 'FAIL: weekly setup is visible to %', u; end if;
+    foreach q in array array['select public.stop_weekly_class($1)', 'select public.change_weekly_class($1, ''{"title":"Hacked"}'')'] loop
+      begin
+        execute q using current_setting('test.weekly')::uuid;
+        raise exception 'FAIL: % ran %', u, q;
+      exception when insufficient_privilege then null; end;
+    end loop;
+  end loop;
+end $$;
+-- Time passes: the schedule fills itself back up. Then the coach stops it.
+reset role;
+update public.class_series set made_through = current_date + 30 where academy_id = 'academy-test-w';
+delete from public.coach_classes where academy_id = 'academy-test-w' and date > current_date + 30;
+select public.keep_all_classes_going();
+insert into public.attendance (class_id, member_id, member_name, status)
+  select id, '00000000-0000-0000-0000-00000000f103', 'Week Three', 'reserved' from public.coach_classes
+  where academy_id = 'academy-test-w' order by date offset 8 limit 1;
+do $$ begin
+  if (select max(date) from public.coach_classes where academy_id = 'academy-test-w') < current_date + 53
+     or exists (select 1 from public.coach_classes where academy_id = 'academy-test-w' and date > current_date + 30 and start_time <> '17:30') then
+    raise exception 'FAIL: the schedule did not fill back up'; end if;
+end $$;
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000f101');
+do $$ begin perform public.stop_weekly_class(current_setting('test.weekly')::uuid); perform public.keep_classes_going('academy-test-w'); end $$;
+reset role;
+select public.keep_all_classes_going();
+do $$ begin
+  if (select count(*) from public.coach_classes where academy_id = 'academy-test-w') <> 6
+     or (select count(*) from public.coach_classes where academy_id = 'academy-test-w' and status = 'cancelled') <> 1 then
+    raise exception 'FAIL: stopping left the wrong classes: %', (select json_agg(json_build_array(date, status)) from public.coach_classes where academy_id = 'academy-test-w'); end if;
+  delete from auth.users where id = '00000000-0000-0000-0000-00000000f101';
+  if exists (select 1 from public.class_series where academy_id = 'academy-test-w' and instructor_name <> 'Former coach') then
+    raise exception 'FAIL: a weekly class kept a deleted coach''s name'; end if;
+end $$;
+
 -- 14) Every table with row rules is readable by signed-in users where a rule
 --     says so. Catches "permission denied" bugs that only appear on the live
 --     database, which doesn't grant new tables automatically.

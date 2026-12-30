@@ -38,7 +38,7 @@ export default async function SchedulePage({
           <p className="text-xs uppercase tracking-[0.2em] text-gold">Calendar</p>
           <h1 className="font-display text-3xl text-white">Schedule</h1>
           <p className="text-sm text-mute">
-            Desktop week grid with timed class blocks — not the mobile schedule UI.
+            Tap a class to see who’s coming, change it or cancel it.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

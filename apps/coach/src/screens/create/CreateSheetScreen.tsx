@@ -44,31 +44,13 @@ export function CreateSheetScreen({ navigation }: Props) {
           screen: 'More',
           params: { screen: 'AnnouncementForm', params: undefined },
         });
-      } else if (id === 'event') {
-        navigation.navigate('Main', {
-          screen: 'More',
-          params: { screen: 'EventForm', params: undefined },
-        });
-      } else if (id === 'challenge') {
-        navigation.navigate('Main', {
-          screen: 'More',
-          params: { screen: 'ChallengeForm', params: undefined },
-        });
-      } else if (id === 'technique') {
-        navigation.navigate('Main', {
-          screen: 'More',
-          params: { screen: 'TechniqueForm', params: undefined },
-        });
       }
     }, 180);
   };
 
   return (
     <Screen>
-      <Text variant="hero">Create</Text>
-      <Text variant="body" muted>
-        Spin up the next thing your academy needs.
-      </Text>
+      <Text variant="hero">Add something</Text>
       <Spacer size="lg" />
       <View style={styles.list}>
         {createActions.map((action, index) => (

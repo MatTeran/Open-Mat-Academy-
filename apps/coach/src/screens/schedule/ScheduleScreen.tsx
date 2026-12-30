@@ -6,6 +6,7 @@ import {
   Screen,
   Spacer,
   Text,
+  formatDay,
   radii,
   spacing,
   useAppTheme,
@@ -30,13 +31,18 @@ type Props = NativeStackScreenProps<ScheduleStackParamList, 'ScheduleHome'>;
 
 export function ScheduleScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
-  const { classes } = useCoachData();
+  const { classes, liveAcademy } = useCoachData();
+  const [week, setWeek] = useState(0);
   const [selectedDay, setSelectedDay] = useState<Weekday>(() =>
     getWeekdayFromDate(new Date()),
   );
   const [filter, setFilter] = useState<CoachScheduleFilter>('all');
 
-  const weekDates = useMemo(() => getWeekDates(new Date()), []);
+  const weekDates = useMemo(() => {
+    const anchor = new Date();
+    anchor.setDate(anchor.getDate() + week * 7);
+    return getWeekDates(anchor);
+  }, [week]);
   const selectedDate = toISODate(weekDates[selectedDay]);
 
   const dayClasses = useMemo(() => {
@@ -72,7 +78,7 @@ export function ScheduleScreen({ navigation }: Props) {
           <Text variant="hero">Schedule</Text>
           <Spacer size="sm" />
           <Text variant="body" muted>
-            My Gi · Tracy, California
+            {liveAcademy?.academyName ?? 'Sample gym'}
           </Text>
         </View>
         <Pressable
@@ -90,7 +96,13 @@ export function ScheduleScreen({ navigation }: Props) {
 
       <Spacer size="lg" />
 
-      <WeeklyCalendar selected={selectedDay} onSelect={setSelectedDay} />
+      <WeeklyCalendar
+        selected={selectedDay}
+        onSelect={setSelectedDay}
+        weekAnchor={weekDates.thu}
+        week={week}
+        onWeek={setWeek}
+      />
 
       <Spacer size="lg" />
 
@@ -100,7 +112,9 @@ export function ScheduleScreen({ navigation }: Props) {
 
       <Spacer size="lg" />
 
-      <Text variant="subtitle">{getWeekdayLabel(selectedDay)}</Text>
+      <Text variant="subtitle">
+        {getWeekdayLabel(selectedDay)}, {formatDay(selectedDate).split(', ')[1]}
+      </Text>
       <Spacer size="xs" />
       <Text variant="caption" muted>
         {dayClasses.length} class{dayClasses.length === 1 ? '' : 'es'}
