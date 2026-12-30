@@ -17,7 +17,8 @@ import {
   type KioskPerson,
 } from '../../lib/live/kiosk';
 import { sampleKiosk } from '../../lib/mocks/sampleKiosk';
-import { gymInitials } from '../../lib/names';
+import { GymLogo } from '../../components/GymLogo';
+import { fetchLook } from '../../lib/live/gymLook';
 import { useCoachData } from '../../lib/providers/CoachDataProvider';
 import { Keypad } from './Keypad';
 import { NameSearch } from './NameSearch';
@@ -216,6 +217,13 @@ export function KioskScreen() {
   const paused = pausedUntil > now;
   const fresh = desk ? now - desk.at < STALE_MS : false;
   const people = (desk?.people ?? []).filter((person) => person.class_id === shown?.id);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (isSample || !academyId) return;
+    fetchLook(academyId)
+      .then((look) => setLogoUrl(look.logoUrl))
+      .catch(() => undefined); // The gym's initials stand in.
+  }, [academyId, isSample]);
   const gym = desk?.data.academy_name ?? liveAcademy?.academyName ?? '';
 
   const frame = (children: React.ReactNode) => (
@@ -369,10 +377,8 @@ export function KioskScreen() {
   const header = (
     <View style={styles.header}>
       {gym ? (
-        <View style={[styles.logo, { backgroundColor: colors.text }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-          <Text style={[styles.logoText, { color: colors.primaryBackground }]} numberOfLines={1}>
-            {gymInitials(gym)}
-          </Text>
+        <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          <GymLogo name={gym} url={logoUrl} size={68} />
         </View>
       ) : null}
       <View style={styles.flex}>
@@ -603,8 +609,6 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   narrow: { width: '100%', maxWidth: 560, gap: 18 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  logo: { minWidth: 68, height: 68, borderRadius: 18, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
-  logoText: { fontFamily: fontFamilies.display, fontSize: 24, lineHeight: 32 },
   coaches: { minHeight: 52, justifyContent: 'center', paddingLeft: 12 },
   heroBig: { fontFamily: fontFamilies.display, fontSize: 54, lineHeight: 64 },
   hero: { fontFamily: fontFamilies.display, fontSize: 36, lineHeight: 44 },

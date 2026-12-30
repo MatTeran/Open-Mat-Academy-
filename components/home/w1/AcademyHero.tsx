@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useState } from 'react';
 import {
   ImageBackground,
   Pressable,
@@ -19,6 +20,8 @@ interface AcademyHeroProps {
   locationLabel: string;
   unreadCount?: number;
   onPressNotifications?: () => void;
+  /** The gym's own banner. The My Gi photo stands in without one. */
+  bannerUrl?: string | null;
 }
 
 /**
@@ -30,8 +33,11 @@ export function AcademyHero({
   locationLabel,
   unreadCount = 0,
   onPressNotifications,
+  bannerUrl,
 }: AcademyHeroProps) {
   const { colors } = useAppTheme();
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [bannerUrl]);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   // Wide academy interior — immersive but not taller than the tiles below.
@@ -44,7 +50,8 @@ export function AcademyHero({
       accessibilityLabel={`${academyName}, ${locationLabel}`}
     >
       <ImageBackground
-        source={heroImage}
+        source={bannerUrl && !broken ? { uri: bannerUrl } : heroImage}
+        onError={() => setBroken(true)}
         style={StyleSheet.absoluteFill}
         resizeMode="cover"
       >

@@ -1,3 +1,4 @@
+export { GymWelcomeScreen } from './onboarding/GymWelcomeScreen';
 export { JoinAcademyScreen } from './onboarding/JoinAcademyScreen';
 export { PendingApprovalScreen } from './onboarding/PendingApprovalScreen';
 export { AgeGateScreen } from './auth/AgeGateScreen';

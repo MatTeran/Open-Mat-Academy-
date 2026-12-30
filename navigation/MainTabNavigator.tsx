@@ -12,7 +12,7 @@ import {
   type QuickLogActionId,
   TabBarIcon,
 } from '../components';
-import { useAppTheme } from '../hooks';
+import { useAppTheme, useMembership } from '../hooks';
 import { fontFamilies, w1Shadow } from '../lib/theme';
 import { ScheduleScreen } from '../screens';
 import {
@@ -31,6 +31,7 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export function MainTabNavigator() {
   const { colors, isDark } = useAppTheme();
+  const { startTab } = useMembership();
   const [quickLogOpen, setQuickLogOpen] = useState(false);
   const navigationRef = useRef<NavigationProp<MainTabParamList> | null>(null);
 
@@ -64,6 +65,7 @@ export function MainTabNavigator() {
   return (
     <>
       <Tab.Navigator
+        initialRouteName={startTab}
         screenOptions={{
           headerShown: false,
           tabBarStyle,

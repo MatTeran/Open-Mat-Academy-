@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 
-import { AuthScreen, Banner, Button, Spacer, Text } from '../../components';
+import { AuthScreen, Banner, Button, GymHeader, Input, Screen, Spacer, Text, WeekList } from '../../components';
 import { useAuth } from '../../hooks';
 import { useMembership } from '../../lib/providers/MembershipProvider';
 import { useAppTheme } from '../../lib/providers/ThemeProvider';
@@ -10,27 +10,25 @@ import { fetchGymWeek, type GymWeekClass } from '../../services/supabase/liveDat
 
 const CHECK_EVERY_MS = 15_000;
 
-const STEPS = [
-  'Find the iPad by the door.',
-  'Tap your name. That’s it.',
-  'Got your phone? Scan the code to check in the whole family.',
-];
-
 /**
- * "You're all set": shown while the gym hasn't let them in yet. Moves on by
- * itself. Also covers memberships that couldn't be loaded (gate === 'error').
+ * Shown while the gym hasn't let them in yet. Says so plainly, lets them look
+ * around, and moves on by itself. Also covers memberships that couldn't be
+ * loaded (gate === 'error').
  */
 export function PendingApprovalScreen() {
   const { colors } = useAppTheme();
   const { signOut, user } = useAuth();
-  const { gate, pendingMembership, refresh, checkApproval } = useMembership();
+  const { gate, pendingMembership, refresh, checkApproval, join, look } = useMembership();
   const [checking, setChecking] = useState(false);
   const [week, setWeek] = useState<GymWeekClass[] | null>(null);
+  const [code, setCode] = useState('');
+  const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isError = gate === 'error';
-  const gym = pendingMembership?.academyName ?? 'Your gym';
-  const firstName = user?.fullName?.trim().split(/\s+/)[0];
+  const academyId = pendingMembership?.academyId;
+  // A coach meets teens who join on their own, so a code wouldn't help them.
+  const canUseCode = user?.ageGroup !== 'teen';
 
   useEffect(() => {
     if (isError) return undefined;
@@ -43,6 +41,18 @@ export function PendingApprovalScreen() {
       subscription.remove();
     };
   }, [checkApproval, isError]);
+
+  useEffect(() => {
+    let mounted = true;
+    if (academyId) {
+      fetchGymWeek(academyId)
+        .then((next) => mounted && setWeek(next))
+        .catch(() => undefined);
+    }
+    return () => {
+      mounted = false;
+    };
+  }, [academyId]);
 
   if (isError) {
     return (
@@ -69,85 +79,68 @@ export function PendingApprovalScreen() {
     );
   }
 
-  if (week) {
-    return (
-      <AuthScreen title="This week" subtitle={gym} onBack={() => setWeek(null)}>
-        {week.length === 0 ? (
-          <Text variant="bodyMuted">No classes are on the schedule yet. Check back soon.</Text>
-        ) : (
-          <View style={styles.list}>
-            {week.map((item) => {
-              const at = new Date(item.starts_at);
-              return (
-                <View key={item.id} style={[styles.card, { borderColor: colors.border, backgroundColor: colors.secondaryBackground }]}>
-                  <Text style={[styles.title, { color: colors.text }]}>{item.title}</Text>
-                  <Text variant="bodyMuted">
-                    {at.toLocaleDateString([], { weekday: 'long' })},{' '}
-                    {at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-        )}
-      </AuthScreen>
-    );
-  }
-
-  const look = async () => {
-    if (!pendingMembership) return;
-    setChecking(true);
+  const joinWithCode = async () => {
+    setJoining(true);
     setError(null);
     try {
-      setWeek(await fetchGymWeek(pendingMembership.academyId));
-    } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'Please try again.');
-    } finally {
-      setChecking(false);
+      await join({ joinCode: code });
+      // The app moves on by itself.
+    } catch {
+      setError('That code didn’t work. Check it with the front desk and try again.');
+      setJoining(false);
     }
   };
 
   return (
-    <AuthScreen
-      title={firstName ? `You’re all set, ${firstName}` : 'You’re all set'}
-      subtitle={`We’ve told ${gym} you’re here. A coach will let you in soon, and this screen moves on by itself.`}
-      footer={
-        <View>
-          <Button label="Look at the schedule" loading={checking} onPress={() => void look()} />
-          <Spacer size="sm" />
-          <Button label="Sign out" variant="ghost" disabled={checking} onPress={() => void signOut()} />
+    <Screen scroll flushTop padded={false} keyboard>
+      <GymHeader look={look ?? { name: pendingMembership?.academyName ?? 'Your gym', place: null, logoUrl: null, bannerUrl: null }} />
+      <View style={styles.body}>
+        <View style={[styles.card, { borderColor: colors.goldAccent, backgroundColor: colors.goldTintSurface }]}>
+          <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>
+            Waiting for your gym to say yes
+          </Text>
+          <Text variant="body">You can book as soon as a coach lets you in. This screen moves on by itself.</Text>
         </View>
-      }
-    >
-      {error ? (
-        <>
-          <Banner message={error} />
-          <Spacer size="md" />
-        </>
-      ) : null}
-      <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.secondaryBackground }]}>
-        <Text style={[styles.title, { color: colors.text }]}>When you get to class</Text>
-        {STEPS.map((step, index) => (
-          <View key={step} style={styles.step}>
-            <View style={[styles.number, { backgroundColor: colors.goldTintSurface }]}>
-              <Text style={[styles.numberText, { color: colors.goldAccent }]}>{index + 1}</Text>
-            </View>
-            <Text variant="body" style={styles.flex}>
-              {step}
-            </Text>
+
+        {canUseCode ? (
+          <View style={[styles.card, { borderColor: colors.border, backgroundColor: colors.secondaryBackground }]}>
+            <Text style={[styles.heading, { color: colors.text }]}>Don’t want to wait?</Text>
+            <Text variant="body">Ask the front desk for the gym’s code. It lets you straight in.</Text>
+            {error ? <Banner message={error} /> : null}
+            <Input
+              label="Gym code"
+              placeholder="6 letters and numbers"
+              value={code}
+              onChangeText={(text) => {
+                setCode(text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12));
+                setError(null);
+              }}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              editable={!joining}
+              returnKeyType="go"
+              onSubmitEditing={() => code.length >= 4 && void joinWithCode()}
+            />
+            <Button label="Use this code" loading={joining} disabled={code.length < 4} onPress={() => void joinWithCode()} />
           </View>
-        ))}
+        ) : null}
+
+        {week ? (
+          <View>
+            <Text style={[styles.heading, { color: colors.text }]}>This week’s classes</Text>
+            <Spacer size="sm" />
+            <WeekList week={week} />
+          </View>
+        ) : null}
+
+        <Button label="Sign out" variant="ghost" onPress={() => void signOut()} />
       </View>
-    </AuthScreen>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: spacing.sm },
+  body: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.lg },
   card: { borderWidth: 1, borderRadius: 18, padding: spacing.lg, gap: spacing.md },
-  title: { fontFamily: fontFamilies.semibold, fontSize: 19, lineHeight: 25 },
-  step: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  number: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  numberText: { fontFamily: fontFamilies.semibold, fontSize: 16, lineHeight: 22 },
-  flex: { flex: 1 },
+  heading: { fontFamily: fontFamilies.semibold, fontSize: 19, lineHeight: 25 },
 });

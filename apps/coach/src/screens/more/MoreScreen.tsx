@@ -41,6 +41,20 @@ const LINKS: Array<{
   onPress: (navigation: Nav) => void;
 }> = [
   {
+    title: 'Your gym’s page',
+    subtitle: 'Your logo, banner and welcome',
+    icon: 'image-outline',
+    tint: '#C4A06A',
+    onPress: (navigation) => navigation.navigate('GymPage'),
+  },
+  {
+    title: 'Invite students',
+    subtitle: 'A code or link that lets them straight in',
+    icon: 'person-add-outline',
+    tint: '#22C55E',
+    onPress: (navigation) => navigation.navigate('InviteStudents'),
+  },
+  {
     title: 'Announcements',
     subtitle: 'Post news to your students',
     icon: 'megaphone-outline',

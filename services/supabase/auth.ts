@@ -150,7 +150,9 @@ export async function sendCode(email: string, profile?: NewProfile): Promise<voi
       ...(profile ? { data: { full_name: profile.fullName.trim(), ...ageData(profile.age) } } : {}),
     },
   });
-  if (!error || /not found|signups not allowed/i.test(error.message)) {
+  // Signing in with an email we don't know: say nothing about who has an
+  // account. The code screen offers to make one. Signing up, it's a real failure.
+  if (!error || (!profile && /not found|signups not allowed/i.test(error.message))) {
     return;
   }
   // "You can only request this after 42 seconds": the last code is still good.

@@ -3,7 +3,7 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 export type AuthStackParamList = {
   Splash: undefined;
   Login: undefined;
-  Register: undefined;
+  Register: { email?: string } | undefined;
 };
 
 export type WorkoutStackParamList = {

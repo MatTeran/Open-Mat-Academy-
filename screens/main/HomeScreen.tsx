@@ -101,7 +101,7 @@ export function HomeScreen() {
   } = useNotifications();
   const { isReserved, isCheckedIn, isWaitlisted, reserveClass, joinWaitlist, checkIn, undoCheckIn } = useReservations();
   const schedule = useSchedule();
-  const { activeMembership, liveAcademyId } = useMembership();
+  const { activeMembership, liveAcademyId, look } = useMembership();
   const [gym, setGym] = useState<GymContact | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -381,6 +381,7 @@ export function HomeScreen() {
   return (
     <Screen scroll padded={false} flushTop contentStyle={styles.content}>
       <AcademyHero
+        bannerUrl={look?.bannerUrl}
         academyName={academyName}
         locationLabel={schedule.isLive ? locationLabel : withCalifornia(locationLabel)}
         unreadCount={unreadCount}

@@ -61,7 +61,7 @@ export default async function StartPage({
           <>
             <h1 className="mt-6 font-display text-3xl tracking-tight text-white">Your gym is ready</h1>
             <p className="mt-3 text-lg leading-8 text-mute">
-              Students join in the My Gi app with this code. You approve each one.
+              Students join in the My Gi app with this code, and it lets them straight in. You approve teens who sign up on their own.
             </p>
             <p className="mt-6 rounded-2xl border border-line bg-elevated p-5 text-center font-mono text-4xl font-bold tracking-widest text-white">
               {formatCode(done)}

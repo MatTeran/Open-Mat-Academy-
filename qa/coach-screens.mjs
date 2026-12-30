@@ -87,15 +87,31 @@ await test('Coach: new students, kids included, get in with one tap', async () =
   await page.getByText('Parent of Mila and Owen').waitFor();
   await page.waitForTimeout(600);
   await shot('coach-01b-new-students');
-  for (const name of ['Dana Brooks', 'Ava Reyes', 'Noah Tran']) {
-    await page.getByRole('button', { name: `Let ${name} in` }).click();
-    await page.waitForTimeout(300);
-  }
+  // One tap for the grown-ups. The teen still gets a look.
+  await page.getByRole('button', { name: 'Let both in' }).click();
+  await page.getByRole('button', { name: 'Let Dana Brooks in' }).waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'Let Noah Tran in' }).click();
+  await page.getByText('Used your code, with Emma and Leo').waitFor();
   await page.getByText('Nobody is waiting. You’re all caught up.').waitFor();
   await page.getByText('Back', { exact: true }).filter({ visible: true }).last().click();
   await page.waitForTimeout(600);
   const words = await page.locator('body').innerText();
   must(!/\b\d{2}:\d{2}–\d{2}:\d{2}/.test(words), 'a time is not written like 5:30 PM');
+});
+await test('Coach: the gym’s page and the invite code', async () => {
+  await tab(/more/i);
+  await page.getByText('Your gym’s page', { exact: true }).filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: 'Add your logo' }).waitFor();
+  await page.waitForTimeout(500);
+  await shot('coach-01c-gym-page');
+  await page.getByText('Back', { exact: true }).filter({ visible: true }).last().click();
+  await page.waitForTimeout(600);
+  await page.getByText('Invite students', { exact: true }).filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: 'Send the link' }).waitFor();
+  await page.waitForTimeout(500);
+  await shot('coach-01d-invite');
+  await page.getByText('Back', { exact: true }).filter({ visible: true }).last().click();
+  await page.waitForTimeout(600);
 });
 await test('Coach: More > Check-in has the QR button', async () => {
   await tab(/more/i);

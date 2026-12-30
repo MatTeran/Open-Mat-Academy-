@@ -302,6 +302,7 @@ await test('Sign-up: name, email, a code, who’s training, kids, gym, all set',
   const jwt = ['{"alg":"HS256"}', JSON.stringify({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 }), 'x'].map((part) => Buffer.from(part).toString('base64url')).join('.');
   const sent = {};
   let joined = false;
+  let letIn = false;
   await signUp.route('**/auth/v1/**', (route) => {
     const url = route.request().url();
     if (route.request().method() === 'OPTIONS') return route.fulfill({ headers: cors });
@@ -317,15 +318,32 @@ await test('Sign-up: name, email, a code, who’s training, kids, gym, all set',
     if (route.request().method() === 'OPTIONS') return route.fulfill({ headers: cors });
     const gym = { academy_id: 'g1', academy_name: '209 Jiu Jitsu', city: 'Modesto', state: 'CA', requires_approval: true };
     if (url.includes('rpc/search_academies')) return route.fulfill({ headers: cors, json: [gym] });
+    if (url.includes('rpc/gym_look')) return route.fulfill({ headers: cors, json: { academy_id: 'g1', name: '209 Jiu Jitsu', address: '120 Main Street', city: 'Modesto', state: 'CA', logo_path: null, banner_path: null, welcome_message: 'Glad you’re here. Pick a first class.', waits: false, coaches: ['Coach Rivera'] } });
+    if (url.includes('rpc/join_academy') && route.request().postDataJSON().p_join_code) {
+      if (route.request().postDataJSON().p_join_code !== 'K7M2QX') return route.fulfill({ status: 400, headers: cors, json: { code: 'P0002', message: 'We could not find that academy' } });
+      letIn = true;
+      return route.fulfill({ headers: cors, json: [{ ...gym, membership_status: 'active', role: 'member' }] });
+    }
     if (url.includes('rpc/join_academy')) { joined = true; return route.fulfill({ headers: cors, json: [{ ...gym, membership_status: 'pending', role: 'member' }] }); }
     if (url.includes('rpc/save_family_plan')) { sent.plan = route.request().postDataJSON(); return route.fulfill({ headers: cors, json: 2 }); }
     if (url.includes('rpc/gym_week')) return route.fulfill({ headers: cors, json: [{ id: 'c1', title: 'Kids Jiu Jitsu', starts_at: new Date(Date.now() + 86_400_000).toISOString() }] });
-    if (url.includes('rpc/')) return route.fulfill({ headers: cors, json: joined ? [{ academy_id: 'g1', academy_name: '209 Jiu Jitsu', role: 'member', status: 'pending', membership_status: 'pending' }] : [] });
-    return route.fulfill({ headers: cors, json: joined && url.includes('academy_memberships') ? [{ academy_id: 'g1', role: 'member', status: 'pending', academies: { name: '209 Jiu Jitsu' } }] : [] });
+    if (url.includes('rpc/')) return route.fulfill({ headers: cors, json: joined ? [{ academy_id: 'g1', academy_name: '209 Jiu Jitsu', role: 'member', status: letIn ? 'active' : 'pending', membership_status: letIn ? 'active' : 'pending' }] : [] });
+    return route.fulfill({ headers: cors, json: joined && url.includes('academy_memberships') ? [{ academy_id: 'g1', role: 'member', status: letIn ? 'active' : 'pending', academies: { name: '209 Jiu Jitsu' } }] : [] });
   });
   const click = async (name) => { await young.getByRole('button', { name }).filter({ visible: true }).last().click(); await young.waitForTimeout(500); };
   const snap = (name) => young.screenshot({ path: join(shotDir, `${name}.png`) });
-  await young.getByPlaceholder('First and last name').fill('Chris Smith');
+  // Signing in without an account: the code screen offers to make one, and keeps the email.
+  await click('I already have an account');
+  await young.getByPlaceholder('you@email.com').filter({ visible: true }).last().fill('chris@example.com');
+  await click('Email me a code');
+  await young.getByText('New to My Gi?').waitFor();
+  must(sent.otp?.create_user === false, 'signing in tried to make an account');
+  await snap('19-sign-in-code');
+  await click('Make an account');
+  if (await young.getByText('Make your account').filter({ visible: true }).count() === 0) await born('March', thisYear - 30);
+  await young.getByText('Make your account').filter({ visible: true }).last().waitFor();
+  must((await young.getByPlaceholder('you@email.com').filter({ visible: true }).last().inputValue()) === 'chris@example.com', 'the email was not carried over');
+  await young.getByPlaceholder('First and last name').filter({ visible: true }).last().fill('Chris Smith');
   await young.getByPlaceholder('you@email.com').filter({ visible: true }).last().fill('chris@example.com');
   await snap('20-make-account');
   await click('Email me a code');
@@ -335,7 +353,7 @@ await test('Sign-up: name, email, a code, who’s training, kids, gym, all set',
   await young.getByText(/That code didn.t work/).waitFor();
   await snap('21-code-wrong');
   await click('Wrong email? Fix it');
-  must((await young.getByPlaceholder('First and last name').inputValue()) === 'Chris Smith', 'going back lost their name');
+  must((await young.getByPlaceholder('First and last name').filter({ visible: true }).last().inputValue()) === 'Chris Smith', 'going back lost their name');
   await click('Email me a code');
   await young.getByLabel('6-digit code').fill('481920');
   await young.getByText('What brings you to My Gi?').waitFor();
@@ -354,13 +372,24 @@ await test('Sign-up: name, email, a code, who’s training, kids, gym, all set',
   await click(/209 Jiu Jitsu/);
   await snap('24-gym');
   await click('Join 209 Jiu Jitsu');
-  await young.getByText('You’re all set, Chris').waitFor();
+  await young.getByText('Waiting for your gym to say yes').waitFor();
   await young.waitForTimeout(500);
-  await snap('25-all-set');
+  await snap('25-waiting');
   must(sent.plan?.p_trains === false && sent.plan?.p_kids?.join() === 'Emma Smith,Leo Smith', `kids were not saved: ${JSON.stringify(sent.plan)}`);
-  await click('Look at the schedule');
   await young.getByText('Kids Jiu Jitsu').waitFor();
-  await snap('26-week');
+  await young.getByPlaceholder('6 letters and numbers').fill('wrong1');
+  await click('Use this code');
+  await young.getByText(/That code didn.t work/).waitFor();
+  await young.getByPlaceholder('6 letters and numbers').fill('k7m2qx');
+  await click('Use this code');
+  await young.getByText('Welcome, Chris').waitFor();
+  await young.getByText('Glad you’re here. Pick a first class.').waitFor();
+  await young.waitForTimeout(500);
+  await snap('26-welcome');
+  await click('Pick a class');
+  await young.getByText('Welcome, Chris').waitFor({ state: 'detached' });
+  await young.waitForTimeout(800);
+  await snap('27-schedule-first');
 });
 await test('No text is cut off', async () => must(clipped.size === 0, [...clipped].join(', ')));
 await test('No crashes while clicking through', async () => must(errors.length === 0, errors[0]));

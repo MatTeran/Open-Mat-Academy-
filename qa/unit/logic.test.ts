@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { isJpeg, lookInitials, placePicture } from '../../apps/coach-web/src/lib/gym-look';
 import { sampleFrontDesk } from '../../apps/coach/src/lib/mocks/sampleFrontDesk';
 import { sampleKiosk } from '../../apps/coach/src/lib/mocks/sampleKiosk';
 import { formatClock, parseClock } from '../../apps/coach/src/utils/clock';
@@ -17,6 +18,26 @@ import { buildWorkoutProgressMetrics } from '../../utils/workoutMetrics';
 const log = (id: string, date = '2026-12-20T18:00:00.000Z', notes = '') => ({ id, date, notes }) as Workout;
 const visit = (date: string, startTime = '18:00', isOpenMat = false): JourneyVisit => ({ date, startTime, isOpenMat });
 const NOW = new Date(2026, 11, 23, 12); // Wednesday
+
+describe('gym logo and banner', () => {
+  const box = { width: 512, height: 512 };
+  it('always fills the circle, however far it is dragged', () => {
+    for (const picture of [{ width: 900, height: 300 }, { width: 200, height: 800 }]) {
+      for (const move of [{ x: 0, y: 0 }, { x: 5000, y: 5000 }, { x: -5000, y: -5000 }]) {
+        const at = placePicture(picture, box, 1.5, move);
+        expect(at.x).toBeLessThanOrEqual(0);
+        expect(at.y).toBeLessThanOrEqual(0);
+        expect(at.x + at.width).toBeGreaterThanOrEqual(511.99);
+        expect(at.y + at.height).toBeGreaterThanOrEqual(511.99);
+      }
+    }
+  });
+  it('knows a real JPEG, and makes initials', () => {
+    expect(isJpeg(new Uint8Array(200))).toBe(false);
+    expect(isJpeg(Uint8Array.from({ length: 200 }, (_, i) => [0xff, 0xd8, 0xff][i] ?? 0))).toBe(true);
+    expect([lookInitials('209 Jiu Jitsu'), lookInitials('Valley Mat Club')]).toEqual(['209', 'VMC']);
+  });
+});
 
 describe('saved training logs', () => {
   it('never loses a log made offline', () => {

@@ -1,5 +1,5 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AuthScreen, Banner, Button, Input, Spacer } from '../../components';
@@ -14,11 +14,16 @@ import { CodeStep } from './CodeStep';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
 /** Age, then name and email, then a code from that email. No password. */
-export function RegisterScreen({ navigation }: Props) {
+export function RegisterScreen({ navigation, route }: Props) {
   const { sendCode, verifyCode } = useAuth();
   const [age, setAge] = useState<AgeAnswer | null>(null);
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
+  const typed = route.params?.email;
+  const [email, setEmail] = useState(typed ?? '');
+  // Coming from the sign-in screen brings the email along.
+  useEffect(() => {
+    if (typed) setEmail(typed);
+  }, [typed]);
   const [codeSent, setCodeSent] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
