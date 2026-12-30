@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Gi · The jiu-jitsu app for students, parents and gyms</title>
+<meta name="description" content="Sign up for class, check in at the door and track your jiu-jitsu. One app for students, parents and gyms in the Central Valley.">
+<!-- Preview only: remove when my-gi.app switches to this site. -->
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/logo2-small.webp">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,600;1,500;1,800&family=Knewave&family=Michroma&family=Outfit:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top"><div class="bar"><a class="brand" href="#home"><img src="img/logo2-small.webp" alt="">MY GI</a><nav class="links wide" aria-label="Main"><a href="#home">Home</a><a href="#features">Features</a><a href="#students">For Students</a><a href="#parents">For Parents</a><a href="#coaches">For Coaches</a><a href="#about">About</a></nav><a class="early wide" href="#early-access">Join Early Access</a><button id="menu" type="button" aria-expanded="false" aria-controls="drop">Menu</button></div>
+<nav id="drop" aria-label="Menu"><a href="#home">Home</a><a href="#features">Features</a><a href="#students">For Students</a><a href="#parents">For Parents</a><a href="#coaches">For Coaches</a><a href="#about">About</a><a href="#early-access">Join Early Access</a></nav></header>
+<main id="v-home">
+<section class="hero" style="position: relative; border-bottom: 1px solid #38332b">
+<img src="img/dojo.jpg" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: left center; opacity: .75">
+<div style="position: relative; max-width: 1200px; margin: 0 auto; padding: clamp(40px, 5vw, 64px) 24px; display: flex; flex-wrap: wrap; align-items: center; gap: clamp(36px, 5vw, 72px)">
+<div class="mark" style="flex: 1 1 320px; display: flex; flex-direction: column; align-items: center; gap: 8px">
+<img src="img/logo2.webp" alt="My Gi logo: a metal M and G tied with a black belt" style="width: min(340px, 72%); height: auto">
+<div style="font-family: Michroma, sans-serif; font-size: clamp(34px, 4.4vw, 54px); line-height: 1.1; white-space: nowrap; -webkit-text-stroke: 2.2px #f4f2ee">MY GI</div>
+<div style="display: flex; align-items: center; gap: 14px; font-size: clamp(13px, 1.3vw, 16px); letter-spacing: 0.12em; color: #e6e1d8; white-space: nowrap"><span style="width: 28px; height: 2px; background: #d9a95b"></span>CENTRAL VALLEY, CALIFORNIA<span style="width: 28px; height: 2px; background: #d9a95b"></span></div>
+</div>
+<div style="flex: 1.25 1 320px; display: flex; flex-direction: column; gap: 20px">
+<div style="font-family: Kanit, sans-serif; font-style: italic; font-weight: 500; font-size: clamp(17px, 1.8vw, 23px); letter-spacing: 0.2em; color: #e6e1d8">THE JIU-JITSU APP</div>
+<h1 style="margin: 0; font-family: Kanit, sans-serif; font-style: italic; font-weight: 800; font-size: clamp(44px, 6vw, 80px); line-height: 0.98; text-transform: uppercase">Built for the<span style="display: block; padding-right: 0.08em; background: linear-gradient(180deg, #f6d99c 10%, #c78f3f 90%); -webkit-background-clip: text; background-clip: text; color: transparent">community.</span></h1>
+<div style="display: flex; flex-wrap: wrap; gap: 6px clamp(9px, 1.5vw, 18px); font-family: Kanit, sans-serif; font-style: italic; font-weight: 500; font-size: clamp(15px, 1.5vw, 18px); letter-spacing: clamp(0.06em, 0.2vw, 0.16em)"><span>TRAIN</span><span style="color: #d9a95b" aria-hidden="true">/</span><span>TRACK</span><span style="color: #d9a95b" aria-hidden="true">/</span><span>CONNECT</span><span style="color: #d9a95b" aria-hidden="true">/</span><span>GROW</span></div>
+<p style="margin: 0; font-size: 21px; max-width: 27em; color: #e6e1d8; text-wrap: balance">Sign up for class, check in at the door and track your jiu-jitsu. One app for students, parents and gyms.</p>
+<div class="cta" style="display: flex; flex-wrap: wrap; gap: 14px; padding-top: 6px">
+<a href="#early-access" style="background: linear-gradient(180deg, #ecc681, #c78f3f); color: #14100a; text-decoration: none; font-family: Kanit, sans-serif; font-weight: 600; font-size: 20px; padding: 15px 30px; border-radius: 10px">BECOME A TESTER</a>
+<a href="https://coach.my-gi.app/start" style="border: 1.5px solid #c9c4ba; color: #ffffff; text-decoration: none; font-family: Kanit, sans-serif; font-style: italic; font-weight: 500; font-size: 20px; padding: 14px 28px; border-radius: 10px; background: #0b0b0d">SET UP YOUR GYM</a>
+</div>
+<p style="margin: 0; font-size: 17px; color: #d2cdc3">Free for students and parents. Gyms get 30 days free, no card needed.</p>
+</div>
+</div>
+</section>
+
+<section id="features" style="background: #0e0e11; border-bottom: 1px solid #38332b">
+<h2 style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0">Features</h2>
+<div style="max-width: 1200px; margin: 0 auto; padding: 44px 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 36px 28px; text-align: center" class="four">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+<svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#e0b368" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"></rect><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17.5h2"></path></svg>
+<h3 style="margin: 0; font-family: Kanit, sans-serif; font-weight: 600; font-size: 20px; line-height: 1.2">CLASSES &amp; SCHEDULING</h3>
+<p style="margin: 0; font-size: 17px; color: #d2cdc3; max-width: 15em; text-wrap: balance">Find classes, reserve spots, and stay on schedule.</p>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+<svg width="46" height="46" viewBox="0 0 24 24" fill="#e0b368" aria-hidden="true"><rect x="3" y="14" width="4.6" height="7" rx="1"></rect><rect x="9.7" y="9" width="4.6" height="12" rx="1"></rect><rect x="16.4" y="3" width="4.6" height="18" rx="1"></rect></svg>
+<h3 style="margin: 0; font-family: Kanit, sans-serif; font-weight: 600; font-size: 20px; line-height: 1.2">TRACK YOUR PROGRESS</h3>
+<p style="margin: 0; font-size: 17px; color: #d2cdc3; max-width: 15em; text-wrap: balance">Log rounds, earn XP, and see your growth.</p>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+<svg width="46" height="46" viewBox="0 0 24 24" fill="#e0b368" aria-hidden="true"><circle cx="12" cy="7.5" r="3.6"></circle><path d="M5.5 20c0-4 2.9-6.8 6.5-6.8s6.5 2.8 6.5 6.8z"></path><circle cx="4.6" cy="9.6" r="2.3"></circle><circle cx="19.4" cy="9.6" r="2.3"></circle><path d="M.6 18c0-3 1.7-5 4-5 .6 0 1.200.1 1.700.4-1.300 1.200-2.100 2.800-2.300 4.600zM23.400 18c0-3-1.700-5-4-5-.6 0-1.200.1-1.700.4 1.300 1.200 2.100 2.800 2.300 4.600z"></path></svg>
+<h3 style="margin: 0; font-family: Kanit, sans-serif; font-weight: 600; font-size: 20px; line-height: 1.2">ACADEMY COMMUNITY</h3>
+<p style="margin: 0; font-size: 17px; color: #d2cdc3; max-width: 15em; text-wrap: balance">Get your gym’s news and see who you roll with most.</p>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+<svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#e0b368" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="6.500"></circle><path d="M8 14.500 6.500 22l5.500-2.800L17.500 22 16 14.500"></path><path d="m12 5.800 1 2.100 2.300.3-1.700 1.600.4 2.300-2-1.100-2 1.100.4-2.300-1.700-1.600 2.300-.3z" fill="#e0b368" stroke="none"></path></svg>
+<h3 style="margin: 0; font-family: Kanit, sans-serif; font-weight: 600; font-size: 20px; line-height: 1.2">YOUR JIU-JITSU JOURNEY</h3>
+<p style="margin: 0; font-size: 17px; color: #d2cdc3; max-width: 15em; text-wrap: balance">Your belt, stripes and mat time, all in one place.</p>
+</div>
+</div>
+<div style="text-align: center; padding: 0 24px 40px"><a href="#features" style="display: inline-block; padding: 10px 0; color: #f0cd8e; font-size: 18px">See all features</a></div>
+</section>
+
+<section id="students" class="dojo" style="position: relative; border-bottom: 1px solid #38332b">
+<img loading="lazy" src="img/dojo.jpg" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: left center; opacity: .6">
+<div style="position: relative; max-width: 1200px; margin: 0 auto; padding: clamp(56px, 6vw, 84px) 24px; display: flex; flex-wrap: wrap; align-items: center; gap: clamp(36px, 6vw, 88px)">
+<div style="flex: 1.200 1 320px; display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-family: Kanit, sans-serif; font-style: italic; font-weight: 800; font-size: clamp(36px, 4.400vw, 58px); line-height: 1.02; text-transform: uppercase">Know <span style="display: block; color: #e0b368">your game</span></h2>
+<p style="margin: 0; font-size: 21px; color: #e6e1d8; max-width: 26em">Log your rounds and see what you drill, what you hit and where your blind spots are.</p>
+<a href="#early-access" style="align-self: flex-start; margin-top: 4px; text-decoration: none; font-family: Kanit, sans-serif; font-weight: 600; font-size: 20px; border-radius: 10px; background: linear-gradient(180deg, #ecc681, #c78f3f); color: #14100a; padding: 15px 30px">GET EARLY ACCESS</a>
+<a href="#f-progress" style="align-self: flex-start; padding: 8px 0; color: #f0cd8e; font-size: 18px">See everything students get</a>
+</div>
+<div style="flex: 1 1 300px; display: flex; justify-content: center; perspective: 1400px">
+<div style="width: min(310px, 78vw); box-sizing: border-box; padding: 8px; border-radius: 44px; background: linear-gradient(135deg, #b98a4a, #5b4220 45%, #8d6630); transform: rotateY(-12deg) rotateZ(3deg); box-shadow: 0 40px 70px #000000"><div style="padding: 5px; background: #050505; border-radius: 37px"><img loading="lazy" src="img/ac-game.webp" alt="Your game for a sample student: a guard passing blind spot, gi and no-gi split, and top techniques led by the armbar." style="display: block; width: 100%; aspect-ratio: 786 / 1350; object-fit: cover; object-position: top; border-radius: 32px"></div></div>
+</div>
+</div>
+</section>
+
+<section id="ahead" style="border-bottom: 1px solid #38332b">
+<div style="max-width: 1200px; margin: 0 auto; padding: clamp(56px, 6vw, 84px) 24px; display: flex; flex-wrap: wrap; align-items: center; gap: clamp(40px, 5vw, 72px)">
+<div style="flex: 1.200 1 320px; display: flex; justify-content: center; align-items: flex-start; gap: clamp(12px, 2vw, 26px)">
+<div style="width: min(270px, 100%); box-sizing: border-box; padding: 7px; border-radius: 38px; background: linear-gradient(135deg, #b98a4a, #5b4220 45%, #8d6630); "><div style="padding: 4px; background: #050505; border-radius: 32px"><img loading="lazy" src="img/schedule2.webp" alt="The student app. A Monday class shows 10 spots left and a Reserve a spot button." style="display: block; width: 100%; aspect-ratio: 786 / 1579; object-fit: cover; object-position: top; border-radius: 28px"></div></div>
+<div style="width: min(270px, 100%); box-sizing: border-box; padding: 7px; border-radius: 38px; background: linear-gradient(135deg, #b98a4a, #5b4220 45%, #8d6630); margin-top: 44px"><div style="padding: 4px; background: #050505; border-radius: 32px"><img loading="lazy" src="img/coach-05-schedule.webp" alt="The coach app. A kids class shows 16 students reserved and 2 waiting." style="display: block; width: 100%; aspect-ratio: 786 / 1579; object-fit: cover; object-position: top; border-radius: 28px"></div></div>
+</div>
+<div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-family: Kanit, sans-serif; font-style: italic; font-weight: 800; font-size: clamp(36px, 4.400vw, 58px); line-height: 1.02; text-transform: uppercase">Know before <span style="display: block; color: #e0b368">you go</span></h2>
+<p style="margin: 0; font-size: 20px; color: #e6e1d8; max-width: 27em">Students sign up for class ahead of time, so everyone knows what to expect.</p>
+<div style="display: flex; flex-direction: column; font-size: 18px">
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">For students</strong>Save your spot, or join the waitlist if class is full.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c; border-bottom: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">For coaches</strong>See who’s coming and how many before class starts.</div>
+</div>
+</div>
+</div>
+</section>
+
+<section id="parents" style="background: #0e0e11; border-bottom: 1px solid #38332b">
+<div style="max-width: 1200px; margin: 0 auto; padding: clamp(56px, 6vw, 84px) 24px; display: flex; flex-wrap: wrap; align-items: center; gap: clamp(40px, 5vw, 72px)">
+<div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-family: Kanit, sans-serif; font-style: italic; font-weight: 800; font-size: clamp(36px, 4.400vw, 58px); line-height: 1.02; text-transform: uppercase">Mat parents, <span style="display: block; color: #e0b368">we got you</span></h2>
+<p style="margin: 0; font-size: 20px; color: #e6e1d8; max-width: 27em">Three kids, one bag, two minutes to class. My Gi takes sign-in off your list.</p>
+<div style="display: flex; flex-direction: column; font-size: 18px">
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Add your kids once</strong>Just their names. They don’t need a phone or an email.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Book and check in together</strong>Pick who’s training, scan once and go find a seat.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c; border-bottom: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">See how far they’ve come</strong>Each kid’s belt and stripes, right on your phone.</div>
+</div>
+<a href="#early-access" data-role="Parent" style="align-self: flex-start; text-decoration: none; font-family: Kanit, sans-serif; font-weight: 600; font-size: 20px; border-radius: 10px; background: linear-gradient(180deg, #ecc681, #c78f3f); color: #14100a; padding: 15px 30px">JOIN AS A PARENT</a>
+</div>
+<div style="flex: 1.200 1 320px; display: flex; justify-content: center; align-items: flex-start; gap: clamp(12px, 2vw, 26px)">
+<div style="width: min(270px, 100%); box-sizing: border-box; padding: 7px; border-radius: 38px; background: linear-gradient(135deg, #b98a4a, #5b4220 45%, #8d6630); "><div style="padding: 4px; background: #050505; border-radius: 32px"><img loading="lazy" src="img/kids.webp" alt="Adding kids to a family account by typing only their names." style="display: block; width: 100%; aspect-ratio: 786 / 1520; object-fit: cover; object-position: top; border-radius: 28px"></div></div>
+<div style="width: min(270px, 100%); box-sizing: border-box; padding: 7px; border-radius: 38px; background: linear-gradient(135deg, #b98a4a, #5b4220 45%, #8d6630); margin-top: 44px"><div style="padding: 4px; background: #050505; border-radius: 32px"><img loading="lazy" src="img/family.webp" alt="The Who’s here screen. A parent checks in two people at once." style="display: block; width: 100%; aspect-ratio: 786 / 1579; object-fit: cover; object-position: top; border-radius: 28px"></div></div>
+</div>
+</div>
+</section>
+
+<section id="coaches" style="background: #08080a; border-bottom: 1px solid #38332b">
+<div style="max-width: 1200px; margin: 0 auto; padding: clamp(56px, 6vw, 84px) 24px; display: flex; flex-wrap: wrap; align-items: center; gap: clamp(40px, 5vw, 72px)">
+<div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-family: Kanit, sans-serif; font-style: italic; font-weight: 800; font-size: clamp(36px, 4.400vw, 58px); line-height: 1.02; text-transform: uppercase">More coaching. <span style="display: block; color: #e0b368">Less chasing.</span></h2>
+<p style="margin: 0; font-size: 20px; color: #e6e1d8; max-width: 27em">Trade the clipboard for check-in that takes seconds, and keep your whole gym on one screen.</p>
+<div style="display: flex; flex-direction: column; font-size: 18px">
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Check in three ways</strong>Tap a name on the iPad, scan a QR code or ask a coach.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Your day at a glance</strong>Who’s booked, who’s here and who’s waiting.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c; border-bottom: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Every stripe remembered</strong>Belts, promotions and private coach notes for each student.</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px"><a href="https://coach.my-gi.app/start" style="align-self: flex-start; text-decoration: none; font-family: Kanit, sans-serif; font-weight: 600; font-size: 20px; border-radius: 10px; background: linear-gradient(180deg, #ecc681, #c78f3f); color: #14100a; padding: 15px 30px">SET UP YOUR GYM</a><span style="font-size: 17px; color: #d2cdc3">Free for 30 days, no card needed</span></div>
+<a href="#f-coaches" style="align-self: flex-start; padding: 8px 0; color: #f0cd8e; font-size: 18px">See everything coaches get</a>
+</div>
+<div style="flex: 1.300 1 320px"><div style="padding: 14px; border-radius: 26px; background: #24211c; border: 1px solid #6d5330"><img loading="lazy" src="img/ipad-side.webp" alt="The iPad check-in screen at a sample gym. Students tap their name or scan a QR code with their phone." style="display: block; width: 100%; height: auto; border-radius: 14px"></div></div>
+</div>
+</section>
+
+<section id="about" style="background: #0e0e11; border-bottom: 1px solid #38332b">
+<div style="max-width: 820px; margin: 0 auto; padding: clamp(52px, 6vw, 76px) 24px; text-align: center; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: Kanit, sans-serif; font-style: italic; font-weight: 800; font-size: clamp(32px, 3.600vw, 46px); line-height: 1.08; text-transform: uppercase; text-wrap: balance">Built by a student, for students</h2>
+<p style="margin: 0; font-size: 20px; color: #e6e1d8; text-wrap: balance">My Gi is for students, coaches and gyms across California, starting here in the Central Valley. We’re here to serve our community at a fair rate.</p>
+</div>
+</section>
+
+<section id="testers" class="dojo" style="position: relative; border-bottom: 1px solid #d9a95b">
+<img loading="lazy" src="img/dojo.jpg" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: left center; opacity: .6">
+<div style="position: relative; max-width: 820px; margin: 0 auto; padding: clamp(56px, 6vw, 84px) 24px; display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center">
+<h2 style="margin: 0; font-family: Kanit, sans-serif; font-style: italic; font-weight: 800; font-size: clamp(44px, 5.600vw, 74px); line-height: 1; text-transform: uppercase">App testers <span style="display: block; font-family: Knewave, Kanit, sans-serif; font-weight: 400; font-size: 1.36em; line-height: 1.05; letter-spacing: 0.02em; transform: rotate(-4deg); transform-origin: center; color: #e0b05f; padding-top: 0.08em">Wanted</span></h2>
+<p style="margin: 0; font-size: 21px; max-width: 26em; color: #e6e1d8; text-wrap: balance">Be among the first to try My Gi and help shape the official launch. It’s on iPhone and iPad for now.</p>
+<a href="#early-access" style="margin-top: 4px; text-decoration: none; font-family: Kanit, sans-serif; font-weight: 600; font-size: 24px; border-radius: 10px; background: linear-gradient(180deg, #ecc681, #c78f3f); color: #14100a; padding: 16px 40px">APPLY TO TEST</a>
+</div>
+</section>
+
+
+</main>
+<main id="v-features" hidden>
+<section style="position: relative; border-bottom: 1px solid #38332b">
+<img loading="lazy" src="img/dojo.jpg" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: left center; opacity: .75">
+<div style="position: relative; max-width: 1200px; margin: 0 auto; padding: clamp(52px, 7vw, 92px) 24px; display: flex; flex-direction: column; gap: 18px">
+<h1 style="margin: 0; font-family: Kanit, sans-serif; font-style: italic; font-weight: 800; font-size: clamp(44px, 6.400vw, 84px); line-height: 0.98; text-transform: uppercase">Everything around <span style="display: block; color: #e0b368">the roll</span></h1>
+<p style="margin: 0; font-size: 21px; max-width: 28em; color: #e6e1d8; text-wrap: balance">My Gi handles sign-ups, check-in and progress, so you can think about jiu-jitsu.</p>
+</div>
+</section>
+
+<section id="f-before" style="background: #08080a; border-bottom: 1px solid #38332b">
+<div style="max-width: 1200px; margin: 0 auto; padding: clamp(56px, 6vw, 80px) 24px; display: flex; flex-wrap: wrap; align-items: center; gap: clamp(40px, 5vw, 72px)">
+<div style="flex: 1.150 1 320px; display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-family: Kanit, sans-serif; font-style: italic; font-weight: 800; font-size: clamp(36px, 4.400vw, 58px); line-height: 1.02; text-transform: uppercase">Before <span style="color: #e0b368">class</span></h2>
+<p style="margin: 0; font-size: 20px; color: #e6e1d8; max-width: 27em">Pick a class, save your spot and show up ready.</p>
+<div style="display: flex; flex-direction: column; font-size: 18px">
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Sign up ahead</strong>See how many spots are left and reserve yours.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Waitlist</strong>Class full? Get in line for a spot.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Reminders</strong>Your phone reminds you before a class you booked.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c; border-bottom: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Calendar and directions</strong>Add a class to your calendar or get directions to the gym.</div>
+</div>
+</div>
+<div style="flex: 1 1 320px; display: flex; justify-content: center"><div style="width: min(300px, 100%); box-sizing: border-box; padding: 7px; border-radius: 38px; background: linear-gradient(135deg, #b98a4a, #5b4220 45%, #8d6630); "><div style="padding: 4px; background: #050505; border-radius: 32px"><img loading="lazy" src="img/schedule2.webp" alt="The class schedule at a sample gym, with spots left and a Reserve a spot button." style="display: block; width: 100%; aspect-ratio: 786 / 1579; object-fit: cover; object-position: top; border-radius: 28px"></div></div></div>
+</div>
+</section>
+
+<section id="f-door" style="background: #0e0e11; border-bottom: 1px solid #38332b">
+<div style="max-width: 1200px; margin: 0 auto; padding: clamp(56px, 6vw, 80px) 24px; display: flex; flex-wrap: wrap; align-items: center; gap: clamp(40px, 5vw, 72px)">
+<div style="flex: 1 1 320px; display: flex; justify-content: center"><div style="padding: 12px; border-radius: 24px; background: #24211c; border: 1px solid #6d5330"><img loading="lazy" src="img/ipad-side.webp" alt="The iPad check-in screen at a sample gym. Students tap their name or scan a QR code." style="display: block; width: 100%; height: auto; border-radius: 13px"></div></div>
+<div style="flex: 1.150 1 320px; display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-family: Kanit, sans-serif; font-style: italic; font-weight: 800; font-size: clamp(36px, 4.400vw, 58px); line-height: 1.02; text-transform: uppercase">At <span style="color: #e0b368">the door</span></h2>
+<p style="margin: 0; font-size: 20px; color: #e6e1d8; max-width: 27em">Three quick ways to check in. Gyms can use one or all of them.</p>
+<div style="display: flex; flex-direction: column; font-size: 18px">
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Tap your name</strong>On the gym’s iPad. No PIN, no password.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Scan the QR code</strong>With your own phone.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c; border-bottom: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Coach check-in</strong>Your coach marks you in from their phone.</div>
+</div>
+</div>
+</div>
+</section>
+
+<section id="f-parents" style="background: #08080a; border-bottom: 1px solid #38332b">
+<div style="max-width: 1200px; margin: 0 auto; padding: clamp(56px, 6vw, 80px) 24px; display: flex; flex-wrap: wrap; align-items: center; gap: clamp(40px, 5vw, 72px)">
+<div style="flex: 1.150 1 320px; display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-family: Kanit, sans-serif; font-style: italic; font-weight: 800; font-size: clamp(36px, 4.400vw, 58px); line-height: 1.02; text-transform: uppercase">For <span style="color: #e0b368">parents</span></h2>
+<p style="margin: 0; font-size: 20px; color: #e6e1d8; max-width: 27em">One account for the whole family, including parents who train too.</p>
+<div style="display: flex; flex-direction: column; font-size: 18px">
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Add your kids once</strong>Just their names. They don’t need a phone or an email.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Save everyone’s spot</strong>Pick who’s training and book them together.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Check in together</strong>Scan once and tap who’s here.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">See their belts and stripes</strong>Each kid’s rank, right on your phone.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c; border-bottom: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">You stay in charge</strong>Teens can’t join until a parent says yes.</div>
+</div>
+</div>
+<div style="flex: 1 1 320px; display: flex; justify-content: center"><div style="width: min(300px, 100%); box-sizing: border-box; padding: 7px; border-radius: 38px; background: linear-gradient(135deg, #b98a4a, #5b4220 45%, #8d6630); "><div style="padding: 4px; background: #050505; border-radius: 32px"><img loading="lazy" src="img/family.webp" alt="The Who’s here screen. A parent checks in two kids at once." style="display: block; width: 100%; aspect-ratio: 786 / 1579; object-fit: cover; object-position: top; border-radius: 28px"></div></div></div>
+</div>
+</section>
+
+<section id="f-progress" style="background: #0e0e11; border-bottom: 1px solid #38332b">
+<div style="max-width: 1200px; margin: 0 auto; padding: clamp(56px, 6vw, 80px) 24px; display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-family: Kanit, sans-serif; font-style: italic; font-weight: 800; font-size: clamp(36px, 4.400vw, 58px); line-height: 1.02; text-transform: uppercase">After <span style="color: #e0b368">class</span></h2>
+<p style="margin: 0; font-size: 20px; color: #e6e1d8; max-width: 34em">Check in, then take a minute to log your rounds, techniques and what you learned. My Gi turns it into a picture of your jiu-jitsu.</p>
+<div class="acrow" tabindex="0" role="group" aria-label="What you see after class" style="display: flex; gap: 40px; margin-top: 18px; overflow-x: auto; scroll-snap-type: x mandatory">
+<div class="ac" style="flex: 1 0 280px; scroll-snap-align: center; display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-family: Kanit, sans-serif; font-weight: 600; font-size: 25px; line-height: 1.2; color: #f0cd8e">Your progress</h3>
+<p style="margin: 0 0 14px; font-size: 18px; color: #e6e1d8; flex: 1">Mat time, weekly streak, belt and badges.</p>
+<div style="width: 100%; max-width: 330px; box-sizing: border-box; padding: 7px; border-radius: 38px; background: linear-gradient(135deg, #b98a4a, #5b4220 45%, #8d6630)"><div style="padding: 4px; background: #050505; border-radius: 32px"><img loading="lazy" src="img/ac-progress.webp" alt="My Progress for a sample student: 195 hours of mat time, a 9 week streak and a white belt with 2 stripes." style="display: block; width: 100%; aspect-ratio: 786 / 1350; object-fit: cover; object-position: top; border-radius: 28px"></div></div>
+</div>
+<div class="ac" style="flex: 1 0 280px; scroll-snap-align: center; display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-family: Kanit, sans-serif; font-weight: 600; font-size: 25px; line-height: 1.2; color: #f0cd8e">Your game</h3>
+<p style="margin: 0 0 14px; font-size: 18px; color: #e6e1d8; flex: 1">See what you drill, what you hit in a roll and where your blind spots are.</p>
+<div style="width: 100%; max-width: 330px; box-sizing: border-box; padding: 7px; border-radius: 38px; background: linear-gradient(135deg, #b98a4a, #5b4220 45%, #8d6630)"><div style="padding: 4px; background: #050505; border-radius: 32px"><img loading="lazy" src="img/ac-game.webp" alt="Your game for a sample student: a guard passing blind spot, gi and no-gi split, and top techniques led by the armbar." style="display: block; width: 100%; aspect-ratio: 786 / 1350; object-fit: cover; object-position: top; border-radius: 28px"></div></div>
+</div>
+<div class="ac" style="flex: 1 0 280px; scroll-snap-align: center; display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-family: Kanit, sans-serif; font-weight: 600; font-size: 25px; line-height: 1.2; color: #f0cd8e">Who you roll with</h3>
+<p style="margin: 0 0 14px; font-size: 18px; color: #e6e1d8; flex: 1">Your rounds each week and the partners you train with most.</p>
+<div style="width: 100%; max-width: 330px; box-sizing: border-box; padding: 7px; border-radius: 38px; background: linear-gradient(135deg, #b98a4a, #5b4220 45%, #8d6630)"><div style="padding: 4px; background: #050505; border-radius: 32px"><img loading="lazy" src="img/ac-partners.webp" alt="Training partners for a sample student: rounds per week, with 45 rounds against the top partner." style="display: block; width: 100%; aspect-ratio: 786 / 1350; object-fit: cover; object-position: top; border-radius: 28px"></div></div>
+</div>
+</div>
+</div>
+</section>
+
+<section id="f-coaches" style="background: #08080a; border-bottom: 1px solid #38332b">
+<div style="max-width: 1200px; margin: 0 auto; padding: clamp(56px, 6vw, 80px) 24px; display: flex; flex-wrap: wrap; align-items: center; gap: clamp(40px, 5vw, 72px)">
+<div style="flex: 1.150 1 320px; display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-family: Kanit, sans-serif; font-style: italic; font-weight: 800; font-size: clamp(36px, 4.400vw, 58px); line-height: 1.02; text-transform: uppercase">For coaches <span style="display: block; color: #e0b368">and gyms</span></h2>
+<p style="margin: 0; font-size: 20px; color: #e6e1d8; max-width: 27em">Simple enough to run between classes, even if you’re not into tech.</p>
+<div style="display: flex; flex-direction: column; font-size: 18px">
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Your day at a glance</strong>Classes, bookings, check-ins and waitlist on one screen.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Know who’s coming</strong>See who booked and who’s waiting before class starts.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Weekly classes</strong>Set a class once and it repeats on the days you pick.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Belts, stripes and notes</strong>Keep each student’s history, plus notes only coaches can see.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Walk-ins and visitors</strong>Add someone who didn’t book.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">Announcements</strong>Post news that students see in their app.</div>
+<div style="padding: 14px 0; border-top: 1px solid #3a352c; border-bottom: 1px solid #3a352c"><strong style="display: block; font-weight: 600; color: #f0cd8e">You approve who joins</strong>New students wait for your OK, and a parent’s kids come in with them.</div>
+</div>
+</div>
+<div style="flex: 1.200 1 320px; display: flex; justify-content: center; align-items: flex-start; gap: clamp(12px, 2vw, 26px)">
+<div style="width: min(270px, 100%); box-sizing: border-box; padding: 7px; border-radius: 38px; background: linear-gradient(135deg, #b98a4a, #5b4220 45%, #8d6630); "><div style="padding: 4px; background: #050505; border-radius: 32px"><img loading="lazy" src="img/coach-today.webp" alt="The coach dashboard at a sample gym, showing 3 classes, 38 reserved and 2 on the waitlist." style="display: block; width: 100%; aspect-ratio: 786 / 1384; object-fit: cover; object-position: top; border-radius: 28px"></div></div>
+<div style="width: min(270px, 100%); box-sizing: border-box; padding: 7px; border-radius: 38px; background: linear-gradient(135deg, #b98a4a, #5b4220 45%, #8d6630); margin-top: 44px"><div style="padding: 4px; background: #050505; border-radius: 32px"><img loading="lazy" src="img/coach-new.webp" alt="New students waiting to join. The coach can let each one in." style="display: block; width: 100%; aspect-ratio: 786 / 1384; object-fit: cover; object-position: top; border-radius: 28px"></div></div>
+</div>
+</div>
+</section>
+
+<section style="background: #0e0e11; border-bottom: 1px solid #d9a95b">
+<div style="max-width: 900px; margin: 0 auto; padding: clamp(52px, 6vw, 76px) 24px; display: flex; flex-direction: column; align-items: center; gap: 24px; text-align: center">
+<h2 style="margin: 0; font-family: Kanit, sans-serif; font-style: italic; font-weight: 800; font-size: clamp(36px, 4.400vw, 58px); line-height: 1.02; text-transform: uppercase">Come try it first</h2>
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 14px">
+<a href="#early-access" style="background: linear-gradient(180deg, #ecc681, #c78f3f); color: #14100a; text-decoration: none; font-family: Kanit, sans-serif; font-weight: 600; font-size: 20px; padding: 15px 30px; border-radius: 10px">BECOME A TESTER</a>
+<a href="https://coach.my-gi.app/start" style="border: 1.5px solid #d9a95b; color: #f0cd8e; text-decoration: none; font-family: Kanit, sans-serif; font-weight: 600; font-size: 20px; padding: 14px 30px; border-radius: 10px; background: #1d1710">SET UP YOUR GYM</a>
+</div>
+<p style="margin: 0; font-size: 17px; color: #d2cdc3">Free for students and parents. Gyms get 30 days free, no card needed. iPhone and iPad for now.</p>
+</div>
+</section>
+
+
+</main>
+<main id="v-early-access" class="join" hidden><img src="img/dojo.jpg" alt=""><div>
+<div class="say"><h1>Get early <span>access</span></h1><p>Tell us who you are and where you train. We’ll email you an invite to download My Gi through Apple’s TestFlight app.</p><p>Under 18? Ask a parent to fill this out for you.</p></div>
+<div class="card">
+<form id="form" class="stack">
+<fieldset><legend>I’m a</legend><div class="pick p2" data-key="role"><button type="button">Student</button><button type="button">Parent</button><button type="button">Coach</button><button type="button">Gym owner</button></div></fieldset>
+<div id="trains" class="stack">
+<label class="f">Your name<input id="name" type="text" maxlength="100" autocomplete="name" required></label>
+<label class="f">Email<input id="email" type="email" maxlength="200" autocomplete="email" required></label>
+<label class="f">Your gym and city<input id="gym" type="text" maxlength="160" required></label>
+<fieldset><legend>Is your gym on My Gi?</legend><div class="pick p3" data-key="on"><button type="button">Yes</button><button type="button">Not yet</button><button type="button">Not sure</button></div></fieldset>
+<label class="ck"><input id="phone" type="checkbox">I have an iPhone or iPad</label>
+<label class="hp" aria-hidden="true">Website<input id="website" type="text" tabindex="-1" autocomplete="off"></label>
+<button class="go" type="submit" id="send">GET EARLY ACCESS</button>
+<p class="sm" id="oops" role="alert" hidden></p>
+<p class="sm">We use this only to get you set up. <a href="https://my-gi.app/privacy">Privacy policy</a></p>
+</div>
+<div id="runs" class="stack tight" hidden><h2>You don’t have to wait.</h2><p>Set up your gym on the website now and get your join code right away. It’s free for 30 days, no card needed.</p><a class="go" href="https://coach.my-gi.app/start">SET UP YOUR GYM</a><p class="sm">Coach at someone else’s gym? Ask the owner to set it up, then they can invite you.</p></div>
+</form>
+<div id="in" class="stack tight" hidden><h2>You’re on the list.</h2><p>We’ll email you when your spot is ready. See you on the mat.</p><a class="back" href="#home">Back to home</a></div>
+<div id="not" class="stack tight" hidden><h2>You’re on the list. Now bring your gym.</h2><p>My Gi works best when your whole gym is on it. Send this to your coach:</p><p class="msg" id="msg">Hey Coach, I found an app for jiu-jitsu gyms called My Gi. It does class sign-ups, check-in and belt tracking, and it’s free to try for 30 days. Want to take a look? my-gi.app</p><button class="go" type="button" id="copy">COPY MESSAGE</button><a class="back" href="#home">Back to home</a></div>
+</div></div></main>
+<footer style="background: #0b0b0d">
+<div style="max-width: 1200px; margin: 0 auto; padding: 28px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 22px 32px">
+<div style="display: flex; align-items: center; gap: 14px; font-family: Michroma, sans-serif; font-size: 20px; white-space: nowrap; -webkit-text-stroke: 0.8px #f4f2ee"><img src="img/logo2-small.webp" alt="" style="height: 44px; width: auto">MY GI</div>
+<div style="font-family: Kanit, sans-serif; font-style: italic; font-weight: 500; font-size: 19px; letter-spacing: 0.16em">THE JOURNEY STARTS HERE.</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<a href="https://my-gi.app/privacy" style="color: #dcd8d0; padding: 10px; font-size: 16px">Privacy</a>
+<a href="https://www.instagram.com/my_gi_app/" aria-label="My Gi on Instagram" style="display: flex; padding: 9px; color: #ffffff"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4.200"></circle><path d="M17.200 6.800v.01" stroke-linecap="round"></path></svg></a>
+</div>
+</div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>
