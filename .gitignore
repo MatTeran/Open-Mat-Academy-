@@ -49,3 +49,6 @@ apps/*/out/
 # App Store Connect API keys
 AuthKey_*.p8
 **/*.p8
+
+# Copied from apps/website when Coach Web builds
+apps/coach-web/public/site/
