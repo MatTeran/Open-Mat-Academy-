@@ -155,6 +155,8 @@ await test('Web: a new gym adds its logo and banner', async () => {
 });
 await test('Web: a class on two days, then change and cancel it', async () => {
   await open('/schedule/new', 'New class');
+  // Filled in once the page is ready for taps. Before that, a tap reloads the form blank.
+  await page.waitForFunction(() => document.querySelector('input[name=today]')?.value);
   await page.getByLabel('Class name').fill('Little Lions');
   await page.getByRole('button', { name: 'Add class' }).click();
   await page.getByText('Pick at least one day.').first().waitFor();
