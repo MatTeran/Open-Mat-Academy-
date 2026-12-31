@@ -1661,6 +1661,24 @@ do $$ begin
 end $$;
 reset role;
 
+-- 13d) Teens don't come up when members look for a training partner. Adults do.
+reset role;
+select set_config('request.jwt.claims', '', true);
+insert into public.academy_memberships (academy_id, user_id, role, status, approved_at) values
+  ('academy-test-l', '00000000-0000-0000-0000-00000000f203', 'member', 'active', now()),
+  ('academy-test-l', '00000000-0000-0000-0000-00000000f205', 'member', 'active', now());
+update public.academy_memberships set status = 'active'
+  where academy_id = 'academy-test-l' and user_id = '00000000-0000-0000-0000-00000000f204';
+set local role authenticated;
+do $$ begin
+  perform pg_temp.act_as('00000000-0000-0000-0000-00000000f203');
+  if exists (select 1 from public.member_list_gym_partners('academy-test-l', 'look teen')) then
+    raise exception 'FAIL: a teen shows in the training partner search'; end if;
+  if not exists (select 1 from public.member_list_gym_partners('academy-test-l', 'look stranger')) then
+    raise exception 'FAIL: adults disappeared from the training partner search'; end if;
+end $$;
+reset role;
+
 -- 14) Every table with row rules is readable by signed-in users where a rule
 --     says so. Catches "permission denied" bugs that only appear on the live
 --     database, which doesn't grant new tables automatically.
