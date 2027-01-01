@@ -407,6 +407,7 @@ await test('Sign-up: name, email, a code, who’s training, kids, gym, all set',
   await young.getByText('Guard passing seminar').waitFor();
   must((await young.getByText('Judo Open').count()) === 0, 'another sport is listed');
   must((await young.getByText('Central Valley Championships').count()) === 0, 'an event past 100 miles is listed');
+  await young.waitForTimeout(1200);
   await snap('28-local-events');
   await click('250 miles');
   await young.getByText('Central Valley Championships').waitFor();

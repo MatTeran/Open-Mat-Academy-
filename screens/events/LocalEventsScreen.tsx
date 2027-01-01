@@ -156,6 +156,7 @@ export function LocalEventsScreen({ navigation }: Props) {
 
       {query.data ? (
         <>
+          <Spacer size="sm" />
           <View style={styles.links}>
             {DISTANCES.map((distance) => {
               const on = distance === miles;
