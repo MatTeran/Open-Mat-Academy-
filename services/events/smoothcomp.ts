@@ -1,4 +1,4 @@
-import type { LocalEvent, LocalEventKind } from '../../types/localEvents';
+import type { LocalEvent, LocalEventFilter, LocalEventKind } from '../../types/localEvents';
 import { haversineMiles } from '../../utils/geo';
 
 const SMOOTHCOMP_EVENTS_URL = 'https://smoothcomp.com/en/events/upcoming';
@@ -202,4 +202,20 @@ export function buildSmoothcompSearchUrl(query: string): string {
 
 export function buildWebSearchUrl(query: string): string {
   return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+}
+
+export function filterLocalEvents(
+  events: LocalEvent[],
+  filter: LocalEventFilter,
+): LocalEvent[] {
+  if (filter === 'all') {
+    return events;
+  }
+  if (filter === 'seminar') {
+    return events.filter(
+      (event) => event.kind === 'seminar' || event.kind === 'camp',
+    );
+  }
+  // Everything that isn't a seminar, so nothing nearby goes missing.
+  return events.filter((event) => event.kind === 'tournament' || event.kind === 'other');
 }

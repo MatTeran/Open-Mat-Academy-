@@ -1,8 +1,4 @@
-import type {
-  LocalEvent,
-  LocalEventFilter,
-  LocalEventsSearchResult,
-} from '../../types/localEvents';
+import type { LocalEventsSearchResult } from '../../types/localEvents';
 import { requestUserLocation } from '../location/userLocation';
 import {
   buildSmoothcompSearchUrl,
@@ -32,21 +28,7 @@ export async function searchLocalEvents(options?: {
   };
 }
 
-export function filterLocalEvents(
-  events: LocalEvent[],
-  filter: LocalEventFilter,
-): LocalEvent[] {
-  if (filter === 'all') {
-    return events;
-  }
-  if (filter === 'seminar') {
-    return events.filter(
-      (event) => event.kind === 'seminar' || event.kind === 'camp',
-    );
-  }
-  // Everything that isn't a seminar, so nothing nearby goes missing.
-  return events.filter((event) => event.kind === 'tournament' || event.kind === 'other');
-}
+export { filterLocalEvents } from './smoothcomp';
 
 export function getExternalSearchLinks(locationLabel: string): Array<{
   label: string;

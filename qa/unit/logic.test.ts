@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { isJpeg, lookInitials, placePicture } from '../../apps/coach-web/src/lib/gym-look';
-import { filterLocalEvents } from '../../services/events/localEventsSearch';
-import { mapNearbyLocalEvents } from '../../services/events/smoothcomp';
+import { filterLocalEvents, mapNearbyLocalEvents } from '../../services/events/smoothcomp';
 import { sampleFrontDesk } from '../../apps/coach/src/lib/mocks/sampleFrontDesk';
 import { sampleKiosk } from '../../apps/coach/src/lib/mocks/sampleKiosk';
 import { formatClock, parseClock } from '../../apps/coach/src/utils/clock';
