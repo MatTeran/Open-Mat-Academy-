@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { isJpeg, lookInitials, placePicture } from '../../apps/coach-web/src/lib/gym-look';
+import { filterLocalEvents } from '../../services/events/localEventsSearch';
+import { mapNearbyLocalEvents } from '../../services/events/smoothcomp';
 import { sampleFrontDesk } from '../../apps/coach/src/lib/mocks/sampleFrontDesk';
 import { sampleKiosk } from '../../apps/coach/src/lib/mocks/sampleKiosk';
 import { formatClock, parseClock } from '../../apps/coach/src/utils/clock';
@@ -18,6 +20,35 @@ import { buildWorkoutProgressMetrics } from '../../utils/workoutMetrics';
 const log = (id: string, date = '2026-12-20T18:00:00.000Z', notes = '') => ({ id, date, notes }) as Workout;
 const visit = (date: string, startTime = '18:00', isOpenMat = false): JourneyVisit => ({ date, startTime, isOpenMat });
 const NOW = new Date(2026, 11, 23, 12); // Wednesday
+
+describe('local events', () => {
+  const event = (id: number, title: string, groups: string[], lat = '37.55', more = {}) => ({
+    id, title, url: `https://smoothcomp.com/en/event/${id}`, categoryGroups: groups, location_lat: lat,
+    location_long: '-121.98', location_city: 'Fremont, CA', startdate: `2027-01-${10 + id}`, enddate: `2027-01-${10 + id}`, ...more,
+  });
+  const tracy = { latitude: 37.74, longitude: -121.43 };
+  it('keeps nearby Jiu Jitsu, soonest first, whatever it is called', () => {
+    const found = mapNearbyLocalEvents(
+      [
+        event(5, 'BJJ Tour East Bay 2027', ['1']),
+        event(3, 'Heavy is the Crown', ['1']),
+        event(1, 'Western Judo Open', ['26']),
+        event(2, '2027 BJJ Tour Season Pass', ['1']),
+        event(4, 'No-Gi Seminar', ['7'], '48.2'),
+        event(6, 'Fake BJJ Open', ['1'], '37.55', { url: 'https://evil.example/smoothcomp.com/' }),
+      ],
+      tracy,
+      100,
+    );
+    expect(found.map((item) => item.title)).toEqual(['Heavy is the Crown', 'BJJ Tour East Bay 2027']);
+    expect(Math.round(found[0].distanceMiles)).toBe(33);
+  });
+  it('shows every event under seminars or tournaments', () => {
+    const found = mapNearbyLocalEvents([event(3, 'Heavy is the Crown', ['1']), event(4, 'Leg lock seminar', ['7'])], tracy);
+    expect(filterLocalEvents(found, 'seminar')).toHaveLength(1);
+    expect(filterLocalEvents(found, 'tournament')).toHaveLength(1);
+  });
+});
 
 describe('gym logo and banner', () => {
   const box = { width: 512, height: 512 };

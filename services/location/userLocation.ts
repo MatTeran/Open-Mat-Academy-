@@ -21,7 +21,7 @@ function buildLabel(parts: {
   if (chunks.length > 0) {
     return chunks.join(', ');
   }
-  return parts.country || 'Your area';
+  return parts.country || 'you';
 }
 
 export async function requestUserLocation(): Promise<{
@@ -46,14 +46,21 @@ export async function requestUserLocation(): Promise<{
       };
     }
 
-    const position = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.Balanced,
-    });
+    // Don't make someone wait forever for a signal, indoors for example.
+    const position =
+      (await Promise.race([
+        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 10_000)),
+      ])) ?? (await Location.getLastKnownPositionAsync());
+    if (!position) {
+      return { location: FALLBACK_LOCATION, permission: 'unavailable', usedFallback: true };
+    }
 
+    // The city name is only for show. Distances work without it.
     const places = await Location.reverseGeocodeAsync({
       latitude: position.coords.latitude,
       longitude: position.coords.longitude,
-    });
+    }).catch(() => []);
     const place = places[0];
     const city = place?.city || place?.subregion || null;
     const region = place?.region || null;

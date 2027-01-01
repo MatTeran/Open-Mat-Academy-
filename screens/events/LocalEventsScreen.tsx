@@ -34,16 +34,24 @@ type Props = NativeStackScreenProps<HomeStackParamList, 'LocalEvents'>;
 
 type ViewMode = 'browse' | LocalEventFilter;
 
+const DISTANCES = [50, 100, 250];
+
 export function LocalEventsScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
   const [viewMode, setViewMode] = useState<ViewMode>('browse');
+  const [miles, setMiles] = useState(100);
 
   const query = useQuery({
     queryKey: ['local-events'],
     queryFn: () => searchLocalEvents({ radiusMiles: 250 }),
+    // The list changes slowly, and it's a big download.
+    staleTime: 60 * 60 * 1000,
   });
 
-  const allEvents = query.data?.events ?? [];
+  const allEvents = useMemo(
+    () => (query.data?.events ?? []).filter((event) => event.distanceMiles <= miles),
+    [miles, query.data],
+  );
   const seminars = useMemo(
     () => filterLocalEvents(allEvents, 'seminar'),
     [allEvents],
@@ -53,7 +61,7 @@ export function LocalEventsScreen({ navigation }: Props) {
     [allEvents],
   );
 
-  const locationLabel = query.data?.location.label ?? 'your area';
+  const locationLabel = query.data?.location.label ?? 'you';
   const externalLinks = getExternalSearchLinks(locationLabel);
 
   const openUrl = async (url: string) => {
@@ -113,7 +121,7 @@ export function LocalEventsScreen({ navigation }: Props) {
         <Text variant="hero">Local Events</Text>
         <Spacer size="sm" />
         <Text variant="bodyMuted">
-          Flyers for seminars and tournaments near {locationLabel}.
+          Jiu Jitsu tournaments and seminars near {locationLabel}, soonest first.
         </Text>
       </FadeIn>
 
@@ -123,16 +131,52 @@ export function LocalEventsScreen({ navigation }: Props) {
         <>
           <Banner
             tone="info"
-            message="Location permission is off — showing events near Tracy, CA (My Gi). Enable location for results around you."
+            message={
+              query.data.permission === 'denied'
+                ? 'Location is off, so these are near Tracy, CA. Turn it on to see what’s near you.'
+                : 'We couldn’t find where you are, so these are near Tracy, CA. Pull down to try again.'
+            }
           />
+          {query.data.permission === 'denied' ? (
+            <>
+              <Spacer size="sm" />
+              <Button label="Turn on location" variant="secondary" onPress={() => void Linking.openSettings().catch(() => undefined)} />
+            </>
+          ) : null}
           <Spacer size="md" />
         </>
       ) : null}
 
       {query.isError ? (
         <>
-          <Banner message="Could not reach the online events feed. Pull to refresh, or search the web below." />
+          <Banner message="We couldn’t load events just now. Pull down to try again, or search the web below." />
           <Spacer size="md" />
+        </>
+      ) : null}
+
+      {query.data ? (
+        <>
+          <View style={styles.links}>
+            {DISTANCES.map((distance) => {
+              const on = distance === miles;
+              return (
+                <Pressable
+                  key={distance}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setMiles(distance)}
+                  style={[
+                    styles.linkChip,
+                    styles.distance,
+                    { borderColor: colors.goldAccent, backgroundColor: on ? colors.goldAccent : 'transparent' },
+                  ]}
+                >
+                  <Text style={{ color: on ? colors.primaryBackground : colors.goldAccent }}>{distance} miles</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Spacer size="lg" />
         </>
       ) : null}
 
@@ -141,7 +185,7 @@ export function LocalEventsScreen({ navigation }: Props) {
           <ActivityIndicator color={colors.goldAccent} />
           <Spacer size="sm" />
           <Text variant="caption" style={{ color: colors.secondaryText }}>
-            Searching online near {locationLabel}…
+            Looking for events near {locationLabel}…
           </Text>
         </View>
       ) : viewMode === 'browse' ? (
@@ -152,7 +196,7 @@ export function LocalEventsScreen({ navigation }: Props) {
             events={seminars}
             onPressEvent={openEvent}
             onViewAll={() => setViewMode('seminar')}
-            emptyMessage="No seminars found nearby yet. Try Search online below."
+            emptyMessage="No seminars this close right now. Try a longer distance."
           />
 
           <Spacer size="xl" />
@@ -163,7 +207,7 @@ export function LocalEventsScreen({ navigation }: Props) {
             events={tournaments}
             onPressEvent={openEvent}
             onViewAll={() => setViewMode('tournament')}
-            emptyMessage="No tournaments found nearby yet. Try Search online below."
+            emptyMessage="No tournaments this close right now. Try a longer distance."
           />
         </FadeIn>
       ) : (
@@ -172,7 +216,7 @@ export function LocalEventsScreen({ navigation }: Props) {
           <Spacer size="xs" />
           <Text variant="caption" style={{ color: colors.secondaryText }}>
             {listEvents.length} event{listEvents.length === 1 ? '' : 's'} within
-            250 mi
+            {miles} miles
           </Text>
           <Spacer size="md" />
           <View style={styles.fullList}>
@@ -192,7 +236,7 @@ export function LocalEventsScreen({ navigation }: Props) {
       <Text variant="subtitle">Search online</Text>
       <Spacer size="xs" />
       <Text variant="caption" style={{ color: colors.secondaryText }}>
-        Open a broader web search for more seminars and tournaments.
+        Events come from Smoothcomp. Search there or on the web for more.
       </Text>
       <Spacer size="sm" />
       <View style={styles.links}>
@@ -227,6 +271,7 @@ export function LocalEventsScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  distance: { minHeight: 44, justifyContent: 'center' },
   content: {
     width: '100%',
   },

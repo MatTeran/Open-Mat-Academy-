@@ -530,7 +530,6 @@ export function HomeScreen() {
 
         <Spacer size="md" />
 
-        {schedule.isLive ? null : (
         <FadeIn delay={200}>
           <View style={styles.inset}>
             <LocalEventsCard
@@ -538,7 +537,6 @@ export function HomeScreen() {
             />
           </View>
         </FadeIn>
-        )}
 
         <View style={styles.bottomSpace} />
       </View>

@@ -44,7 +44,8 @@ export function filterLocalEvents(
       (event) => event.kind === 'seminar' || event.kind === 'camp',
     );
   }
-  return events.filter((event) => event.kind === 'tournament');
+  // Everything that isn't a seminar, so nothing nearby goes missing.
+  return events.filter((event) => event.kind === 'tournament' || event.kind === 'other');
 }
 
 export function getExternalSearchLinks(locationLabel: string): Array<{

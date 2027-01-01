@@ -72,7 +72,7 @@ export function LocalEventCard({
                 variant="caption"
                 style={{ color: colors.secondaryText, marginTop: spacing.xs }}
               >
-                Flyer coming soon
+                No flyer
               </Text>
             </View>
           )}
@@ -100,7 +100,7 @@ export function LocalEventCard({
               {formatDistanceMiles(event.distanceMiles)}
             </Text>
             <Text variant="caption" style={{ color: colors.secondaryText }}>
-              external event
+              See details
             </Text>
           </View>
         </View>

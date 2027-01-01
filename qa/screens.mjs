@@ -390,6 +390,26 @@ await test('Sign-up: name, email, a code, who’s training, kids, gym, all set',
   await young.getByText('Welcome, Chris').waitFor({ state: 'detached' });
   await young.waitForTimeout(800);
   await snap('27-schedule-first');
+  // Local events, near wherever the phone is (Tracy here).
+  await signUp.grantPermissions(['geolocation']);
+  await signUp.setGeolocation({ latitude: 37.74, longitude: -121.43 });
+  const soon = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+  const happening = (id, title, city, lat, long, days, groups = ['1']) => ({ id, title, url: `https://smoothcomp.com/en/event/${id}`, eventPeriod: soon(days), location_city: city, location_lat: lat, location_long: long, startdate: soon(days), enddate: soon(days), categoryGroups: groups });
+  await signUp.route('**/smoothcomp.com/**', (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'text/html', body: `<script>events = ${JSON.stringify([
+    happening(1, 'BJJ Tour East Bay', 'Fremont, CA', 37.53, -121.92, 20),
+    happening(2, 'Guard passing seminar', 'Stockton, CA', 37.96, -121.29, 9),
+    happening(3, 'Central Valley Championships', 'Clovis, CA', 36.82, -119.7, 15),
+    happening(4, 'Judo Open', 'San Jose, CA', 37.33, -121.89, 5, ['26']),
+  ])};</script>` }));
+  await young.getByRole('tab', { name: /home/i }).filter({ visible: true }).first().click();
+  await young.getByLabel(/^Local events/).click();
+  await young.getByText('BJJ Tour East Bay').waitFor({ timeout: 20000 });
+  await young.getByText('Guard passing seminar').waitFor();
+  must((await young.getByText('Judo Open').count()) === 0, 'another sport is listed');
+  must((await young.getByText('Central Valley Championships').count()) === 0, 'an event past 100 miles is listed');
+  await snap('28-local-events');
+  await click('250 miles');
+  await young.getByText('Central Valley Championships').waitFor();
 });
 await test('No text is cut off', async () => must(clipped.size === 0, [...clipped].join(', ')));
 await test('No crashes while clicking through', async () => must(errors.length === 0, errors[0]));

@@ -15,12 +15,17 @@ interface SmoothcompRawEvent {
   location_city?: string;
   location_lat?: string | number;
   location_long?: string | number;
+  /** Smoothcomp's kinds of sport. */
+  categoryGroups?: (string | number)[];
   startdate?: string;
   enddate?: string;
 }
 
 const BJJ_INCLUDE =
   /\b(bjj|jiu[\s-]?jitsu|jiujitsu|grappling|naga|ibjjf|adcc|no[\s-]?gi|submission|sjjif|agbjj|fight 2 win|f2w|combat jiu|good fight|fight to win)\b/i;
+
+/** Gi Jiu Jitsu, grappling (ADCC rules) and No-Gi Jiu Jitsu. */
+const BJJ_GROUPS = ['1', '4', '7'];
 
 const SEMINAR_HINT = /\b(seminar|camp|clinic|workshop)\b/i;
 const OTHER_SPORT =
@@ -43,7 +48,15 @@ function classifyKind(title: string): LocalEventKind {
   return 'other';
 }
 
-function isRelevantBjjEvent(title: string): boolean {
+function isRelevantBjjEvent(title: string, groups: string[]): boolean {
+  // Passes aren't something to go to.
+  if (/\bseason pass\b/i.test(title)) {
+    return false;
+  }
+  // Plenty of events don't say Jiu Jitsu in the name, so trust their category.
+  if (groups.length > 0) {
+    return groups.some((group) => BJJ_GROUPS.includes(group));
+  }
   const hasBjjSignal = BJJ_INCLUDE.test(title);
   if (OTHER_SPORT.test(title) && !hasBjjSignal) {
     return false;
@@ -109,7 +122,7 @@ export async function fetchSmoothcompRawEvents(): Promise<SmoothcompRawEvent[]> 
   const response = await fetch(SMOOTHCOMP_EVENTS_URL, {
     headers: {
       Accept: 'text/html',
-      'User-Agent': 'OpenMat/1.0 (local events discovery)',
+      'User-Agent': 'MyGi/1.0 (+https://my-gi.app)',
     },
   });
 
@@ -134,7 +147,10 @@ export function mapNearbyLocalEvents(
     }
 
     const title = (event.title || '').trim();
-    if (!title || !isRelevantBjjEvent(title)) {
+    if (!/^https:\/\/([a-z0-9-]+\.)*smoothcomp\.com\//.test(event.url ?? '')) {
+      continue;
+    }
+    if (!title || !isRelevantBjjEvent(title, (event.categoryGroups ?? []).map(String))) {
       continue;
     }
 
@@ -168,16 +184,14 @@ export function mapNearbyLocalEvents(
       periodLabel: event.eventPeriod || event.startdate || 'TBD',
       distanceMiles,
       url: event.url,
-      coverImage: event.cover_image || null,
+      coverImage: event.cover_image?.startsWith('https://') ? event.cover_image : null,
       source: 'smoothcomp',
     });
   }
 
   return mapped.sort((a, b) => {
-    if (a.distanceMiles !== b.distanceMiles) {
-      return a.distanceMiles - b.distanceMiles;
-    }
-    return a.startDate.localeCompare(b.startDate);
+    // Soonest first, then closest.
+    return a.startDate.localeCompare(b.startDate) || a.distanceMiles - b.distanceMiles;
   });
 }
 

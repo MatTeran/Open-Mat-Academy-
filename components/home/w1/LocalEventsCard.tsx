@@ -15,7 +15,7 @@ interface LocalEventsCardProps {
  * Home discovery card — nearby seminars & tournaments.
  */
 export function LocalEventsCard({
-  subtitle = 'Seminars & tournaments near Central Valley',
+  subtitle = 'Seminars & tournaments near you',
   onPress,
 }: LocalEventsCardProps) {
   const { colors } = useAppTheme();
