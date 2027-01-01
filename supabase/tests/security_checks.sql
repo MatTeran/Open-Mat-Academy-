@@ -1679,6 +1679,52 @@ do $$ begin
 end $$;
 reset role;
 
+-- 13e) Notice emails: right kind, right person, one time, and nobody can peek.
+reset role;
+select set_config('request.jwt.claims', '', true);
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data, created_at) values
+  ('00000000-0000-0000-0000-00000000f301', 'n1@test.local', now(), '{"full_name":"Note Joined","age_group":"adult"}', now()),
+  ('00000000-0000-0000-0000-00000000f302', 'n2@test.local', now(), '{"full_name":"Note Waiting","age_group":"adult"}', now()),
+  ('00000000-0000-0000-0000-00000000f303', 'n3@test.local', null, '{"full_name":"Note Stuck","age_group":"adult"}', now() - interval '2 hours'),
+  ('00000000-0000-0000-0000-00000000f304', 'n4@test.local', now(), '{"full_name":"Note Teen","age_group":"teen","parent_permission":"look-teen-secret"}', now() - interval '2 hours');
+set local role authenticated;
+do $$ begin
+  perform pg_temp.act_as('00000000-0000-0000-0000-00000000f301');
+  perform public.join_academy(p_join_code => current_setting('test.look'));
+  perform pg_temp.act_as('00000000-0000-0000-0000-00000000f302');
+  perform public.join_academy(p_academy_id => 'academy-test-l');
+  begin perform count(*) from public.notices; raise exception 'FAIL: people can read the notices';
+  exception when insufficient_privilege then null; end;
+  begin perform public.send_notices(); raise exception 'FAIL: people can set off the notices';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+select set_config('request.jwt.claims', '', true);
+do $$ declare v json; k text := repeat('ab', 32); begin
+  perform public.send_notices();
+  if (select string_agg(kind, ',' order by kind) from public.notices where user_id in
+      ('00000000-0000-0000-0000-00000000f301', '00000000-0000-0000-0000-00000000f302', '00000000-0000-0000-0000-00000000f303', '00000000-0000-0000-0000-00000000f304'))
+     is distinct from 'joined,stuck,waiting' then
+    raise exception 'FAIL: wrong notices were made'; end if;
+  if exists (select 1 from public.notices where user_id = '00000000-0000-0000-0000-00000000f301' and (tries <> 1 or key_hash is null)) then
+    raise exception 'FAIL: a notice was not handed over'; end if;
+  -- A known key, traded once.
+  update public.notices set key_hash = public.token_fingerprint(k) where user_id = '00000000-0000-0000-0000-00000000f302';
+  v := public.claim_notice(k);
+  if v ->> 'kind' <> 'waiting' or v ->> 'email' is not null or v -> 'to' ->> 0 <> 'look1@test.local' or json_array_length(v -> 'to') <> 1 then
+    raise exception 'FAIL: wrong details in a notice: %', v; end if;
+  if public.claim_notice(k) is not null then raise exception 'FAIL: a key worked twice'; end if;
+  perform public.release_notice(k);
+  if public.claim_notice(k) is null then raise exception 'FAIL: a failed email can''t be retried'; end if;
+  -- Already let in: no need to bother the owner.
+  perform public.release_notice(k);
+  update public.academy_memberships set status = 'active', approved_by = '00000000-0000-0000-0000-00000000f201'
+    where user_id = '00000000-0000-0000-0000-00000000f302';
+  if public.claim_notice(k) is not null then raise exception 'FAIL: told the owner about someone already in'; end if;
+  if exists (select 1 from public.notices where user_id = '00000000-0000-0000-0000-00000000f302' and kind = 'joined') then
+    raise exception 'FAIL: a second email for someone the coach let in'; end if;
+end $$;
+
 -- 14) Every table with row rules is readable by signed-in users where a rule
 --     says so. Catches "permission denied" bugs that only appear on the live
 --     database, which doesn't grant new tables automatically.
